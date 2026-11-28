@@ -1,0 +1,41 @@
+name: Publicar Minerbot
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Obter arquivos jogáveis
+        uses: actions/checkout@v6
+      - name: Preparar site
+        run: |
+          mkdir _site
+          cp index.html style.css game.js *.mjs _site/
+          cp -R assets _site/assets
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+      - name: Enviar site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Publicar jogo
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -10,13 +10,15 @@ export const TOOLS = {
 };
 
 export function initialEquipment(){
- return {version:2,slots:Array(3).fill(null),workshops:{0:emptyInventory(),9:emptyInventory()}};
+ return {version:3,slots:Array(3).fill(null),carry:emptyInventory(),workshops:{0:emptyInventory(),9:emptyInventory()}};
 }
 
 export const emptyInventory=()=>Array(BAG_SIZE).fill(null);
 
 export function restoreEquipment(equipment){
- if(!equipment||equipment.version===2)return {equipment:equipment??initialEquipment(),refund:0};
+ if(!equipment)return {equipment:initialEquipment(),refund:0};
+ if(equipment.version===3)return {equipment,refund:0};
+ if(equipment.version===2)return {equipment:{...equipment,version:3,carry:emptyInventory()},refund:0};
  if(equipment.version===1)return {equipment:migrateInventory(equipment.slots,equipment.bag),refund:0};
  const {slots,bag}=equipment;
  const seen=new Set(slots.filter(Boolean).map(tool=>tool.type));

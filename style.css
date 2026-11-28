@@ -180,7 +180,7 @@ dialog button:disabled{opacity:.35;cursor:default}
   filter:saturate(.65) drop-shadow(0 0 9px #96ead159);
   pointer-events:none;
 }
-#workshop-slots button,#workshop-bag button{
+#workshop-slots button,:is(#workshop-bag,#carry-bag) button{
   display:grid;
   grid-template-rows:1fr auto;
   align-items:center;
@@ -203,13 +203,13 @@ dialog button:disabled{opacity:.35;cursor:default}
   box-shadow:inset 0 0 0 1px #e4b566;
 }
 #workshop-dialog button canvas{width:100%;height:auto;max-height:46px;object-fit:contain;pointer-events:none}
-#workshop-bag{
+:is(#workshop-bag,#carry-bag){
   display:grid;
   grid-template-columns:repeat(5,minmax(0,1fr));
   gap:6px;
 }
-#workshop-bag button{width:100%;background-color:#1d2522}
-#workshop-bag [aria-pressed="true"]{background-color:#30443a}
+:is(#workshop-bag,#carry-bag) button{width:100%;background-color:#1d2522}
+:is(#workshop-bag,#carry-bag) [aria-pressed="true"]{background-color:#30443a}
 #workshop-catalog{
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -258,7 +258,7 @@ dialog button:disabled{opacity:.35;cursor:default}
 @media(max-height:570px){
   #workshop-dialog{padding:10px}
   .workshop-schematic{aspect-ratio:1.8}
-  #workshop-bag button{max-width:52px}
+  :is(#workshop-bag,#carry-bag) button{max-width:52px}
 }
 #board-hint{position:absolute;inset:auto 8px 8px;padding:6px 9px;background:#171a16ed;color:#f3d38b;border:1px solid #887245;border-radius:4px;font:700 11px/1.4 ui-monospace,monospace;pointer-events:none}
 

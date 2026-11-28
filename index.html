@@ -8,7 +8,7 @@
   <title>Minerbot · Laboratório</title>
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
   <main>
@@ -99,8 +99,12 @@
       <canvas id="workshop-blueprint" width="384" height="384" aria-label="Vista superior do robô"></canvas>
       <div id="workshop-slots" role="group" aria-label="Ferramentas montadas"></div>
     </div>
+    <div id="carry-inventory">
+      <h3>Reserva portátil</h3>
+      <div id="carry-bag" role="group" aria-label="Cinco espaços portáteis do robô"></div>
+    </div>
     <div id="workshop-inventory">
-      <h3>Inventário</h3>
+      <h3>Estoque local da oficina</h3>
       <div id="workshop-bag" role="group" aria-label="Cinco espaços do inventário desta oficina"></div>
       <h3>Ferramentas à venda</h3>
       <div id="workshop-catalog" role="group" aria-label="Catálogo de ferramentas"></div>
@@ -114,6 +118,6 @@
       <button id="workshop-close" type="button">Voltar à mina</button>
     </footer>
   </dialog>
-  <script type="module" src="game.js?v=80"></script>
+  <script type="module" src="game.js?v=81"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,TOOL_USES} from './equipment.mjs?v=4';
+import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,TOOL_USES} from './equipment.mjs?v=5';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
 import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle} from './campaign.mjs?v=15';
 export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=15';
@@ -23,7 +23,7 @@ export function restoreGame(save){
   old.moves=MAX_ENERGY;
  }
  if(save.version>=3){
-  const legacyEquipment=old.equipment?.version!==2;
+  const legacyEquipment=![2,3].includes(old.equipment?.version);
   const restored=restoreEquipment(old.equipment);
   old.equipment=restored.equipment;
   old.credits+=restored.refund;
@@ -144,9 +144,9 @@ export function workshopInventory(s){
 export function toolPurchaseIssue(s,type){
  if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
  if(!Object.hasOwn(TOOLS,type))return 'Ferramenta indisponível.';
- const {slots,workshops}=s.equipment;
+ const {slots,carry,workshops}=s.equipment;
  const hasTool=items=>items.some(tool=>tool?.type===type);
- if(hasTool(slots)||Object.values(workshops).some(hasTool))return 'Esta ferramenta já foi adquirida.';
+ if(hasTool(slots)||hasTool(carry)||Object.values(workshops).some(hasTool))return 'Esta ferramenta já foi adquirida.';
  if(s.credits<TOOLS[type].price)return 'Créditos insuficientes.';
  if(workshops[s.floor]?.includes(null)===false)return 'Inventário da oficina cheio.';
  return '';
@@ -162,7 +162,7 @@ export function buyTool(s,type){
 }
 
 export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}){
- if(s.over||(!atWorkshop(s)&&(fromGroup!=='slots'||toGroup!=='slots')))return 'Suba na plataforma da oficina.';
+ if(s.over||(!atWorkshop(s)&&(fromGroup==='bag'||toGroup==='bag')))return 'Suba na plataforma da oficina.';
  const from=equipmentGroup(s,fromGroup,fromIndex);
  const to=equipmentGroup(s,toGroup,toIndex);
  if(!from||!to||!from[fromIndex]||(from===to&&fromIndex===toIndex))return 'Posição inválida.';
@@ -174,9 +174,9 @@ export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}
 }
 
 function equipmentGroup(s,group,index){
- if(group!=='slots'&&group!=='bag')return null;
- const items=group==='slots'?s.equipment.slots:workshopInventory(s);
- return Number.isInteger(index)&&index>=0&&index<items.length?items:null;
+ if(!['slots','carry','bag'].includes(group))return null;
+ const items=group==='slots'?s.equipment.slots:group==='carry'?s.equipment.carry:workshopInventory(s);
+ return items&&Number.isInteger(index)&&index>=0&&index<items.length?items:null;
 }
 
 export function repairTool(s,group,index){

@@ -1,7 +1,7 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=38';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=39';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,soundMuted,toggleSound} from './sound.mjs?v=24';
-import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=4';
+import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=5';
 import {GamepadInput} from './gamepad.mjs?v=5';
 
 const canvas = document.querySelector('#board');
@@ -646,6 +646,7 @@ function describeCrate(crate){
 const workshop=document.querySelector('#workshop-dialog');
 const workshopMessage=document.querySelector('#workshop-message');
 const workshopBag=document.querySelector('#workshop-bag');
+const carryBag=document.querySelector('#carry-bag');
 const workshopCatalog=document.querySelector('#workshop-catalog');
 const workshopSlots=document.querySelector('#workshop-slots');
 const workshopBlueprint=document.querySelector('#workshop-blueprint');
@@ -711,13 +712,13 @@ function purchaseWorkshopTool(type){
  }
  const index=workshopInventory(state).findIndex(tool=>tool?.type===type);
  selectedTool={group:'bag',index};
- workshopMessage.textContent='Compra concluída. Escolha um encaixe para instalar a ferramenta.';
+ workshopMessage.textContent='Compra concluída. Escolha um encaixe ou um espaço de reserva portátil.';
  playSound('equip');
  refresh();
  renderWorkshop('bag',index);
 }
 function selectWorkshopCell(group,index){
- const tool=(group==='slots'?state.equipment.slots:workshopInventory(state))[index];
+ const tool=(group==='slots'?state.equipment.slots:group==='carry'?state.equipment.carry:workshopInventory(state))[index];
  if(selectedTool){
   const from=selectedTool;
   selectedTool=null;
@@ -744,11 +745,12 @@ function renderWorkshop(focusGroup,focusIndex){
  document.querySelector('#workshop-balance').textContent=`${state.credits} CR`;
  const inventory=breakNotice||robotInventoryOpen?[]:workshopInventory(state);
  const slots=state.equipment.slots;
+ const carry=breakNotice?[]:state.equipment.carry;
  const lastToolSlot=linkedCrate(state)?.lastToolSlot;
- for(const [group,container] of [['slots',workshopSlots],['bag',workshopBag]]){
-  const items=group==='slots'?slots:inventory;
+ for(const [group,container] of [['slots',workshopSlots],['carry',carryBag],['bag',workshopBag]]){
+  const items=group==='slots'?slots:group==='carry'?carry:inventory;
   const buttons=items.map((tool,index)=>{
-   const position=group==='slots'?slotSides[index]:`Inventário ${index+1}`;
+   const position=group==='slots'?slotSides[index]:group==='carry'?`Reserva portátil ${index+1}`:`Estoque local ${index+1}`;
    const pending=group==='slots'&&index===lastToolSlot;
    const label=tool?`${position}, ${TOOLS[tool.type].name}, ${pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${TOOL_USES} LEDs`:'quebrada'}`:`${position}, vazio`;
    const button=makeEquipmentButton('',()=>selectWorkshopCell(group,index),Boolean(breakNotice));
@@ -778,7 +780,7 @@ function renderWorkshop(focusGroup,focusIndex){
   });
   workshopCatalog.replaceChildren(...offers);
  }
- const tool=selectedTool&&(selectedTool.group==='slots'?slots:inventory)[selectedTool.index];
+ const tool=selectedTool&&(selectedTool.group==='slots'?slots:selectedTool.group==='carry'?carry:inventory)[selectedTool.index];
  const pending=selectedTool?.group==='slots'&&selectedTool.index===lastToolSlot;
  const cost=tool&&!pending?repairPrice(tool):0;
  const condition=pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
@@ -813,6 +815,7 @@ function openWorkshop(brokenTool,inventoryOnly=false){
  if(brokenTool)cancelLiftDelay();
  workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
  document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
+ document.querySelector('#carry-inventory').hidden=Boolean(brokenTool);
  document.querySelector('#workshop-inventory').hidden=Boolean(brokenTool)||robotInventoryOpen;
  renderWorkshop();
  if(!workshop.open)workshop.showModal();
@@ -848,8 +851,8 @@ function controlWorkshop(input){
    playSound('uiBack');
    selectedTool=null;
    workshopMessage.textContent='';
-   const group=workshopBag.contains(focused)?'bag':'slots';
-   const buttons=group==='bag'?workshopBag.children:workshopSlots.children;
+   const group=workshopBag.contains(focused)?'bag':carryBag.contains(focused)?'carry':'slots';
+   const buttons=group==='bag'?workshopBag.children:group==='carry'?carryBag.children:workshopSlots.children;
    const index=Array.from(buttons).indexOf(focused);
    renderWorkshop(group,index<0?2:index);
   }else workshop.close();
@@ -857,7 +860,7 @@ function controlWorkshop(input){
  }
 
  const [right,bottom,left]=workshopSlots.children;
- const rows=[[left,right],[bottom]];
+ const rows=[[left,right],[bottom],Array.from(carryBag.children)];
  if(!robotInventoryOpen&&workshopBag.children.length)rows.push(Array.from(workshopBag.children));
  const offers=robotInventoryOpen?[]:Array.from(workshopCatalog.children);
  for(const row of [offers.slice(0,3),offers.slice(3)]){
@@ -1289,10 +1292,26 @@ function drawWorkshop(point){
  }else{
   drawStation(point,0,'#80c6bb');
  }
- // Painted industrial repair symbol on the platform's central floor.
+}
+
+function drawWorkshopRoof(point){
  ctx.save();
  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
  ctx.scale(tile,tile);
+ // Roof is metal, with a single recessed entrance facing the approach.
+ ctx.rotate(state.floor===0?Math.PI/2:-Math.PI/2);
+ ctx.fillStyle='#171a18';ctx.fillRect(-.46,-.46,.92,.92);
+ const roof=ctx.createLinearGradient(-.42,-.42,.42,.42);
+ roof.addColorStop(0,'#77756b');roof.addColorStop(.48,'#55554d');roof.addColorStop(1,'#373b38');
+ ctx.fillStyle=roof;ctx.fillRect(-.40,-.40,.80,.72);
+ ctx.lineWidth=.027;ctx.strokeStyle='#bd8b42';ctx.strokeRect(-.40,-.40,.80,.72);
+ ctx.strokeStyle='#242826';ctx.lineWidth=.012;
+ for(const y of [-.32,-.20,-.08,.04,.16,.28]){ctx.beginPath();ctx.moveTo(-.38,y);ctx.lineTo(.38,y);ctx.stroke();}
+ for(const x of [-.35,.35])for(const y of [-.35,.27]){ctx.fillStyle='#252822';ctx.beginPath();ctx.arc(x,y,.018,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#101513';ctx.fillRect(-.28,.32,.56,.13);
+ ctx.fillStyle='#d6a658';ctx.fillRect(-.40,.32,.12,.13);ctx.fillRect(.28,.32,.12,.13);
+ ctx.fillStyle='#e7d9b4';ctx.beginPath();ctx.moveTo(-.07,.475);ctx.lineTo(.07,.475);ctx.lineTo(.07,.43);ctx.lineTo(.14,.43);ctx.lineTo(0,.345);ctx.lineTo(-.14,.43);ctx.lineTo(-.07,.43);ctx.closePath();ctx.fill();
+ ctx.translate(0,-.035);
  ctx.beginPath();
  for(let tooth=0;tooth<12;tooth++){
   for(const [offset,radius] of [[0,.152],[.20,.192],[.57,.192],[.77,.152]]){
@@ -2214,13 +2233,17 @@ function frame(time) {
   drawMagneticContacts(time);
   drawMagneticReleases(time);
   drawContactDust(time);
-  if (ready) {
-    if (!robotTransit) drawRobotShadow();
+  const shop=current(state).shop;
+  const garageDistance=shop?Math.hypot(visual.x-shop.x,visual.y-shop.y):Infinity;
+  const garageAlpha=Math.max(0,Math.min(1,garageDistance/.8));
+  if (ready&&garageAlpha>0) {
+    if (!robotTransit&&garageAlpha>.65) drawRobotShadow();
     drawTransportEnergy(robotTransit,time);
     ctx.save();
     const robotX = robotTransit?.x ?? visual.x;
     const robotY = robotTransit?.y ?? visual.y;
     ctx.translate(boardX(robotX)+.5*tile,boardY(robotY)+.5*tile);
+    ctx.globalAlpha=garageAlpha;
     if (robotTransit) {
       ctx.scale(robotTransit.scale,robotTransit.scale);
       ctx.globalAlpha=robotTransit.alpha;
@@ -2242,6 +2265,7 @@ function frame(time) {
     ctx.restore();
     drawTransportEnergy(robotTransit,time,true);
   }
+  if(current(state).shop)drawWorkshopRoof(current(state).shop);
   drawDarkness();
   if (robotTransit?.fade > 0) {
     ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;

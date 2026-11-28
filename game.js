@@ -30,9 +30,28 @@ const batteryImage = new Image();
 const batterySurface = document.createElement('canvas');
 batterySurface.width = 1024; batterySurface.height = 1024;
 const batteryCtx = batterySurface.getContext('2d');
+let dimBatteryArt, dimCenterArt;
 let batteryReady = false;
 // Boundaries follow the slightly irregular segments in the supplied artwork.
 const ledAngles = [0,16,33,50,67,84,101,118,134,151,167,181,195,210,226,242,259,276,293,311,329,345,360];
+
+// Pre-render dark variants once. Canvas filters are disabled in Safari/WebKit.
+function createDimBatteryArt(brightness, saturation) {
+  const surface = document.createElement('canvas');
+  surface.width = surface.height = 1024;
+  const art = surface.getContext('2d');
+  art.drawImage(batteryImage, 0, 0, 1024, 1024);
+  const pixels = art.getImageData(0, 0, 1024, 1024);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const gray = .213 * data[i] + .715 * data[i+1] + .072 * data[i+2];
+    for (let channel = 0; channel < 3; channel++) {
+      data[i+channel] = brightness * (gray + saturation * (data[i+channel] - gray));
+    }
+  }
+  art.putImageData(pixels, 0, 0);
+  return surface;
+}
 
 function darkenLed(index, inner, outer) {
   const start = (ledAngles[index] - 90) * Math.PI / 180;
@@ -43,8 +62,7 @@ function darkenLed(index, inner, outer) {
   batteryCtx.closePath();
   batteryCtx.save();
   batteryCtx.clip();
-  batteryCtx.filter='brightness(.30) saturate(.35)';
-  batteryCtx.drawImage(batteryImage,0,0,1024,1024);
+  batteryCtx.drawImage(dimBatteryArt,0,0);
   batteryCtx.restore();
 }
 function drawReserveLeds(off) {
@@ -84,13 +102,17 @@ function updateBattery() {
   if (!level.redOn || level.onReserve) {
     batteryCtx.beginPath();batteryCtx.arc(512, 512, 119, 0, Math.PI * 2);
     batteryCtx.save();batteryCtx.clip();
-    batteryCtx.filter='brightness(.18) saturate(.45)';
-    batteryCtx.drawImage(batteryImage,0,0,1024,1024);
+    batteryCtx.drawImage(dimCenterArt,0,0);
     batteryCtx.restore();
   }
   batteryCtx.restore();
 }
-batteryImage.onload = () => {batteryReady = true;updateBattery();};
+batteryImage.onload = () => {
+  dimBatteryArt = createDimBatteryArt(.30, .35);
+  dimCenterArt = createDimBatteryArt(.18, .45);
+  batteryReady = true;
+  updateBattery();
+};
 batteryImage.onerror = () => {status.textContent = 'Não foi possível carregar a bateria. Recarregue a página.';};
 batteryImage.src = 'assets/battery.png';
 let state = newGame();

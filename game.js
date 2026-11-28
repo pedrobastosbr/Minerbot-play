@@ -233,8 +233,6 @@ function buildFloor() {
   const level = current(state);
   if(base)drawBaseArchitecture(ground,level);
   const markings = [];
-  if (hasUpHatch(state)) drawFloorStencil(ground, level.up, state.floor, markings);
-  if (hasDownHatch(state)) drawFloorStencil(ground, level.down, state.floor + 2, markings,base?{x:level.down.x,y:level.down.y+1}:undefined);
   if(level.shop)drawFloorStencil(ground,level.shop,'OFICINA',markings,state.floor===0?{x:level.shop.x,y:level.shop.y+1}:{x:level.shop.x+1,y:level.shop.y});
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
@@ -374,38 +372,21 @@ function drawFloorStencil(ground, hatch, destination, used, approach) {
   const dx=hatch.x-point.x,dy=hatch.y-point.y;
   ink.fillStyle='#e7d9b4';
   ink.textAlign='center';ink.textBaseline='middle';
-  const isDock=typeof destination==='string';
-  if(isDock){
-    // The workshop retains its existing sign and directional arrow.
-    ink.font='900 .26px Impact, "Arial Narrow", sans-serif';
-    ink.fillText(String(destination),.5-dx*.12,.5-dy*.20,.79);
-    ink.save();
-    ink.translate(.5+dx*.30,.5+dy*.30);
-    ink.rotate(Math.atan2(dy,dx));
-    ink.beginPath();
-    ink.moveTo(-.12,-.042);ink.lineTo(.015,-.042);
-    ink.lineTo(.015,-.11);ink.lineTo(.145,0);
-    ink.lineTo(.015,.11);ink.lineTo(.015,.042);
-    ink.lineTo(-.12,.042);ink.closePath();ink.fill();
-    ink.restore();
-  }else{
-    // Portal numbers occupy the previous arrow position, scaled with the tile.
-    ink.save();
-    ink.translate(.5+dx*.30,.5+dy*.30);
-    // The board itself rotates clockwise in landscape; keep the digits upright.
-    if(landscape)ink.rotate(-Math.PI/2);
-    ink.font='900 .26px Impact, "Arial Narrow", sans-serif';
-    ink.fillText(String(destination),0,0,.32);
-    ink.globalCompositeOperation='destination-out';
-    ink.fillRect(-.18,-.034,.36,.009);
-    ink.fillRect(-.18,.047,.36,.007);
-    ink.restore();
-  }
-
-  // Stencil bridges and worn paint expose the original rock underneath.
+  ink.font='900 .26px Impact, "Arial Narrow", sans-serif';
+  ink.fillText(String(destination),.5-dx*.12,.5-dy*.20,.79);
+  ink.save();
+  ink.translate(.5+dx*.30,.5+dy*.30);
+  ink.rotate(Math.atan2(dy,dx));
+  ink.beginPath();
+  ink.moveTo(-.12,-.042);ink.lineTo(.015,-.042);
+  ink.lineTo(.015,-.11);ink.lineTo(.145,0);
+  ink.lineTo(.015,.11);ink.lineTo(.015,.042);
+  ink.lineTo(-.12,.042);ink.closePath();ink.fill();
+  ink.restore();
+  // Preserve the workshop's existing stencil and arrow.
   ink.globalCompositeOperation='destination-out';
-  if(isDock)ink.fillRect(.10,.705,.80,.018);
-  let seed=(isDock?41:destination)*193+hatch.x*31+hatch.y*79;
+  ink.fillRect(.10,.705,.80,.018);
+  let seed=41*193+hatch.x*31+hatch.y*79;
   for(let i=0;i<170;i++){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     const x=(seed%1000)/1000;
@@ -1519,6 +1500,42 @@ function drawDock(time) {
 }
 
 // The hatch shares the industrial dock artwork beneath the blue field.
+// Cache the tiny worn stencils; the central disk is about .26 of a tile.
+const portalNumberArt = new Map();
+function drawPortalNumber(point,destination){
+  // Each mine has its own numbering; never wrap a destination into three digits.
+  if(!Number.isInteger(destination)||destination<1||destination>99)return;
+  const label=String(destination).padStart(2,'0');
+  if(!portalNumberArt.has(label)){
+    const surface=document.createElement('canvas');
+    surface.width=surface.height=128;
+    const ink=surface.getContext('2d');
+    ink.font='900 82px Impact, "Arial Narrow", sans-serif';
+    ink.textAlign='center';ink.textBaseline='middle';
+    ink.strokeStyle='#171b1b';ink.lineWidth=7;ink.lineJoin='round';
+    ink.strokeText(label,64,65,110);
+    ink.fillStyle='#e7d9b4';ink.fillText(label,64,65,110);
+    ink.globalCompositeOperation='destination-out';
+    ink.fillRect(8,49,112,3);ink.fillRect(8,79,112,2);
+    let seed=destination*193;
+    for(let i=0;i<100;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const x=seed%128;
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const y=seed%128;
+      ink.globalAlpha=.25+(i%4)*.15;
+      ink.fillRect(x,y,1+(i%3),1+(i%2));
+    }
+    portalNumberArt.set(label,surface);
+  }
+  ctx.save();
+  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.48);
+  if(landscape)ctx.rotate(-Math.PI/2);
+  const size=tile*.235;
+  ctx.drawImage(portalNumberArt.get(label),-size/2,-size/2,size,size);
+  ctx.restore();
+}
+
 function drawHatch(point,up,opening) {
   const x=boardX(point.x),y=boardY(point.y);
   ctx.save();
@@ -1549,6 +1566,7 @@ function drawHatch(point,up,opening) {
     }
   }
   ctx.restore();
+  drawPortalNumber(point,up?state.floor:state.floor+2);
 }
 
 function transportNoise(index) {

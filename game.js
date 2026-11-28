@@ -1,8 +1,8 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=37';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=38';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,soundMuted,toggleSound} from './sound.mjs?v=24';
 import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=4';
-import {GamepadInput} from './gamepad.mjs?v=4';
+import {GamepadInput} from './gamepad.mjs?v=5';
 
 const canvas = document.querySelector('#board');
 const ctx = canvas.getContext('2d');
@@ -232,8 +232,6 @@ function buildFloor() {
 
   const level = current(state);
   if(base)drawBaseArchitecture(ground,level);
-  const markings = [];
-  if(level.shop)drawFloorStencil(ground,level.shop,'OFICINA',markings,state.floor===0?{x:level.shop.x,y:level.shop.y+1}:{x:level.shop.x+1,y:level.shop.y});
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     if (level.charger) drawStationStones(ground, level.charger, [[.06, .65, .075], [.01, .75, .04]]);
@@ -657,6 +655,7 @@ const workshopSelection=document.querySelector('#workshop-selection');
 const slotSides=['Direita','Traseira','Esquerda'];
 let selectedTool=null;
 let breakNotice=null;
+let robotInventoryOpen=false;
 
 function makeEquipmentButton(label,action,disabled=false){
  const button=document.createElement('button');
@@ -743,7 +742,7 @@ function selectWorkshopCell(group,index){
 }
 function renderWorkshop(focusGroup,focusIndex){
  document.querySelector('#workshop-balance').textContent=`${state.credits} CR`;
- const inventory=breakNotice?[]:workshopInventory(state);
+ const inventory=breakNotice||robotInventoryOpen?[]:workshopInventory(state);
  const slots=state.equipment.slots;
  const lastToolSlot=linkedCrate(state)?.lastToolSlot;
  for(const [group,container] of [['slots',workshopSlots],['bag',workshopBag]]){
@@ -763,7 +762,7 @@ function renderWorkshop(focusGroup,focusIndex){
   container.replaceChildren(...buttons);
   if(group===focusGroup)buttons[focusIndex]?.focus({preventScroll:true});
  }
- if(!breakNotice){
+ if(!breakNotice&&!robotInventoryOpen){
   const offers=Object.entries(TOOLS).map(([type,{name,price}])=>{
    const issue=toolPurchaseIssue(state,type);
    const button=makeEquipmentButton('',()=>purchaseWorkshopTool(type),Boolean(issue));
@@ -785,8 +784,8 @@ function renderWorkshop(focusGroup,focusIndex){
  const condition=pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
  workshopSelection.textContent=tool?`${TOOLS[tool.type].name}${condition}`:'Selecione uma ferramenta e depois outro espaço para movê-la.';
  workshopRepair.textContent=cost?`Reparar · ${cost} CR`:'Reparar';
- workshopRepair.hidden=Boolean(breakNotice);
- workshopRepair.disabled=Boolean(breakNotice)||!cost||cost>state.credits;
+ workshopRepair.hidden=Boolean(breakNotice)||robotInventoryOpen;
+ workshopRepair.disabled=Boolean(breakNotice)||robotInventoryOpen||!cost||cost>state.credits;
 
  const blueprint=workshopBlueprint.getContext('2d');
  const size=workshopBlueprint.width;
@@ -799,15 +798,22 @@ function renderWorkshop(focusGroup,focusIndex){
  }
  blueprint.restore();
 }
-function openWorkshop(brokenTool){
+function openRobotInventory(){
+ if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
+ openWorkshop(null,true);
+}
+function openWorkshop(brokenTool,inventoryOnly=false){
  if(dialog.open||phaseDialog.open||overDialog.open)return;
- if(!brokenTool&&(workshop.open||interactionBusy()||!atWorkshop(state)))return;
+ if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
+ robotInventoryOpen=inventoryOnly&&!brokenTool;
+ document.querySelector('#workshop-title').textContent=robotInventoryOpen?'Inventário':'Oficina';
+ document.querySelector('#workshop-balance').hidden=robotInventoryOpen;
  breakNotice=brokenTool??null;
  selectedTool=brokenTool?{group:'slots',index:brokenTool.slot}:null;
  if(brokenTool)cancelLiftDelay();
  workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
  document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
- document.querySelector('#workshop-inventory').hidden=Boolean(brokenTool);
+ document.querySelector('#workshop-inventory').hidden=Boolean(brokenTool)||robotInventoryOpen;
  renderWorkshop();
  if(!workshop.open)workshop.showModal();
  if(!brokenTool)refresh();
@@ -825,6 +831,7 @@ workshopRepair.addEventListener('click',()=>{
 workshopClose.addEventListener('click',()=>workshop.close());
 workshop.addEventListener('close',()=>{
  breakNotice=null;
+ robotInventoryOpen=false;
  playSound('uiBack');
  if(state.over)showGameOver();
  else canvas.focus({preventScroll:true});
@@ -850,8 +857,9 @@ function controlWorkshop(input){
  }
 
  const [right,bottom,left]=workshopSlots.children;
- const rows=[[left,right],[bottom],Array.from(workshopBag.children)];
- const offers=Array.from(workshopCatalog.children);
+ const rows=[[left,right],[bottom]];
+ if(!robotInventoryOpen&&workshopBag.children.length)rows.push(Array.from(workshopBag.children));
+ const offers=robotInventoryOpen?[]:Array.from(workshopCatalog.children);
  for(const row of [offers.slice(0,3),offers.slice(3)]){
   const available=row.filter(button=>!button.disabled);
   if(available.length)rows.push(available);
@@ -1281,6 +1289,22 @@ function drawWorkshop(point){
  }else{
   drawStation(point,0,'#80c6bb');
  }
+ // Painted industrial repair symbol on the platform's central floor.
+ ctx.save();
+ ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
+ ctx.scale(tile,tile);
+ ctx.beginPath();
+ for(let tooth=0;tooth<12;tooth++){
+  for(const [offset,radius] of [[0,.152],[.20,.192],[.57,.192],[.77,.152]]){
+   const angle=(tooth+offset)*Math.PI/6;
+   const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+   if(tooth===0&&offset===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+ }
+ ctx.closePath();
+ ctx.moveTo(.075,0);ctx.arc(0,0,.075,0,Math.PI*2);
+ ctx.fillStyle='#e7d9b4';ctx.globalAlpha=.78;ctx.fill('evenodd');
+ ctx.restore();
 }
 
 function drawDarkness(){
@@ -2481,7 +2505,7 @@ function updateGamepad(time){
       pads.length?'O navegador detectou o controle, mas não reconheceu seu mapeamento padrão.':'Com o jogo em foco, pressione um botão do controle para ativá-lo.');
     return;
   }
-  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Options: reiniciar');
+  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
   const context=document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const screenTurn=landscape&&document.fullscreenElement===fullscreenTarget?gamepadScreenTurn:0;
   const input=gamepadInput.sample(pad,time,context,screenTurn);
@@ -2490,7 +2514,7 @@ function updateGamepad(time){
     if(input.confirm||input.restart)restart();
     return;
   }
-  if(context==='workshop'){controlWorkshop(input);return;}
+  if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
   if(context==='restart'||context==='dock'||context==='phases'){
     const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:dialog;
     if(input.cancel){playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;}
@@ -2503,6 +2527,7 @@ function updateGamepad(time){
     if(input.confirm)(buttons.includes(document.activeElement)?document.activeElement:buttons[0])?.click();
     return;
   }
+  if(input.inventory){openRobotInventory();return;}
   if(input.restart){document.querySelector('#reset').click();return;}
   if(input.tool!==null){activateTool(input.tool);return;}
   if(input.dock){
@@ -2515,6 +2540,11 @@ function updateGamepad(time){
   if(input.move)moveInView(...input.move);
 }
 window.addEventListener('keydown', event => {
+  if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
+    event.preventDefault();
+    if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
+    return;
+  }
   if(interactionBusy()||dialog.open||overDialog.open||phaseDialog.open||workshop.open)return;
   if(event.key==='Escape'&&!panel.hidden){
     setPanelOpen(false);

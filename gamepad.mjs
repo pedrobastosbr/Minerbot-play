@@ -14,11 +14,11 @@ export class GamepadInput{
  constructor(){this.reset();}
  reset(){this.identity=null;this.buttons=[];this.direction=null;this.nextMove=0;this.context=null;this.screenTurn=0;this.waitForNeutral=false;}
  sample(pad,time,context='play',screenTurn=0){
-  const idle={move:null,confirm:false,cancel:false,dock:false,restart:false,tool:null,turn:0};
+  const idle={move:null,confirm:false,cancel:false,dock:false,restart:false,inventory:false,tool:null,turn:0};
   if(!pad?.connected||pad.mapping!=='standard'){this.reset();return idle;}
   const identity=`${pad.index}:${pad.id}`;
   if(identity!==this.identity){this.reset();this.identity=identity;}
-  const held=[0,1,2,9,4,3,5,6,7].map(index=>pressed(pad,index));
+  const held=[0,1,2,9,4,3,5,6,7,8].map(index=>pressed(pad,index));
   const edges=held.map((value,index)=>value&&!this.buttons[index]);
   this.buttons=held;
   const direction=gamepadDirection(pad);
@@ -43,6 +43,6 @@ export class GamepadInput{
   }
   const tool=edges.slice(4,7).indexOf(true);
   const turn=context==='play'?Number(edges[8])-Number(edges[7]):0;
-  return {move,turn,tool:tool<0?null:tool,confirm:edges[0],cancel:edges[1],dock:edges[2],restart:edges[3]};
+  return {move,turn,tool:tool<0?null:tool,confirm:edges[0],cancel:edges[1],dock:edges[2],restart:edges[3],inventory:edges[9]};
  }
 }

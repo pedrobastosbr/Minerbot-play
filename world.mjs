@@ -162,7 +162,7 @@ export function buyTool(s,type){
 }
 
 export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}){
- if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
+ if(s.over||(!atWorkshop(s)&&(fromGroup!=='slots'||toGroup!=='slots')))return 'Suba na plataforma da oficina.';
  const from=equipmentGroup(s,fromGroup,fromIndex);
  const to=equipmentGroup(s,toGroup,toIndex);
  if(!from||!to||!from[fromIndex]||(from===to&&fromIndex===toIndex))return 'Posição inválida.';

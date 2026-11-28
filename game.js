@@ -375,26 +375,36 @@ function drawFloorStencil(ground, hatch, destination, used, approach) {
   ink.fillStyle='#e7d9b4';
   ink.textAlign='center';ink.textBaseline='middle';
   const isDock=typeof destination==='string';
-  ink.font=isDock?'900 .26px Impact, "Arial Narrow", sans-serif':'700 .58px Impact, "Arial Narrow", sans-serif';
-  ink.fillText(String(destination),.5-dx*.12,.5-dy*(isDock?.20:.12),isDock?.79:.64);
-
-  ink.save();
-  ink.translate(.5+dx*.30,.5+dy*.30);
-  ink.rotate(Math.atan2(dy,dx));
-  ink.beginPath();
-  ink.moveTo(-.12,-.042);ink.lineTo(.015,-.042);
-  ink.lineTo(.015,-.11);ink.lineTo(.145,0);
-  ink.lineTo(.015,.11);ink.lineTo(.015,.042);
-  ink.lineTo(-.12,.042);ink.closePath();ink.fill();
-  ink.restore();
+  if(isDock){
+    // The workshop retains its existing sign and directional arrow.
+    ink.font='900 .26px Impact, "Arial Narrow", sans-serif';
+    ink.fillText(String(destination),.5-dx*.12,.5-dy*.20,.79);
+    ink.save();
+    ink.translate(.5+dx*.30,.5+dy*.30);
+    ink.rotate(Math.atan2(dy,dx));
+    ink.beginPath();
+    ink.moveTo(-.12,-.042);ink.lineTo(.015,-.042);
+    ink.lineTo(.015,-.11);ink.lineTo(.145,0);
+    ink.lineTo(.015,.11);ink.lineTo(.015,.042);
+    ink.lineTo(-.12,.042);ink.closePath();ink.fill();
+    ink.restore();
+  }else{
+    // Portal numbers occupy the previous arrow position, scaled with the tile.
+    ink.save();
+    ink.translate(.5+dx*.30,.5+dy*.30);
+    // The board itself rotates clockwise in landscape; keep the digits upright.
+    if(landscape)ink.rotate(-Math.PI/2);
+    ink.font='900 .26px Impact, "Arial Narrow", sans-serif';
+    ink.fillText(String(destination),0,0,.32);
+    ink.globalCompositeOperation='destination-out';
+    ink.fillRect(-.18,-.034,.36,.009);
+    ink.fillRect(-.18,.047,.36,.007);
+    ink.restore();
+  }
 
   // Stencil bridges and worn paint expose the original rock underneath.
   ink.globalCompositeOperation='destination-out';
   if(isDock)ink.fillRect(.10,.705,.80,.018);
-  else{
-    ink.fillRect(.18,.365-dy*.12,.64,.018);
-    ink.fillRect(.18,.59-dy*.12,.64,.014);
-  }
   let seed=(isDock?41:destination)*193+hatch.x*31+hatch.y*79;
   for(let i=0;i<170;i++){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;

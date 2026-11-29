@@ -131,6 +131,8 @@ try {
 } catch { /* Storage may be unavailable in a private browser session. */ }
 let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
 let landscape = false;
+const phonePortrait=()=>matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
+function lockPhonePortrait(){if(phonePortrait()){try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{});}catch{}}}
 const boardX = column => column * cellWidth + (cellWidth - tile) / 2;
 const boardY = row => row * cellHeight + (cellHeight - tile) / 2;
 let visual = {x:state.x,y:state.y,turns:state.turns}, lastTime = 0, pointer = null;
@@ -193,7 +195,8 @@ let ready = false;
 
 function resize() {
   const {width: stageWidth, height: stageHeight} = stage.getBoundingClientRect();
-  landscape = stageWidth > stageHeight;
+  const phone=phonePortrait();
+  landscape = !phone&&stageWidth > stageHeight;
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
   // Turn the view in landscape while keeping the mine and its square cells intact.
@@ -2535,12 +2538,19 @@ function moveInView(dx, dy) {
   if (landscape) move(dy, -dx);
   else move(dx, dy);
 }
-canvas.addEventListener('pointerdown', event => {
-  if (interactionBusy() || pointer || !event.isPrimary || event.button !== 0) return;
-  pointer = {...point(event), id: event.pointerId};
-  canvas.setPointerCapture(event.pointerId);
+stage.addEventListener('pointerdown', event => {
+  if(!event.isPrimary){pointer=null;return;}
+  if (interactionBusy() || pointer || event.button !== 0 || (event.pointerType!=='touch'&&event.target!==canvas)) return;
+  if(event.pointerType==='touch')lockPhonePortrait();
+  pointer = {...point(event), id: event.pointerId, touch:event.pointerType==='touch', screenX:event.clientX, dragged:false};
+  stage.setPointerCapture(event.pointerId);
 });
-canvas.addEventListener('pointerup', event => {
+stage.addEventListener('pointermove',event=>{
+  if(pointer?.id!==event.pointerId)return;
+  const p=point(event);
+  if(Math.hypot(p.x-pointer.x,p.y-pointer.y)>=Math.min(26,tile*.35))pointer.dragged=true;
+});
+stage.addEventListener('pointerup', event => {
   if (interactionBusy()) { pointer=null; return; }
   if (!pointer || pointer.id !== event.pointerId) return;
   const start = pointer; pointer = null;
@@ -2549,7 +2559,15 @@ canvas.addEventListener('pointerup', event => {
   if (Math.hypot(dx, dy) >= threshold) {
     Math.abs(dx) > Math.abs(dy) ? move(Math.sign(dx), 0) : move(0, Math.sign(dy));
   } else {
+    if(start.dragged)return;
     const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
+    if(start.touch){
+      if(atWorkshop(state)&&sameCell(cell,current(state).shop)){openWorkshop();return;}
+      if(canUseLift(state)&&sameCell(cell,dockPosition(state.floor))){openLift();return;}
+      const rect=stage.getBoundingClientRect();
+      rotate(start.screenX<rect.left+rect.width/2?-1:1);
+      return;
+    }
     if(sameCell(cell,current(state).shop)){
       if(atWorkshop(state))openWorkshop();
       else refresh('Suba no DOCK para comprar e instalar ferramentas.');
@@ -2574,7 +2592,9 @@ canvas.addEventListener('pointerup', event => {
     }
   }
 });
-for (const type of ['pointercancel', 'lostpointercapture']) canvas.addEventListener(type, () => { pointer = null; });
+for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
+for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
+stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
 document.querySelector('#reset').addEventListener('click',()=>{if(interactionBusy())return;cancelLiftDelay();updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
 const soundButton = document.querySelector('#sound');
 function updateSoundButton() {
@@ -2613,7 +2633,10 @@ document.addEventListener('fullscreenchange', () => {
 fullscreenButton.addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else await fullscreenTarget.requestFullscreen();
+    else{
+      await fullscreenTarget.requestFullscreen();
+      lockPhonePortrait();
+    }
     canvas.focus({preventScroll:true});
   } catch {
     const message = 'A tela cheia não está disponível nesta janela. Abra o jogo no navegador do notebook e use a opção de tela cheia dele.';

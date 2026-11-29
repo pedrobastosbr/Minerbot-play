@@ -1,5 +1,5 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=39';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=40';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,soundMuted,toggleSound} from './sound.mjs?v=24';
 import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=5';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -21,7 +21,7 @@ const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
 image.src = 'assets/robot-spritesheet.png';
 const workshopImage = new Image();
-workshopImage.src = 'assets/workshop-dock-v1.png';
+workshopImage.src = 'assets/workshop-garage-v2.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
@@ -616,7 +616,7 @@ function move(dx,dy){
   if (enteredLift) status.textContent = 'Plataforma acionada. O painel já vai abrir.';
   else if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(message.startsWith('Lado bloqueado')){showBoardHint(message);playSound('pushDenied');}
+    if(message.startsWith('Lado bloqueado')||message.startsWith('Entre na oficina')){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
@@ -1283,18 +1283,20 @@ function drawEnvironment(time){
 }
 
 function drawWorkshop(point){
- if(workshopImage.naturalWidth){
-  ctx.save();
-  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
-  if(state.mine===1&&state.floor===9)ctx.rotate(-Math.PI/2);
-  ctx.drawImage(workshopImage,-tile*.5,-tile*.5,tile,tile);
-  ctx.restore();
- }else{
+ if(!workshopImage.naturalWidth){
   drawStation(point,0,'#80c6bb');
  }
 }
 
 function drawWorkshopRoof(point){
+ if(workshopImage.naturalWidth){
+  ctx.save();
+  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
+  ctx.rotate(workshopEntrance(state).x<point.x?-Math.PI/2:Math.PI/2);
+  ctx.drawImage(workshopImage,-tile*.5,-tile*.5,tile,tile);
+  ctx.restore();
+  return;
+ }
  ctx.save();
  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
  ctx.scale(tile,tile);

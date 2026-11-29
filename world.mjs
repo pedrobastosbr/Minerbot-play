@@ -135,6 +135,11 @@ export function restoreGame(save){
 export function atWorkshop(s){
  return !s.over&&sameCell(s,current(s).shop);
 }
+// The entrance faces the left on the Base and the right on floor 10.
+export function workshopEntrance(s){
+ const shop=current(s).shop;
+ return shop?{x:shop.x+(s.floor===0?-1:1),y:shop.y}:null;
+}
 
 export function workshopInventory(s){
  if(!atWorkshop(s))return null;
@@ -527,6 +532,8 @@ export function step(s,dx,dy,{crateBusy,onToolBreak}={}){
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
+ const entrance=workshopEntrance(s);
+ if(sameCell(point,level.shop)&&!sameCell(s,entrance))return 'Entre na oficina pelo lado da seta.';
  const atExit=sameCell(level.exit,point);
  if(atExit&&!mineExitOpen(s))return 'Porta fechada.';
  const down=sameCell(point,level.down)&&hasDownHatch(s);

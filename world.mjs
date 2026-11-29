@@ -223,7 +223,7 @@ function activePortalCells(s){
  return [downHatchOpen(s)&&level.down,hasUpHatch(s)&&level.up];
 }
 
-export function useTool(s,slot,{crateBusy,onToolBreak}={}){
+export function useTool(s,slot,{crateBusy,onToolBreak,onCargoTransfer}={}){
  if(s.over||s.moves===MAX_ENERGY)return 'Sem energia para usar a ferramenta.';
  const tool=s.equipment.slots[slot];
  if(!tool?.uses||!['light','magnet','drill'].includes(tool.type))return 'Escolha uma ferramenta especial instalada.';
@@ -247,15 +247,18 @@ export function useTool(s,slot,{crateBusy,onToolBreak}={}){
   const back={x:s.x-dx,y:s.y-dy};
   if(!cart||linkedCrate(s)||blocked(s,back.x,back.y)
     ||[...activePortalCells(s),level.exit,level.shop].some(p=>sameCell(p,back))
-    ||[...activePortalCells(s),level.exit,level.shop].some(p=>sameCell(p,s)))return 'Aponte para uma caixa e deixe livre a casa atrás do robô.';
+    ||[level.exit,level.shop].some(p=>sameCell(p,s)))return 'Aponte para uma caixa e deixe livre a casa atrás do robô.';
   cargo=connectedCrates(level,cart);
   const failure=checkCargoMove(s,cargo,-dx,-dy,back,crateBusy);
   if(failure)return failure;
+  const shipment=planCargoTransfer(s,cargo,-dx,-dy);
+  if(shipment?.error)return shipment.error;
   if(Math.max(cargo.size,level.hazards.some(point=>sameCell(point,back))?2:1)>MAX_ENERGY-s.moves)return 'Bateria insuficiente.';
   moveCargo(level,cargo,-dx,-dy,crateBusy);
+  if(shipment)sendCargo(s,shipment,onToolBreak,onCargoTransfer);
   Object.assign(s,back);
   if(!sameCell(s,level.charger))s.chargeSession=null;
-  message='Caixa puxada.';
+  message=shipment?'Caixa teletransportada.':'Caixa puxada.';
  }
  recordMove(s);
  spend(s,Math.max(cargo?.size??1,tool.type==='magnet'&&level.hazards.some(p=>sameCell(p,s))?2:1));
@@ -355,10 +358,45 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy){
   if(target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
     ||level.walls.some(point=>sameCell(point,target))||sameCell(level.wreck,target)
     ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))
-    ||[level.exit,level.shop,...activePortalCells(s)].some(point=>sameCell(point,target))){
+    ||[level.exit,level.shop].some(point=>sameCell(point,target))){
    return 'Sem espaço para o carrinho.';
   }
  }
+}
+
+// A single cart travels independently. The receiving portal stays free for the robot.
+function planCargoTransfer(s,cargo,dx,dy){
+ if(!cargo)return null;
+ const level=current(s);
+ for(const cart of cargo){
+  const portal={x:cart.x+dx,y:cart.y+dy};
+  const down=downHatchOpen(s)&&sameCell(portal,level.down);
+  const up=hasUpHatch(s)&&sameCell(portal,level.up);
+  if(!down&&!up)continue;
+  if(cargo.size!==1)return {error:'Separe as caixas antes de teletransportar.'};
+  const destination=s.floor+(down?1:-1),arrival=s.floors[destination];
+  const receiver=down?arrival.up:arrival.down;
+  const targetState={...s,floor:destination};
+  if(!receiver||blocked(targetState,receiver.x,receiver.y))return {error:'Portal de chegada ocupado.'};
+  const reserved=[arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,arrival.collector,
+    DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
+  const directions=[[dx,dy],...crateDirections.filter(([x,y])=>x!==dx||y!==dy)];
+  const landing=directions.map(([x,y])=>({x:receiver.x+x,y:receiver.y+y})).find(p=>
+    !blocked(targetState,p.x,p.y)&&!reserved.some(q=>sameCell(q,p)));
+  if(!landing)return {error:'Sem espaço livre ao lado do portal de chegada.'};
+  return {cart,origin:{x:cart.x,y:cart.y},portal,destination,landing};
+ }
+ return null;
+}
+
+function sendCargo(s,shipment,onToolBreak,onCargoTransfer){
+ const {cart,portal,destination,landing}=shipment,level=current(s);
+ releaseCart(s,cart,onToolBreak);disconnectCrate(level,cart);
+ cart.transferred=true;
+ cart.protectedDeliveryIds=[...new Set([...(cart.protectedDeliveryIds??[]),cart.id,cart.deliveryId??cart.id])];
+ level.crates=level.crates.filter(c=>c!==cart);
+ Object.assign(cart,landing);s.floors[destination].crates.push(cart);
+ onCargoTransfer?.({cart,origin:shipment.origin,portal,destination,landing});
 }
 
 function moveCargo(level,cargo,dx,dy,crateBusy){
@@ -411,6 +449,7 @@ function processStations(s,cargo,onToolBreak){
   cart.empty=true;
   for(const member of connectedCrates(level,cart))releaseCart(s,member,onToolBreak);
   const deliveryId=cart.deliveryId??cart.id;
+  if(cart.transferred)cart.protectedDeliveryIds=[...new Set([...(cart.protectedDeliveryIds??[]),deliveryId])];
   if(!s.paid.includes(deliveryId)){
    s.paid.push(deliveryId);s.score+=cart.value;
    if(level.completedIn==null&&floorCleared(s,s.floor))level.completedIn=level.actions??0;
@@ -460,11 +499,32 @@ export function restartFloor(s,{onToolBreak}={}){
  const fresh=s.mine===1?mineOne()[s.floor]:s.mine===2?mineTwoEntry():null;
  if(!fresh)return 'Fase indisponível.';
  const previous=current(s);
+ // A shipment is a persistent world object, not a new cart in every room.
+ const transferred=s.floors.flatMap(level=>level.crates.filter(cart=>cart.transferred));
+ const transferredIds=new Set(transferred.map(cart=>cart.id));
+ const protectedIds=new Set(transferred.flatMap(cart=>cart.protectedDeliveryIds??[cart.id]));
+ fresh.crates=fresh.crates.filter(cart=>!transferredIds.has(cart.id));
+ const start=(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
+ const reserved=[start,fresh.up,fresh.down,fresh.exit,fresh.shop,fresh.charger,fresh.collector,
+   DOCK_FLOORS.includes(s.floor)&&dockPosition(s.floor),...fresh.hazards];
+ for(const cart of previous.crates.filter(cart=>cart.transferred)){
+  const safe=p=>!blocked({...s,floors:s.floors.map((f,i)=>i===s.floor?fresh:f)},p.x,p.y)&&!reserved.some(q=>sameCell(q,p));
+  const candidates=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
+  candidates.sort((a,b)=>Math.abs(a.x-cart.x)+Math.abs(a.y-cart.y)-Math.abs(b.x-cart.x)-Math.abs(b.y-cart.y));
+  const place=safe(cart)?cart:candidates.find(safe);
+  if(!place)return 'Não há espaço para preservar a caixa transportada.';
+  const copy={...structuredClone(cart),x:place.x,y:place.y,linked:false};delete copy.bonds;delete copy.lastToolSlot;
+  fresh.crates.push(copy);
+ }
+ if(fresh.looseOre){
+  const carried=new Set(transferred.filter(cart=>!cart.empty).map(cart=>cart.deliveryId??cart.id));
+  fresh.looseOre=fresh.looseOre.filter(ore=>!carried.has(ore.deliveryId)&&!(protectedIds.has(ore.deliveryId)&&s.paid.includes(ore.deliveryId)));
+ }
  releaseCart(s,linkedCrate(s),onToolBreak);
  fresh.lastAttempt={actions:previous.actions??0,completedIn:previous.completedIn??null};
  fresh.replaying=true;
- const ids=new Set(fresh.required);
- const earned=fresh.crates.filter(cart=>s.paid.includes(cart.id)).reduce((sum,cart)=>sum+cart.value,0);
+ const ids=new Set(fresh.required.filter(id=>!protectedIds.has(id)));
+ const earned=fresh.crates.filter(cart=>ids.has(cart.id)&&s.paid.includes(cart.id)).reduce((sum,cart)=>sum+cart.value,0);
  s.paid=s.paid.filter(id=>!ids.has(id));
  // Keep purchases across replay. Previously spent proceeds cannot be earned twice.
  const refund=Math.min(s.credits,earned);
@@ -473,9 +533,9 @@ export function restartFloor(s,{onToolBreak}={}){
  s.creditDebt=(s.creditDebt??0)+earned-refund;
  if(!s.creditDebt)delete s.creditDebt;
  s.floors[s.floor]=fresh;
- Object.assign(s,(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger);
+ Object.assign(s,start);
  s.turns=0;s.moves=0;s.over=false;s.chargeSession=null;
- return 'Fase reiniciada. Caixas restauradas e bateria completa.';
+ return transferred.length?'Fase reiniciada. Caixas transportadas preservadas e bateria completa.':'Fase reiniciada. Caixas restauradas e bateria completa.';
 }
 
 // Inspection shortcut: grants access without marking ore delivered or awarding credits.
@@ -534,7 +594,7 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{crateBusy,onToolBreak}={}){
+export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
@@ -570,15 +630,19 @@ export function step(s,dx,dy,{crateBusy,onToolBreak}={}){
  if(hit&&!attached&&hookupSlot>=0&&!attaching){
   return 'Lado bloqueado: vire a barra lisa ou encaixe uma ferramenta compatível.';
  }
+ let shipment=null;
  if(moving){
   const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy);
   if(failure)return failure;
+  shipment=planCargoTransfer(s,cargo,dx,dy);
+  if(shipment?.error)return shipment.error;
   if(pushing)disconnectCrate(level,moving);
   moveCargo(level,cargo,dx,dy,crateBusy);
   if(attaching){
    moving.linked=true;
    if(--s.equipment.slots[hookupSlot].uses===0)moving.lastToolSlot=hookupSlot;
   }
+  if(shipment)sendCargo(s,shipment,onToolBreak,onCargoTransfer);
  }
  const broken=release?releaseCart(s,linked,onToolBreak):'';
  s.x=x;s.y=y;recordMove(s);spend(s,moveCost);
@@ -589,6 +653,6 @@ export function step(s,dx,dy,{crateBusy,onToolBreak}={}){
  if(atExit)return crossMineExit(s,onToolBreak);
  const message=processStations(s,cargo,onToolBreak);
  if(down||up)return travel(s,s.floor+(down?1:-1),{hatch:true,onToolBreak});
- return [message,charging?'Carregando bateria.':'',broken].filter(Boolean).join(' ').trim()
+ return [shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken].filter(Boolean).join(' ').trim()
   || `${MAX_ENERGY-s.moves} LEDs.`;
 }

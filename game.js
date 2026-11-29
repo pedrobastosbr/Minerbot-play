@@ -1,5 +1,5 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=41';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=42';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,soundMuted,toggleSound} from './sound.mjs?v=24';
 import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=5';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -136,6 +136,7 @@ const boardY = row => row * cellHeight + (cellHeight - tile) / 2;
 let visual = {x:state.x,y:state.y,turns:state.turns}, lastTime = 0, pointer = null;
 const tracks={angle:0,heading:0,roll:0,x:state.x,y:state.y};
 const crateVisuals = new Map();
+const cargoTransits = [];
 const deliveries = [];
 const magneticContacts = new Map();
 const magneticReleases = [];
@@ -472,7 +473,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
+function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -493,7 +494,11 @@ function refresh(message){
   if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return state.over || transition !== null || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
+  return state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
+}
+function beginCargoTransfer({cart,origin,portal}){
+  cargoTransits.push({cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
+  crateVisuals.delete(cart.id);pickups.delete(cart.id);playSound('portalReady');
 }
 function beginTransition(before, after, message, portal) {
   cancelLiftDelay();
@@ -579,7 +584,7 @@ function move(dx,dy){
   const previousMoves = state.moves;
   const previousCharges = level.charges;
   let brokenTool;
-  const message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;}});
+  const message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
     tracks.heading=Math.atan2(dx,-dy);
   }
@@ -653,7 +658,7 @@ function move(dx,dy){
   if (enteredLift) status.textContent = 'Plataforma acionada. O painel já vai abrir.';
   else if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(message.startsWith('Lado bloqueado')||message.startsWith('Entre na oficina')){showBoardHint(message);playSound('pushDenied');}
+    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
@@ -941,7 +946,7 @@ function activateTool(slot){
  const tool=state.equipment.slots[slot];
  const position={x:state.x,y:state.y};
  let brokenTool;
- const message=useTool(state,slot,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;}});
+ const message=useTool(state,slot,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
  if(level.charges<previousCharges)stationChargeUsedAt=performance.now();
  if(!sameCell(state,position)){
   tracks.heading=Math.atan2(state.x-position.x,position.y-state.y);
@@ -960,7 +965,7 @@ function activateTool(slot){
  if(level.actions!==previousActions){
   playSound(tool.type);
   recordMagneticContacts(carts);
- }else playSound('pushDenied');
+ }else{if(/^(Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado)/.test(message))showBoardHint(message);playSound('pushDenied');}
  if(brokenTool)openWorkshop(brokenTool);
  refresh(message);
 }
@@ -1940,6 +1945,19 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
   ctx.restore();
 }
 
+function drawCargoTransits(time){
+ for(let i=cargoTransits.length-1;i>=0;i--){
+  const entry=cargoTransits[i],elapsed=time-entry.started;
+  if(elapsed>=780){cargoTransits.splice(i,1);continue;}
+  const approach=liftEase(elapsed,0,230),dissolve=liftEase(elapsed,230,510);
+  const x=entry.origin.x+(entry.portal.x-entry.origin.x)*approach,y=entry.origin.y+(entry.portal.y-entry.origin.y)*approach;
+  const transit={x:entry.portal.x,y:entry.portal.y,dissolve,beam:Math.sin(Math.PI*dissolve),departing:true};
+  drawTransportEnergy(transit,time);
+  ctx.save();ctx.globalAlpha=1-dissolve;drawCrate(entry.cart,{x,y},Math.max(.04,1-dissolve*.92));ctx.restore();
+  drawTransportEnergy(transit,time,true);
+ }
+}
+
 function recordMagneticContacts(carts,movingCrate) {
   let latched=false;
   let released=false;
@@ -2342,6 +2360,7 @@ function frame(time) {
     }
   }
   if(attached)drawCoupling(crateVisuals.get(attached.id));
+  drawCargoTransits(time);
   drawDeliveries(time);
   drawMagneticContacts(time);
   drawMagneticReleases(time);

@@ -69,9 +69,10 @@ function createVoice(type,frequency){
 }
 
 function openAudio(){
-  if(context)return context;
+  if(context&&context.state!=='closed')return context;
   const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
   if(!Audio)return null;
+  try{if(globalThis.navigator?.audioSession)navigator.audioSession.type='playback';}catch{}
   context=new Audio();
   output=context.createGain();
   output.gain.value=muted?0:.78;
@@ -83,11 +84,19 @@ function openAudio(){
 }
 
 export function unlockSound(){
-  if(muted)return;
+  if(muted||globalThis.document?.hidden)return;
   try{
     const audio=openAudio();
-    if(audio?.state==='suspended')void audio.resume().catch(()=>{});
+    if(audio&&audio.state!=='running')void audio.resume().catch(()=>{});
   }catch{ /* Audio availability does not affect play. */ }
+}
+
+export function releaseSound(){
+  const audio=context;
+  context=output=noise=motor=charger=reserveAlarm=undefined;
+  lastChargeTick=-Infinity;
+  try{if(audio&&audio.state!=='closed')void audio.close().catch(()=>{});}catch{}
+  try{if(globalThis.navigator?.audioSession)navigator.audioSession.type='auto';}catch{}
 }
 
 export function soundMuted(){return muted;}
@@ -96,7 +105,8 @@ export function toggleSound(){
   muted=!muted;
   if(output)output.gain.setTargetAtTime(muted?0:.78,context.currentTime,.018);
   try { localStorage.setItem('minerbot-muted', String(muted)); } catch { /* Keep the setting for this page. */ }
-  if(!muted){unlockSound();playSound('uiOpen');}
+  if(muted)releaseSound();
+  else{unlockSound();playSound('uiOpen');}
 }
 
 function scheduleTones(tones,time){
@@ -139,7 +149,6 @@ function scheduleTexture([frequency,duration,volume],time){
 
 export function playSound(cue){
   if(muted||globalThis.document?.hidden||(!cues[cue]&&!textures[cue]))return;
-  unlockSound();
   if(context?.state!=='running')return;
   try{
     const time=context.currentTime;

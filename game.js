@@ -1,6 +1,6 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=42';
-import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,soundMuted,toggleSound} from './sound.mjs?v=24';
+import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=5';
 import {GamepadInput} from './gamepad.mjs?v=5';
 
@@ -2728,7 +2728,7 @@ image.onload = () => {ready = true;document.querySelector('#loading').hidden = t
 image.onerror = () => {document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';};
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
-window.addEventListener('pointerdown',unlockSound,{passive:true});
-window.addEventListener('keydown',unlockSound);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)updateSoundscape();});
+for(const event of ['pointerup','touchend','click','keydown'])window.addEventListener(event,e=>{if(e.isTrusted)unlockSound();},{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSound();});
+window.addEventListener('pagehide',releaseSound);
 resize();refresh();requestAnimationFrame(frame);

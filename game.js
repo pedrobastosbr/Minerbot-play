@@ -22,6 +22,11 @@ const image = new Image();
 image.src = 'assets/robot-spritesheet.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
+const pipeStraight = new Image();
+const pipeElbow = new Image();
+pipeStraight.onload = pipeElbow.onload = () => buildFloor();
+pipeStraight.src = 'assets/pipe-straight-v1.png';
+pipeElbow.src = 'assets/pipe-elbow-v1.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
@@ -276,6 +281,31 @@ function drawBaseArchitecture(ground,level) {
   ground.stroke();
 
   function conduit(points) {
+    if(pipeStraight.naturalWidth&&pipeElbow.naturalWidth){
+      const elbows=new Map();
+      for(let i=1;i<points.length-1;i++){
+        const [x,y]=points[i],a=points[i-1],b=points[i+1];
+        const u=[a[0]-x,a[1]-y],v=[b[0]-x,b[1]-y];
+        if(Math.abs(u[0]*v[0]+u[1]*v[1])>.00001)continue;
+        if(Math.min(Math.hypot(...u),Math.hypot(...v))<.28)continue;
+        const sides=[u,v].map(([dx,dy])=>Math.round(Math.atan2(dy,dx)/(Math.PI/2)+4)%4);
+        for(let k=0;k<4;k++)if(sides.includes(k)&&sides.includes((k+1)%4)){elbows.set(i,k);break;}
+      }
+      for(let i=1;i<points.length;i++){
+        const [x,y]=points[i-1],[ex,ey]=points[i];
+        const dx=ex-x,dy=ey-y,distance=Math.hypot(dx,dy);
+        const start=elbows.has(i-1)?.19:0,end=elbows.has(i)?.19:0;
+        const length=Math.max(.03,distance-start-end),count=Math.max(1,Math.ceil(length/.52)),piece=length/count;
+        ground.save();ground.translate(x,y);ground.rotate(Math.atan2(dy,dx));
+        for(let j=0;j<count;j++)ground.drawImage(pipeStraight,start+j*piece-.008,-.085,piece+.016,.17);
+        ground.restore();
+      }
+      for(const [i,k] of elbows){
+        ground.save();ground.translate(...points[i]);ground.rotate(k*Math.PI/2);
+        ground.drawImage(pipeElbow,-.091,-.091,.28,.28);ground.restore();
+      }
+      return;
+    }
     ground.beginPath();
     points.forEach(([x,y],index)=>index?ground.lineTo(x,y):ground.moveTo(x,y));
     ground.lineJoin='round';
@@ -1288,12 +1318,24 @@ function drawWorkshop(point){
  }
 }
 
-function drawWorkshopRoof(point){
+function drawWorkshopRoof(point,time){
  if(workshopImage.naturalWidth){
   ctx.save();
   ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
   ctx.rotate(workshopEntrance(state).x<point.x?-Math.PI/2:Math.PI/2);
   ctx.drawImage(workshopImage,-tile*.5,-tile*.5,tile,tile);
+  // Small recessed status lens beside the entrance; occupancy follows the robot.
+  const lx=tile*.29,ly=-tile*.30,r=tile*.036;
+  const occupied=sameCell(state,point);
+  const pulse=.55+.45*(.5+.5*Math.sin(time/240));
+  ctx.fillStyle='#202521';ctx.beginPath();ctx.arc(lx,ly,r*1.35,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#8a8874';ctx.lineWidth=tile*.009;ctx.stroke();
+  if(occupied){
+    const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,r*2.8);
+    glow.addColorStop(0,`rgba(111,255,89,${pulse})`);glow.addColorStop(1,'rgba(111,255,89,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(lx,ly,r*2.8,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle=occupied?`rgba(128,255,87,${pulse})`:'#294132';ctx.beginPath();ctx.arc(lx,ly,r,0,Math.PI*2);ctx.fill();
   ctx.restore();
   return;
  }
@@ -2267,7 +2309,7 @@ function frame(time) {
     ctx.restore();
     drawTransportEnergy(robotTransit,time,true);
   }
-  if(current(state).shop)drawWorkshopRoof(current(state).shop);
+  if(current(state).shop)drawWorkshopRoof(current(state).shop,time);
   drawDarkness();
   if (robotTransit?.fade > 0) {
     ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;

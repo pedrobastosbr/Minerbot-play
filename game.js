@@ -27,6 +27,8 @@ const pipeElbow = new Image();
 pipeStraight.onload = pipeElbow.onload = () => buildFloor();
 pipeStraight.src = 'assets/pipe-straight-v1.png';
 pipeElbow.src = 'assets/pipe-elbow-v1.png';
+const hazardImage = new Image();
+hazardImage.src = 'assets/electric-conduit-v1.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
@@ -1384,6 +1386,29 @@ function drawHazard(point, time) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(tile, tile);
+  if(hazardImage.naturalWidth){
+    const neighbors=current(state).hazards;
+    const horizontal=neighbors.some(p=>p.y===point.y&&Math.abs(p.x-point.x)===1);
+    const vertical=neighbors.some(p=>p.x===point.x&&Math.abs(p.y-point.y)===1);
+    ctx.translate(.5,.5);
+    if(vertical&&!horizontal)ctx.rotate(Math.PI/2);
+    ctx.drawImage(hazardImage,-.49,-.16,.98,.32);
+    // Electrical emission stays localized to the damaged insulation.
+    const tick=Math.floor(time/85)+point.x*19+point.y*31;
+    const intensity=.35+.65*(.5+.5*Math.sin(time/110+point.x+point.y));
+    const glow=ctx.createRadialGradient(.055,0,0,.055,0,.16);
+    glow.addColorStop(0,`rgba(116,241,255,${intensity*.65})`);
+    glow.addColorStop(1,'rgba(116,241,255,0)');
+    ctx.fillStyle=glow;ctx.fillRect(-.12,-.17,.36,.34);
+    if(tick%5!==0){
+      ctx.beginPath();ctx.moveTo(.025,.045);
+      ctx.lineTo(.075,-.015);ctx.lineTo(.03+.04*Math.sin(tick*2.3),-.06);
+      ctx.lineTo(.08+.035*Math.cos(tick*1.7),-.115);
+      ctx.strokeStyle=`rgba(111,226,255,${intensity*.55})`;ctx.lineWidth=.032;ctx.stroke();
+      ctx.strokeStyle=`rgba(226,255,255,${intensity})`;ctx.lineWidth=.012;ctx.stroke();
+    }
+    ctx.restore();return;
+  }
   ctx.fillStyle = '#292420d9';
   ctx.fillRect(.14, .26, .72, .48);
   ctx.strokeStyle = '#a07a48';

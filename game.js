@@ -29,6 +29,8 @@ pipeStraight.src = 'assets/pipe-straight-v1.png';
 pipeElbow.src = 'assets/pipe-elbow-v1.png';
 const hazardImage = new Image();
 hazardImage.src = 'assets/electric-conduit-v1.png';
+const networkDockImage = new Image();
+networkDockImage.src = 'assets/network-dock-v1.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
@@ -1274,7 +1276,7 @@ function drawEnvironment(time){
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
     drawHatch(level.down,false,progress);
   }
-  if (liftTimer !== null) {
+  if (liftTimer !== null && !networkDockImage.naturalWidth) {
     const dock = dockPosition(state.floor);
     const x = boardX(dock.x);
     const y = boardY(dock.y);
@@ -1630,11 +1632,30 @@ function drawDock(time) {
   const elapsed=state.floor===dockActivationFloor?time-dockActivatedAt:Infinity;
   const warm=active?liftEase(elapsed,200,1200):0;
   const dock=dockPosition(state.floor);
+  if(networkDockImage.naturalWidth){
+    // Keep the landing disk centered; orient the small extension toward clear floor.
+    const angle=state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0;
+    ctx.save();ctx.translate(boardX(dock.x)+tile*.5,boardY(dock.y)+tile*.5);
+    ctx.rotate(angle);ctx.scale(tile,tile);
+    ctx.drawImage(networkDockImage,-.45,-.46,1.14,.92);
+    const pending=active&&(warm<.999||liftTimer!==null);
+    const lamp=(x,colour,alpha)=>{
+      if(alpha<=0)return;
+      const y=-.115,r=.019;
+      const glow=ctx.createRadialGradient(x,y,0,x,y,r*2.4);
+      glow.addColorStop(0,`rgba(${colour},${alpha*.7})`);glow.addColorStop(1,`rgba(${colour},0)`);
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*2.4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=`rgba(${colour},${alpha})`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    };
+    lamp(.525,'255,187,73',pending?.55+.35*Math.sin(time/140):0);
+    lamp(.578,'113,255,95',warm);
+    ctx.restore();return;
+  }
   drawStation(dock,2,'#91b8b0');
   for(let corner=0;corner<4;corner++)drawLampState(dock,corner,warm);
 }
 
-// The hatch shares the industrial dock artwork beneath the blue field.
+// Conventional hatches retain their original compact platform beneath the blue field.
 // Cache the tiny worn stencils; the central disk is about .26 of a tile.
 const portalNumberArt = new Map();
 function drawPortalNumber(point,destination){

@@ -849,6 +849,7 @@ function openRobotInventory(){
  if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
+document.querySelector('#open-inventory-mobile').addEventListener('click',openRobotInventory);
 function openWorkshop(brokenTool,inventoryOnly=false){
  if(dialog.open||phaseDialog.open||overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;

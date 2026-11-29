@@ -1,5 +1,5 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=40';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=41';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,soundMuted,toggleSound} from './sound.mjs?v=24';
 import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=5';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -147,6 +147,7 @@ const UNLOAD = {
   settleStart: 1720, end: 2050,
 };
 let contactDust = null;
+let shockStarted = -Infinity;
 let transition = null;
 let workshopArrival = null;
 const WORKSHOP_CLIMB_MS = 480;
@@ -469,7 +470,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
+function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -612,6 +613,8 @@ function move(dx,dy){
   if(level.charges < previousCharges)stationChargeUsedAt=performance.now();
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
+  const shocked=moved&&level.hazards.some(point=>sameCell(state,point));
+  if(shocked){shockStarted=performance.now();playSound('surge');}
   if (moved && !state.over && (salvaged || canCharge(state))) {
     const consumed=level.hazards.some(p=>sameCell(p,state))?2:1;
     const startMoves=salvaged?Math.min(MAX_ENERGY,previousMoves+consumed):state.moves;
@@ -652,7 +655,7 @@ function move(dx,dy){
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
-  else if (!delivered && level.hazards.some(point => sameCell(state, point))) playSound('surge');
+  else if (shocked) return;
   else if (!delivered) playSound(movingCrate ? 'push' : 'move');
 }
 function rotate(direction=1){
@@ -941,6 +944,7 @@ function activateTool(slot){
  if(!sameCell(state,position)){
   tracks.heading=Math.atan2(state.x-position.x,position.y-state.y);
   if(energyTransfer?.kind==='station')energyTransfer=null;
+  if(level.hazards.some(p=>sameCell(p,state))){shockStarted=performance.now();playSound('surge');}
  }
  for(const {cart,empty,origin} of carts){
   if(empty&&!cart.empty)startPickup(cart,origin,deposits,level);
@@ -1427,6 +1431,25 @@ function drawHazard(point, time) {
   ctx.moveTo(.24, .55);ctx.lineTo(.43, .38);ctx.lineTo(.50, .56);ctx.lineTo(.72, .43);
   ctx.stroke();
   ctx.restore();
+}
+
+function drawRobotShock(time){
+ const elapsed=time-shockStarted,duration=440;
+ if(elapsed<0||elapsed>=duration)return;
+ const fade=1-elapsed/duration,frame=Math.floor(elapsed/55);
+ ctx.save();ctx.translate(boardX(visual.x)+tile*.5,boardY(visual.y)+tile*.5);ctx.scale(tile,tile);
+ for(let i=0;i<7;i++){
+  const angle=i*Math.PI*2/7+frame*.41;
+  const inner=.36+.025*Math.sin(i+frame),outer=.57+.07*Math.sin(i*2.1+frame*1.7);
+  ctx.beginPath();ctx.moveTo(Math.cos(angle)*inner,Math.sin(angle)*inner);
+  for(let j=1;j<=4;j++){
+   const r=inner+(outer-inner)*j/4,a=angle+(j%2?.10:-.08)*Math.sin(i+frame*2+j);
+   ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+  }
+  ctx.strokeStyle=`rgba(78,210,255,${fade*.65})`;ctx.lineWidth=.048;ctx.stroke();
+  ctx.strokeStyle=`rgba(224,255,255,${fade})`;ctx.lineWidth=.015;ctx.stroke();
+ }
+ ctx.restore();
 }
 
 function drawMineDoor(point) {
@@ -2335,6 +2358,7 @@ function frame(time) {
     drawTransportEnergy(robotTransit,time,true);
   }
   if(current(state).shop)drawWorkshopRoof(current(state).shop,time);
+  drawRobotShock(time);
   drawDarkness();
   if (robotTransit?.fade > 0) {
     ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;

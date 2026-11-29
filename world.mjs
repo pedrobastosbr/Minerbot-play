@@ -216,6 +216,13 @@ function sideSlot(s,dx,dy){
  return (side-s.turns+4)%4-1;
 }
 
+// Disabled forward portals are ordinary floor until unlocked. Return portals
+// remain active; the mine exit and workshop retain their own restrictions.
+function activePortalCells(s){
+ const level=current(s);
+ return [downHatchOpen(s)&&level.down,hasUpHatch(s)&&level.up];
+}
+
 export function useTool(s,slot,{crateBusy,onToolBreak}={}){
  if(s.over||s.moves===MAX_ENERGY)return 'Sem energia para usar a ferramenta.';
  const tool=s.equipment.slots[slot];
@@ -239,8 +246,8 @@ export function useTool(s,slot,{crateBusy,onToolBreak}={}){
   const cart=level.crates.find(c=>sameCell(c,target));
   const back={x:s.x-dx,y:s.y-dy};
   if(!cart||linkedCrate(s)||blocked(s,back.x,back.y)
-    ||[level.up,level.down,level.exit,level.shop].some(p=>sameCell(p,back))
-    ||[level.up,level.down,level.exit,level.shop].some(p=>sameCell(p,s)))return 'Aponte para uma caixa e deixe livre a casa atrás do robô.';
+    ||[...activePortalCells(s),level.exit,level.shop].some(p=>sameCell(p,back))
+    ||[...activePortalCells(s),level.exit,level.shop].some(p=>sameCell(p,s)))return 'Aponte para uma caixa e deixe livre a casa atrás do robô.';
   cargo=connectedCrates(level,cart);
   const failure=checkCargoMove(s,cargo,-dx,-dy,back,crateBusy);
   if(failure)return failure;
@@ -348,7 +355,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy){
   if(target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
     ||level.walls.some(point=>sameCell(point,target))||sameCell(level.wreck,target)
     ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))
-    ||[level.exit,level.shop,hasDownHatch(s)&&level.down,hasUpHatch(s)&&level.up].some(point=>sameCell(point,target))){
+    ||[level.exit,level.shop,...activePortalCells(s)].some(point=>sameCell(point,target))){
    return 'Sem espaço para o carrinho.';
   }
  }
@@ -536,7 +543,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak}={}){
  if(sameCell(point,level.shop)&&!sameCell(s,entrance))return 'Entre na oficina pelo lado da seta.';
  const atExit=sameCell(level.exit,point);
  if(atExit&&!mineExitOpen(s))return 'Porta fechada.';
- const down=sameCell(point,level.down)&&hasDownHatch(s);
+ const down=sameCell(point,level.down)&&downHatchOpen(s);
  const up=sameCell(point,level.up)&&hasUpHatch(s);
  const hit=level.crates.find(c=>sameCell(c,point));
  const linked=linkedCrate(s);
@@ -549,7 +556,6 @@ export function step(s,dx,dy,{crateBusy,onToolBreak}={}){
  const cargo=moving?(pushing?new Set([moving]):connectedCrates(level,moving)):null;
  const moveCost=Math.max(cargo?.size??1,level.hazards.some(p=>sameCell(point,p))?2:1);
  if(cargo?.size>1&&moveCost>MAX_ENERGY-s.moves)return 'Bateria insuficiente.';
- if(down&&!downHatchOpen(s))return 'Teletransporte desativado.';
  if(down||up){
   const next=s.floor+(down?1:-1);
   const arrival=s.floors[next];

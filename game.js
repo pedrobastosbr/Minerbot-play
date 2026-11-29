@@ -8,6 +8,8 @@ const canvas = document.querySelector('#board');
 const ctx = canvas.getContext('2d');
 const arena = document.querySelector('#arena');
 const stage = document.querySelector('.mine-stage');
+const bleed = document.querySelector('#mine-bleed');
+const mainView = document.querySelector('main');
 const floorSurface = document.createElement('canvas');
 const floorImage = new Image();
 let floorReady = false;
@@ -196,6 +198,7 @@ let ready = false;
 function resize() {
   const {width: stageWidth, height: stageHeight} = stage.getBoundingClientRect();
   const phone=phonePortrait();
+  mainView.toggleAttribute('data-phone-bleed',phone);
   landscape = !phone&&stageWidth > stageHeight;
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
@@ -244,12 +247,33 @@ function buildFloor() {
   ground.fillStyle = light;
   ground.fillRect(0, 0, width, height);
 
+  // Extend only the terrain, before adding equipment and floor markings.
+  if(phonePortrait())drawTerrainBleed();
   const level = current(state);
   if(base)drawBaseArchitecture(ground,level);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     if (level.charger) drawStationStones(ground, level.charger, [[.06, .65, .075], [.01, .75, .04]]);
     if (level.collector) drawStationStones(ground, level.collector, [[.29, .91, .07], [.38, .96, .045]]);
+  }
+}
+
+function drawTerrainBleed(){
+  const rect=mainView.getBoundingClientRect(),board=arena.getBoundingClientRect();
+  const dpr=Math.min(window.devicePixelRatio||1,3);
+  bleed.width=Math.round(rect.width*dpr);bleed.height=Math.round(rect.height*dpr);
+  if(!bleed.width||!bleed.height||!floorSurface.width||!floorSurface.height)return;
+  const paint=bleed.getContext('2d');paint.setTransform(dpr,0,0,dpr,0,0);
+  const x=board.left-rect.left,y=board.top-rect.top,w=board.width,h=board.height;
+  if(!w||!h)return;
+  // Reflect the texture at each board edge so the safe areas stay in the scene.
+  for(let row=Math.floor(-y/h);row<=Math.ceil((rect.height-y)/h);row++){
+    for(let col=Math.floor(-x/w);col<=Math.ceil((rect.width-x)/w);col++){
+      paint.save();paint.translate(x+col*w,y+row*h);
+      if(Math.abs(col)%2){paint.translate(w,0);paint.scale(-1,1);}
+      if(Math.abs(row)%2){paint.translate(0,h);paint.scale(1,-1);}
+      paint.drawImage(floorSurface,0,0,w,h);paint.restore();
+    }
   }
 }
 

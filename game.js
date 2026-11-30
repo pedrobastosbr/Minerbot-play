@@ -1,7 +1,7 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=42';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=43';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
-import {TOOLS,TOOL_USES,repairPrice} from './equipment.mjs?v=5';
+import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=6';
 import {GamepadInput} from './gamepad.mjs?v=5';
 
 const canvas = document.querySelector('#board');
@@ -247,6 +247,18 @@ function buildFloor() {
   ground.fillRect(0, 0, width, height);
 
   mainView.toggleAttribute('data-base-terrain',base);
+  if(mainView.hasAttribute('data-phone-bleed')&&terrain.naturalWidth){
+    // Align the CSS extension with the exact image crop and lighting of the board.
+    const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
+    const x=board.left-view.left,y=board.top-view.top;
+    const scale=Math.max(width/terrain.width,height/terrain.height);
+    const w=base?width/.76:terrain.width*scale,h=base?height/.64:terrain.height*scale;
+    const tx=x+(base?-w*.12:(width-w)/2),ty=y+(base?-h*.08:(height-h)/2);
+    mainView.style.setProperty('--terrain-art',`url('${base?'assets/base-warehouse-v2.png':'assets/mine-floor-v2.png'}')`);
+    mainView.style.setProperty('--terrain-size',`${w}px ${h}px`);
+    mainView.style.setProperty('--terrain-position',`${tx}px ${ty}px`);
+    mainView.style.setProperty('--terrain-light',`radial-gradient(circle ${Math.max(width,height)*.7}px at ${x+width*.44}px ${y+height*.36}px,${base?'#15131404':'#15131418'},${base?'#14151636':'#1415168c'})`);
+  }
   const level = current(state);
   if(base)drawBaseArchitecture(ground,level);
   if(!base){
@@ -675,13 +687,15 @@ function move(dx,dy){
 function rotate(direction=1){
   if (interactionBusy()) return;
   const previous=state.turns;
+  const previousLink=linkedCrate(state);
   let brokenTool;
-  const message=rotateWorld(state,direction,{onToolBreak:tool=>{brokenTool=tool;}});
+  const message=rotateWorld(state,direction,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;}});
   if(previous!==state.turns){
     // Keep each quarter turn in the requested direction across the 0° wrap.
     visual.turns+=state.turns-previous-direction;
     if(energyTransfer?.kind==='station')energyTransfer=null;
     playSound('turn');
+    if(linkedCrate(state)&&linkedCrate(state)!==previousLink)playSound('connect');
   }
   if(brokenTool)openWorkshop(brokenTool);
   refresh(message);
@@ -728,7 +742,7 @@ function updateEquipmentReadout(){
   const button=toolButtons[slot];
   button.textContent=`${slot+1} · ${toolLabel(tool)}`;
   button.append(makeToolLeds(tool));
-  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.uses} de ${TOOL_USES} LEDs`:`${slot+1} · Vazio`);
+  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.uses} de ${toolCapacity(tool.type)} LEDs`:`${slot+1} · Vazio`);
   button.disabled=!isSpecial(tool);
  });
 }
@@ -736,7 +750,7 @@ function makeToolLeds(tool){
  const leds=document.createElement('span');
  leds.className='tool-leds';
  leds.setAttribute('aria-hidden','true');
- if(tool)for(let i=0;i<TOOL_USES;i++){
+ if(tool)for(let i=0;i<toolCapacity(tool.type);i++){
   const led=document.createElement('i');
   led.classList.toggle('lit',i<tool.uses);
   leds.append(led);
@@ -801,7 +815,7 @@ function renderWorkshop(focusGroup,focusIndex){
   const buttons=items.map((tool,index)=>{
    const position=group==='slots'?slotSides[index]:group==='carry'?`Reserva portátil ${index+1}`:`Estoque local ${index+1}`;
    const pending=group==='slots'&&index===lastToolSlot;
-   const label=tool?`${position}, ${TOOLS[tool.type].name}, ${pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${TOOL_USES} LEDs`:'quebrada'}`:`${position}, vazio`;
+   const label=tool?`${position}, ${TOOLS[tool.type].name}, ${pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${toolCapacity(tool.type)} LEDs`:'quebrada'}`:`${position}, vazio`;
    const button=makeEquipmentButton('',()=>selectWorkshopCell(group,index),Boolean(breakNotice));
    button.setAttribute('aria-label',label);
    button.title=label;
@@ -1087,7 +1101,7 @@ function renderCampaignGuide(){
       ball:'Acopla e puxa caixas com encaixe redondo.',
       spike:'Acopla e puxa caixas com encaixe triangular.',
       light:'Ilumina uma fase escura.',
-      magnet:'Puxa uma caixa quando há espaço atrás do robô.',
+      magnet:'Acopla automaticamente à caixa adjacente, mesmo sem encaixe. Gire para soltar; repare na oficina após um uso.',
       drill:'Remove uma rocha frágil à frente do robô.',
     }).map(([type,description])=>`${TOOLS[type].name} · ${TOOLS[type].price} CR. ${description}`)],
     ['Mudanças de regra e de desafio', [
@@ -2761,3 +2775,4 @@ for(const event of ['pointerup','touchend','click','keydown'])window.addEventLis
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSound();});
 window.addEventListener('pagehide',releaseSound);
 resize();refresh();requestAnimationFrame(frame);
+

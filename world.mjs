@@ -1,4 +1,4 @@
-import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,TOOL_USES} from './equipment.mjs?v=5';
+import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,toolCapacity} from './equipment.mjs?v=6';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
 import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle} from './campaign.mjs?v=15';
 export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=15';
@@ -161,7 +161,7 @@ export function buyTool(s,type){
  const issue=toolPurchaseIssue(s,type);
  if(issue)return issue;
  const inventory=workshopInventory(s);
- inventory[inventory.indexOf(null)]={type,uses:TOOL_USES};
+ inventory[inventory.indexOf(null)]={type,uses:toolCapacity(type)};
  s.credits-=TOOLS[type].price;
  return '';
 }
@@ -175,6 +175,7 @@ export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}
   return 'A ferramenta quebrou ao soltar a caixa.';
  }
  [from[fromIndex],to[toIndex]]=[to[toIndex],from[fromIndex]];
+ attachMagnet(s);
  return '';
 }
 
@@ -193,7 +194,7 @@ export function repairTool(s,group,index){
  if(!cost)return 'Os LEDs já estão completos.';
  if(s.credits<cost)return 'Créditos insuficientes.';
  s.credits-=cost;
- tool.uses=TOOL_USES;
+ tool.uses=toolCapacity(tool.type);
  return `${TOOLS[tool.type].name} reparada.`;
 }
 
@@ -216,57 +217,48 @@ function sideSlot(s,dx,dy){
  return (side-s.turns+4)%4-1;
 }
 
-// Disabled forward portals are ordinary floor until unlocked. Return portals
-// remain active; the mine exit and workshop retain their own restrictions.
-function activePortalCells(s){
+// A magnet latches by proximity, even if the cart has no matching socket.
+// The single charge is spent at contact; the linked cart stays attached until release.
+function attachMagnet(s,crateBusy){
+ if(s.over||linkedCrate(s)||atWorkshop(s))return false;
  const level=current(s);
- return [downHatchOpen(s)&&level.down,hasUpHatch(s)&&level.up];
+ for(const [dx,dy] of crateDirections){
+  const slot=sideSlot(s,dx,dy);
+  const tool=s.equipment.slots[slot];
+  if(tool?.type!=='magnet'||!tool.uses)continue;
+  const cart=level.crates.find(c=>sameCell(c,{x:s.x+dx,y:s.y+dy}));
+  if(!cart||crateBusy?.(cart))continue;
+  tool.uses=0;cart.linked=true;cart.lastToolSlot=slot;
+  return true;
+ }
+ return false;
 }
 
-export function useTool(s,slot,{crateBusy,onToolBreak,onCargoTransfer}={}){
+export function useTool(s,slot,{onToolBreak}={}){
  if(s.over||s.moves===MAX_ENERGY)return 'Sem energia para usar a ferramenta.';
  const tool=s.equipment.slots[slot];
- if(!tool?.uses||!['light','magnet','drill'].includes(tool.type))return 'Escolha uma ferramenta especial instalada.';
+ if(tool?.type==='magnet')return 'O ímã acopla automaticamente quando aponta para uma caixa.';
+ if(!tool?.uses||!['light','drill'].includes(tool.type))return 'Escolha uma ferramenta especial instalada.';
  const level=current(s);
  const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][(slot+1+s.turns)%4];
  const target={x:s.x+dx,y:s.y+dy};
  let message;
- let cargo;
  if(tool.type==='light'){
   if(!level.dark||level.lit)return 'A área já está iluminada.';
   level.lit=true;
   message='Área iluminada.';
- }else if(tool.type==='drill'){
+ }else{
   const rock=level.fragile?.find(p=>sameCell(p,target));
   if(!rock)return 'Aponte o perfurador para uma rocha fissurada.';
   level.fragile=level.fragile.filter(p=>p!==rock);
   level.walls=level.walls.filter(p=>!sameCell(p,rock));
   message='Rocha removida.';
- }else{
-  const cart=level.crates.find(c=>sameCell(c,target));
-  const back={x:s.x-dx,y:s.y-dy};
-  if(!cart||linkedCrate(s)||blocked(s,back.x,back.y)
-    ||[...activePortalCells(s),level.exit,level.shop].some(p=>sameCell(p,back))
-    ||[level.exit,level.shop].some(p=>sameCell(p,s)))return 'Aponte para uma caixa e deixe livre a casa atrás do robô.';
-  cargo=connectedCrates(level,cart);
-  const failure=checkCargoMove(s,cargo,-dx,-dy,back,crateBusy);
-  if(failure)return failure;
-  const shipment=planCargoTransfer(s,cargo,-dx,-dy);
-  if(shipment?.error)return shipment.error;
-  if(Math.max(cargo.size,level.hazards.some(point=>sameCell(point,back))?2:1)>MAX_ENERGY-s.moves)return 'Bateria insuficiente.';
-  moveCargo(level,cargo,-dx,-dy,crateBusy);
-  if(shipment)sendCargo(s,shipment,onToolBreak,onCargoTransfer);
-  Object.assign(s,back);
-  if(!sameCell(s,level.charger))s.chargeSession=null;
-  message=shipment?'Caixa teletransportada.':'Caixa puxada.';
  }
  recordMove(s);
- spend(s,Math.max(cargo?.size??1,tool.type==='magnet'&&level.hazards.some(p=>sameCell(p,s))?2:1));
- const charging=tool.type==='magnet'&&startCharging(s);
+ spend(s);
  settleBattery(s);
  const broken=--tool.uses===0?breakTool(s,slot,onToolBreak):'';
- const delivery=tool.type==='magnet'&&!s.over?processStations(s,cargo,onToolBreak):'';
- return [message,delivery,charging?'Carregando bateria.':'',broken,s.over?'Último LED apagado.':''].filter(Boolean).join(' ');
+ return [message,broken,s.over?'Último LED apagado.':''].filter(Boolean).join(' ');
 }
 
 function collectOre(level,cart){
@@ -431,7 +423,7 @@ function startCharging(s){
  s.chargeSession={mine:s.mine,floor:s.floor};
  return true;
 }
-export function rotate(s,direction=1,{onToolBreak}={}){
+export function rotate(s,direction=1,{onToolBreak,crateBusy}={}){
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  releaseCart(s,linkedCrate(s),onToolBreak);
@@ -439,7 +431,8 @@ export function rotate(s,direction=1,{onToolBreak}={}){
  recordMove(s);
  spend(s);
  settleBattery(s);
- return s.over?'Último LED apagado.':'Robô girado. −1 LED.';
+ const magnetic=attachMagnet(s,crateBusy);
+ return s.over?'Último LED apagado.':magnetic?'Ímã acoplado. −1 LED.':'Robô girado. −1 LED.';
 }
 function processStations(s,cargo,onToolBreak){
  let message='';
@@ -598,6 +591,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
+ attachMagnet(s,crateBusy);
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
  const entrance=workshopEntrance(s);
  if(sameCell(point,level.shop)&&!sameCell(s,entrance))return 'Entre na oficina pelo lado da seta.';
@@ -653,6 +647,8 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  if(atExit)return crossMineExit(s,onToolBreak);
  const message=processStations(s,cargo,onToolBreak);
  if(down||up)return travel(s,s.floor+(down?1:-1),{hatch:true,onToolBreak});
- return [shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken].filter(Boolean).join(' ').trim()
+ const magnetic=attachMagnet(s,crateBusy);
+ return [shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
   || `${MAX_ENERGY-s.moves} LEDs.`;
 }
+

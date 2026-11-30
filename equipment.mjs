@@ -5,9 +5,10 @@ export const TOOLS = {
  ball: {name:'Redonda', price:15, repairCost:5, symbol:'●'},
  spike: {name:'Triangular', price:15, repairCost:5, symbol:'▲'},
  light: {name:'Lanterna', price:30, repairCost:10, special:true, symbol:'✦'},
- magnet: {name:'Ímã', price:45, repairCost:15, special:true, symbol:'∩'},
+ magnet: {name:'Ímã', price:45, repairCost:15, symbol:'∩'},
  drill: {name:'Perfurador', price:60, repairCost:20, special:true, symbol:'◆'},
 };
+export const toolCapacity=type=>type==='magnet'?1:TOOL_USES;
 
 export function initialEquipment(){
  return {version:3,slots:Array(3).fill(null),carry:emptyInventory(),workshops:{0:emptyInventory(),9:emptyInventory()}};
@@ -17,9 +18,14 @@ export const emptyInventory=()=>Array(BAG_SIZE).fill(null);
 
 export function restoreEquipment(equipment){
  if(!equipment)return {equipment:initialEquipment(),refund:0};
- if(equipment.version===3)return {equipment,refund:0};
- if(equipment.version===2)return {equipment:{...equipment,version:3,carry:emptyInventory()},refund:0};
- if(equipment.version===1)return {equipment:migrateInventory(equipment.slots,equipment.bag),refund:0};
+ if(equipment.version===3){
+  for(const tool of [...equipment.slots,...equipment.carry,...Object.values(equipment.workshops).flat()]){
+   if(tool?.type==='magnet')tool.uses=Math.min(tool.uses,1);
+  }
+  return {equipment,refund:0};
+ }
+ if(equipment.version===2)return restoreEquipment({...equipment,version:3,carry:emptyInventory()});
+ if(equipment.version===1)return restoreEquipment(migrateInventory(equipment.slots,equipment.bag));
  const {slots,bag}=equipment;
  const seen=new Set(slots.filter(Boolean).map(tool=>tool.type));
  const stored=[];
@@ -33,7 +39,7 @@ export function restoreEquipment(equipment){
   stored.push(tool);
  }
  while(stored.length<BAG_SIZE)stored.push(null);
- return {equipment:migrateInventory(slots,stored),refund};
+ return {equipment:restoreEquipment(migrateInventory(slots,stored)).equipment,refund};
 }
 
 function migrateInventory(slots,bag){
@@ -44,5 +50,7 @@ function migrateInventory(slots,bag){
 }
 
 export function repairPrice(tool){
- return Math.ceil(TOOLS[tool.type].repairCost*(TOOL_USES-tool.uses)/TOOL_USES);
+ const capacity=toolCapacity(tool.type);
+ return Math.ceil(TOOLS[tool.type].repairCost*Math.max(0,capacity-tool.uses)/capacity);
 }
+

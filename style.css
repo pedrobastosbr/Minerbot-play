@@ -8,7 +8,7 @@ main{
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .mine-stage{min-width:0;min-height:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-main[data-phone-bleed]{overflow:hidden}
+main[data-phone-bleed]{height:max(100dvh,var(--installed-screen-height,0px));overflow:hidden}
 main[data-phone-bleed] #arena{overflow:visible;background:transparent}
 .mine-stage{position:relative}
 .view-controls{position:absolute;top:var(--view-top);right:var(--view-right);z-index:7;display:flex;gap:6px}
@@ -25,9 +25,6 @@ main[data-phone-bleed] #arena{overflow:visible;background:transparent}
   border:1px solid #817351;border-radius:8px;background:#232a27;box-shadow:0 10px 30px #0009;
 }
 .control-guide{padding:6px 8px;color:#b3bfb4;font:11px/1.5 ui-monospace,monospace}
-.gamepad-orientation{display:grid;gap:5px;padding:6px 8px;color:#ecede4;font:700 11px/1.4 ui-monospace,monospace}
-.gamepad-orientation select{width:100%;min-height:34px;padding:4px 6px;border:1px solid #62644e;border-radius:4px;background:#171c1c;color:inherit;font:inherit}
-.gamepad-orientation small{color:#b3bfb4;font:400 11px/1.4 ui-monospace,monospace}
 
 .mine-header{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px 7px}
 h1{margin:0 0 4px;font-size:22px;font-weight:850;letter-spacing:-1px;line-height:1}
@@ -279,3 +276,9 @@ dialog button:disabled{opacity:.35;cursor:default}
 .mine-header>div:first-child{min-width:0}
 .phase-stats #energy-count.on-reserve{color:#ff836f}
 
+
+/* iOS may rotate the system viewport even with portrait-primary in the manifest. */
+#portrait-notice{display:none;position:fixed;inset:0;z-index:100;place-content:center;text-align:center;gap:12px;padding:24px;background:#171c1c;color:#e9b647;font:700 18px ui-sans-serif,system-ui,sans-serif}
+#portrait-notice small{color:#b3bfb4;font-weight:400;font-size:14px}
+body[data-portrait-required] main,body[data-portrait-required] dialog,body[data-portrait-required] dialog::backdrop{visibility:hidden}
+body[data-portrait-required] #portrait-notice{display:grid}

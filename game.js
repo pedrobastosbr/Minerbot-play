@@ -132,6 +132,8 @@ try {
 } catch { /* Storage may be unavailable in a private browser session. */ }
 let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
 let landscape = false;
+let orientationBlocked=false;
+const portraitQuery=matchMedia('(orientation: portrait)');
 // Scene bounds are in board coordinates; on phones they include the safe-area bleed.
 let sceneX=0,sceneY=0,sceneWidth=0,sceneHeight=0;
 const phonePortrait=()=>matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
@@ -197,9 +199,20 @@ let liftTimer = null;
 let ready = false;
 
 function resize() {
-  const {width: stageWidth, height: stageHeight} = stage.getBoundingClientRect();
   const phone=phonePortrait();
+  const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
+  orientationBlocked=phone&&!portraitQuery.matches;
+  document.body.toggleAttribute('data-portrait-required',orientationBlocked);
+  mainView.inert=orientationBlocked;
+  pointer=null;
+  // Never resize the playable board into a tiny landscape portrait column.
+  if(orientationBlocked)return;
+  // iOS standalone can report a dynamic viewport shorter than the physical CSS screen.
+  // Restore the missing bottom safe-area only in portrait installed mode.
+  const fullHeight=standalone?Math.max(screen.height,screen.width):0;
+  mainView.style.setProperty('--installed-screen-height',`${fullHeight}px`);
   mainView.toggleAttribute('data-phone-bleed',phone);
+  const {width: stageWidth, height: stageHeight} = stage.getBoundingClientRect();
   landscape = !phone&&stageWidth > stageHeight;
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
@@ -516,7 +529,7 @@ function refresh(message){
   if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
+  return orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
 }
 function beginCargoTransfer({cart,origin,portal}){
   cargoTransits.push({cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -2633,8 +2646,6 @@ updateSoundButton();
 
 const panel = document.querySelector('#technical-panel');
 const panelButton = document.querySelector('#toggle-panel');
-const fullscreenButton = document.querySelector('#toggle-fullscreen');
-const fullscreenTarget = document.documentElement;
 
 function setPanelOpen(open) {
   panel.hidden = !open;
@@ -2646,42 +2657,7 @@ document.addEventListener('pointerdown', event => {
     setPanelOpen(false);
   }
 });
-document.addEventListener('fullscreenchange', () => {
-  const fullscreen = document.fullscreenElement === fullscreenTarget;
-  const label = fullscreen ? 'Sair da tela cheia' : 'Entrar em tela cheia';
-  fullscreenButton.setAttribute('aria-label', label);
-  fullscreenButton.title = label;
-});
-fullscreenButton.addEventListener('click', async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else{
-      await fullscreenTarget.requestFullscreen();
-      lockPhonePortrait();
-    }
-    canvas.focus({preventScroll:true});
-  } catch {
-    const message = 'A tela cheia não está disponível nesta janela. Abra o jogo no navegador do notebook e use a opção de tela cheia dele.';
-    status.textContent = message;
-    showBoardHint(message);
-  }
-});
-
 const gamepadInput=new GamepadInput();
-const gamepadScreenTurnSelect=document.querySelector('#gamepad-screen-turn');
-const gamepadScreenTurnKey='minerbot-gamepad-screen-turn';
-let gamepadScreenTurn=Number(gamepadScreenTurnSelect.value);
-try {
-  const savedTurn=localStorage.getItem(gamepadScreenTurnKey);
-  if(Array.from(gamepadScreenTurnSelect.options).some(option=>option.value===savedTurn)){
-    gamepadScreenTurnSelect.value=savedTurn;
-    gamepadScreenTurn=Number(savedTurn);
-  }
-} catch { /* The current session can still use the selected position. */ }
-gamepadScreenTurnSelect.addEventListener('change',()=>{
-  gamepadScreenTurn=Number(gamepadScreenTurnSelect.value);
-  try {localStorage.setItem(gamepadScreenTurnKey,gamepadScreenTurnSelect.value);} catch { /* Storage is optional. */ }
-});
 const gamepadStatus=document.querySelector('#gamepad-status');
 let gamepadStatusKey='';
 function setGamepadStatus(key,label,hint){
@@ -2708,9 +2684,8 @@ function updateGamepad(time){
     return;
   }
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
-  const screenTurn=landscape&&document.fullscreenElement===fullscreenTarget?gamepadScreenTurn:0;
-  const input=gamepadInput.sample(pad,time,context,screenTurn);
+  const context=orientationBlocked||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='over'){
     if(input.confirm||input.restart)restart();
@@ -2742,6 +2717,7 @@ function updateGamepad(time){
   if(input.move)moveInView(...input.move);
 }
 window.addEventListener('keydown', event => {
+  if(orientationBlocked){event.preventDefault();return;}
   if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
     event.preventDefault();
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
@@ -2774,6 +2750,21 @@ if(image.complete&&image.naturalWidth)image.onload();
 image.onerror = () => {document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';};
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
+let orientationTimers=[];
+function refreshOrientation(){
+  resize();
+  orientationTimers.forEach(clearTimeout);
+  // WebKit may settle the standalone viewport in several steps after rotation.
+  orientationTimers=[80,250,650].map(delay=>setTimeout(resize,delay));
+}
+window.addEventListener('resize',refreshOrientation);
+window.visualViewport?.addEventListener('resize',refreshOrientation);
+window.addEventListener('orientationchange',refreshOrientation);
+portraitQuery.addEventListener?.('change',refreshOrientation);
+screen.orientation?.addEventListener?.('change',refreshOrientation);
+window.addEventListener('pageshow',refreshOrientation);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOrientation();});
+lockPhonePortrait();
 for(const event of ['pointerup','touchend','click','keydown'])window.addEventListener(event,e=>{if(e.isTrusted)unlockSound();},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSound();});
 window.addEventListener('pagehide',releaseSound);

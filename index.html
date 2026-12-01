@@ -10,13 +10,12 @@
   <title>Minerbot · Laboratório</title>
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
   <main>
     <div class="view-controls" role="group" aria-label="Exibição do jogo">
       <button id="open-inventory-mobile" type="button" aria-label="Abrir inventário" aria-haspopup="dialog" aria-controls="workshop-dialog" title="Inventário"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></svg></button>
-      <button id="toggle-fullscreen" type="button" aria-label="Entrar em tela cheia" title="Entrar em tela cheia"><span aria-hidden="true">⛶</span></button>
       <button id="toggle-panel" type="button" aria-label="Painel técnico" aria-controls="technical-panel" aria-expanded="false" title="Painel técnico"><span aria-hidden="true">⚙</span></button>
     </div>
     <aside id="technical-panel" class="mine-sidebar" aria-labelledby="technical-title" hidden>
@@ -43,15 +42,6 @@
         <span id="phase-completion" role="status"></span>
         <span id="phase-move-result" role="status"></span>
       </div>
-      <label class="gamepad-orientation">
-        Posição da tela para o controle
-        <select id="gamepad-screen-turn" aria-describedby="gamepad-orientation-hint">
-          <option value="-1">Topo da tela à esquerda</option>
-          <option value="1">Topo da tela à direita</option>
-          <option value="0">Tela na posição normal</option>
-        </select>
-        <small id="gamepad-orientation-hint">Ajusta o direcional e o analógico em tela cheia horizontal.</small>
-      </label>
       <p class="control-guide">Setas ou arraste para mover. A e D giram o robô. No celular, toque na metade esquerda ou direita para girar.</p>
     </aside>
     <div class="mine-stage">
@@ -121,7 +111,8 @@
       <button id="workshop-close" type="button">Voltar à mina</button>
     </footer>
   </dialog>
-  <script type="module" src="game.js?v=94"></script>
+  <div id="portrait-notice" role="status"><span>Vire o telefone para a vertical</span><small>Minerbot continua de onde você parou.</small></div>
+  <script type="module" src="game.js?v=95"></script>
 </body>
 </html>
 

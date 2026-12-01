@@ -3,6 +3,7 @@ import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,c
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=7';
 import {GamepadInput} from './gamepad.mjs?v=5';
+import {RenderClock,renderPixelRatio} from './render-clock.mjs?v=1';
 
 const canvas = document.querySelector('#board');
 const ctx = canvas.getContext('2d');
@@ -42,6 +43,7 @@ batterySurface.width = 1024; batterySurface.height = 1024;
 const batteryCtx = batterySurface.getContext('2d');
 let dimBatteryArt, dimCenterArt;
 let batteryReady = false;
+let batteryArtKey = null;
 // Boundaries follow the slightly irregular segments in the supplied artwork.
 const ledAngles = [0,16,33,50,67,84,101,118,134,151,167,181,195,210,226,242,259,276,293,311,329,345,360];
 
@@ -101,6 +103,9 @@ function updateBattery() {
   count.classList.toggle('on-reserve',level.onReserve);
   document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
   if (!batteryReady) return;
+  const artKey = [level.greenOff,level.amberOff,level.reserveOff,level.redOn,level.onReserve].join(':');
+  if (artKey===batteryArtKey) return;
+  batteryArtKey=artKey;
   batteryCtx.clearRect(0, 0, 1024, 1024);
   batteryCtx.save();
   // The standalone art has a white backdrop; clip to the metal casing.
@@ -136,6 +141,7 @@ let orientationBlocked=false;
 const portraitQuery=matchMedia('(orientation: portrait)');
 // Scene bounds are in board coordinates; on phones they include the safe-area bleed.
 let sceneX=0,sceneY=0,sceneWidth=0,sceneHeight=0;
+let layoutKey='', sceneDpr=1;
 const phonePortrait=()=>matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
 function lockPhonePortrait(){if(phonePortrait()){try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{});}catch{}}}
 const boardX = column => column * cellWidth + (cellWidth - tile) / 2;
@@ -236,7 +242,11 @@ function resize() {
   canvas.style.top = phone?`${sceneY}px`:'';
 
   pointer = null;
-  const dpr=Math.min(window.devicePixelRatio||1,3);
+  const dpr=renderPixelRatio(window.devicePixelRatio,phone);
+  const nextLayoutKey=[sceneWidth,sceneHeight,sceneX,sceneY,tile,landscape,dpr].join(':');
+  if(layoutKey===nextLayoutKey)return;
+  layoutKey=nextLayoutKey;
+  sceneDpr=dpr;
   canvas.width=Math.round(sceneWidth*dpr);canvas.height=Math.round(sceneHeight*dpr);
   ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
   buildFloor();updateLabel();
@@ -248,7 +258,7 @@ function buildFloor() {
   floorSurface.height = canvas.height;
   if (width <= 0 || height <= 0 || tile <= 0) return;
   const ground = floorSurface.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const dpr = sceneDpr;
   ground.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
   const base=state.mine===1&&state.floor===0;
   ground.fillStyle = base ? '#3f3c36' : '#38312b';
@@ -1252,8 +1262,30 @@ function updateRobotTracks(robotTransit,dt){
   }
 }
 
+const trackSurface=document.createElement('canvas');
+let trackArtKey='';
 function drawRobotTracks(){
-  ctx.save();ctx.rotate(tracks.angle);ctx.scale(tile,tile);
+  ctx.save();ctx.rotate(tracks.angle);
+  if(phonePortrait()){
+    // Rasterize the tread detail only when it actually changes, not for every ambient frame.
+    const pixels=Math.max(1,Math.ceil(tile*1.2*sceneDpr));
+    const key=[pixels,tracks.roll,state.over].join(':');
+    if(trackArtKey!==key){
+      trackArtKey=key;
+      if(trackSurface.width!==pixels||trackSurface.height!==pixels)trackSurface.width=trackSurface.height=pixels;
+      const paint=trackSurface.getContext('2d');
+      paint.setTransform(1,0,0,1,0,0);paint.clearRect(0,0,pixels,pixels);
+      paint.setTransform(pixels/1.2,0,0,pixels/1.2,pixels/2,pixels/2);
+      paintRobotTracks(paint);
+    }
+    ctx.drawImage(trackSurface,-tile*.6,-tile*.6,tile*1.2,tile*1.2);
+  }else{
+    ctx.scale(tile,tile);paintRobotTracks(ctx);
+  }
+  ctx.restore();
+}
+function paintRobotTracks(ctx){
+  ctx.save();
   if(state.over)ctx.filter='brightness(.65) saturate(.45)';
   // An independent lower chassis lets the tool turret retain its puzzle orientation.
   ctx.fillStyle='#252b28';ctx.beginPath();ctx.roundRect(-.30,-.24,.60,.48,.08);ctx.fill();
@@ -2358,9 +2390,10 @@ function frame(time) {
       ?Math.max(0,Math.min(1,(time-energyTransfer.started)/energyTransfer.duration))
       :null,
   });
-  const dt = Math.min((time - lastTime) / 1000, .05); lastTime = time;
+  const dt = Math.min((time - lastTime) / 1000, .1); lastTime = time;
   const ease = 1 - Math.exp(-22 * dt);
   visual.turns += (state.turns - visual.turns) * ease;
+  if(Math.abs(state.turns-visual.turns)<.001)visual.turns=state.turns;
   if(workshopArrival){
     const {started,x,y}=workshopArrival;
     const elapsed=time-started;
@@ -2374,6 +2407,8 @@ function frame(time) {
   }else{
     visual.x += (state.x - visual.x) * ease;
     visual.y += (state.y - visual.y) * ease;
+    if(Math.abs(state.x-visual.x)<.001)visual.x=state.x;
+    if(Math.abs(state.y-visual.y)<.001)visual.y=state.y;
   }
   updateRobotTracks(robotTransit,dt);
   for(const crate of current(state).crates){
@@ -2445,7 +2480,38 @@ function frame(time) {
     ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   }
   drawMineArrival(time);
-  requestAnimationFrame(frame);
+}
+const renderClock=new RenderClock();
+let frameRequest=null,gamepadConnected=false;
+function activeAnimation(time){
+  const level=current(state);
+  return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
+    mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
+    (!state.over&&batteryLevel(state.moves).onReserve)||
+    liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
+    magneticReleases.length>0||contactDust!==null||time-shockStarted<440||
+    time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||
+    time<chargeTransferUntil||Math.abs(state.turns-visual.turns)>.001||
+    Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
+    level.crates.some(crate=>{
+      const pose=crateVisuals.get(crate.id);
+      return !pose||Math.hypot(crate.x-pose.x,crate.y-pose.y)>.001;
+    });
+}
+function renderLoop(time){
+  frameRequest=null;
+  if(document.hidden)return;
+  const phone=phonePortrait();
+  if(!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
+  startRenderLoop();
+}
+function startRenderLoop(){
+  if(frameRequest===null&&!document.hidden)frameRequest=requestAnimationFrame(renderLoop);
+}
+function stopRenderLoop(){
+  if(frameRequest!==null)cancelAnimationFrame(frameRequest);
+  frameRequest=null;
+  renderClock.invalidate();
 }
 const originalRobotTools=['bar','ball','spike'];
 // The original sprite includes protruding tools. Clip them at the hull when
@@ -2698,6 +2764,7 @@ function updateGamepad(time){
     if(typeof navigator.getGamepads!=='function')throw new Error('unsupported');
     pads=Array.from(navigator.getGamepads()).filter(pad=>pad?.connected);
   }catch{
+    gamepadConnected=false;
     gamepadInput.reset();
     setGamepadStatus('unavailable','🎮 INDISPONÍVEL','Este navegador não disponibilizou acesso ao controle. Abra o jogo no Chrome ou Safari.');
     return;
@@ -2705,11 +2772,13 @@ function updateGamepad(time){
   const pad=pads.find(pad=>pad.mapping==='standard'&&`${pad.index}:${pad.id}`===gamepadInput.identity)
     ??pads.find(pad=>pad.mapping==='standard');
   if(!pad){
+    gamepadConnected=false;
     gamepadInput.reset();
     setGamepadStatus(pads.length?'unmapped':'waiting',pads.length?'🎮 SEM MAPEAMENTO':'🎮 PRESSIONE UM BOTÃO',
       pads.length?'O navegador detectou o controle, mas não reconheceu seu mapeamento padrão.':'Com o jogo em foco, pressione um botão do controle para ativá-lo.');
     return;
   }
+  gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
   const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
@@ -2781,6 +2850,7 @@ layoutObserver.observe(stage);
 let orientationTimers=[];
 function refreshOrientation(){
   resize();
+  renderClock.invalidate();
   orientationTimers.forEach(clearTimeout);
   // WebKit may settle the standalone viewport in several steps after rotation.
   orientationTimers=[80,250,650].map(delay=>setTimeout(resize,delay));
@@ -2791,10 +2861,16 @@ window.addEventListener('orientationchange',refreshOrientation);
 portraitQuery.addEventListener?.('change',refreshOrientation);
 screen.orientation?.addEventListener?.('change',refreshOrientation);
 window.addEventListener('pageshow',refreshOrientation);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOrientation();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopRenderLoop();
+  else{lastTime=performance.now();refreshOrientation();startRenderLoop();}
+});
 lockPhonePortrait();
 for(const event of ['pointerup','touchend','click','keydown'])window.addEventListener(event,e=>{if(e.isTrusted)unlockSound();},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSound();});
-window.addEventListener('pagehide',releaseSound);
-resize();refresh();requestAnimationFrame(frame);
+window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
+window.addEventListener('pageshow',startRenderLoop);
+window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
+resize();refresh();startRenderLoop();
+
 

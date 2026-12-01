@@ -1,12 +1,12 @@
 export const TOOL_USES = 5;
 export const BAG_SIZE = 5;
 export const TOOLS = {
- bar: {name:'Quadrada', price:15, repairCost:5, symbol:'■'},
- ball: {name:'Redonda', price:15, repairCost:5, symbol:'●'},
- spike: {name:'Triangular', price:15, repairCost:5, symbol:'▲'},
- light: {name:'Lanterna', price:30, repairCost:10, special:true, symbol:'✦'},
- magnet: {name:'Ímã', price:45, repairCost:15, symbol:'∩'},
- drill: {name:'Perfurador', price:60, repairCost:20, special:true, symbol:'◆'},
+ bar: {name:'Quadrada', price:45, repairCost:15, symbol:'■'},
+ ball: {name:'Redonda', price:45, repairCost:15, symbol:'●'},
+ spike: {name:'Triangular', price:45, repairCost:15, symbol:'▲'},
+ light: {name:'Lanterna', price:90, repairCost:30, special:true, symbol:'✦'},
+ magnet: {name:'Ímã', price:135, repairCost:45, symbol:'∩'},
+ drill: {name:'Perfurador', price:180, repairCost:60, special:true, symbol:'◆'},
 };
 export const toolCapacity=type=>type==='magnet'?1:TOOL_USES;
 

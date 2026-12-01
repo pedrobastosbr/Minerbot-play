@@ -97,7 +97,8 @@ export function mineOne() {
     level.hazards=level.hazards.filter(p=>!reserved.some(q=>p.x===q.x&&p.y===q.y));
     level.crates.forEach(cart=>{
       cart.empty=false;
-      cart.pushOnly=index%6===0;
+      // The first nine levels teach pushing before revealing sockets at floor 10.
+      cart.pushOnly=index<9||index%6===0;
     });
   }
   levels.forEach((level,index)=>{

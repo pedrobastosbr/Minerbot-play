@@ -1,7 +1,7 @@
-import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,toolCapacity} from './equipment.mjs?v=6';
+import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,toolCapacity} from './equipment.mjs?v=7';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
-import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle} from './campaign.mjs?v=15';
-export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=15';
+import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle} from './campaign.mjs?v=16';
+export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=16';
 
 export function newGame(){
  return {mine:1,floor:0,...STATIONS.charger,turns:0,moves:0,credits:0,score:0,unlocked:0,over:false,docks:[],paid:[],equipment:initialEquipment(),floors:mineOne()};
@@ -90,7 +90,15 @@ export function restoreGame(save){
    delete old.floors[10].dark;
    delete old.floors[10].lit;
   }
-  if(old.mine===1)restoreBaseLayout(old,previousBaseCharger,old.floors[0].down);
+  if(old.mine===1){
+   // Preserve visited rooms, linked and transported crates; only untouched early rooms adopt the new introduction.
+   for(let index=0;index<Math.min(9,old.floors.length);index++){
+    const level=old.floors[index];
+    if(index<=old.floor||index<=old.unlocked)continue;
+    for(const cart of level.crates)if(!cart.transferred&&!cart.linked&&!old.paid.includes(cart.id))cart.pushOnly=true;
+   }
+   restoreBaseLayout(old,previousBaseCharger,old.floors[0].down);
+  }
   return old;
  }
  const restored=restoreEquipment(old.equipment);

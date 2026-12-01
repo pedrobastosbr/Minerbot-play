@@ -132,6 +132,8 @@ try {
 } catch { /* Storage may be unavailable in a private browser session. */ }
 let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
 let landscape = false;
+// Scene bounds are in board coordinates; on phones they include the safe-area bleed.
+let sceneX=0,sceneY=0,sceneWidth=0,sceneHeight=0;
 const phonePortrait=()=>matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
 function lockPhonePortrait(){if(phonePortrait()){try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{});}catch{}}}
 const boardX = column => column * cellWidth + (cellWidth - tile) / 2;
@@ -209,12 +211,21 @@ function resize() {
   arena.toggleAttribute('data-landscape', landscape);
   arena.style.width = `${tile * columns}px`;
   arena.style.height = `${tile * rows}px`;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
+  // The board remains the same size; its single canvas covers the entire viewport.
+  const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
+  sceneX=phone?view.left-board.left:0;
+  sceneY=phone?view.top-board.top:0;
+  sceneWidth=phone?view.width:width;
+  sceneHeight=phone?view.height:height;
+  canvas.style.width = `${sceneWidth}px`;
+  canvas.style.height = `${sceneHeight}px`;
+  canvas.style.left = phone?`${sceneX}px`:'';
+  canvas.style.top = phone?`${sceneY}px`:'';
+
   pointer = null;
   const dpr=Math.min(window.devicePixelRatio||1,3);
-  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  canvas.width=Math.round(sceneWidth*dpr);canvas.height=Math.round(sceneHeight*dpr);
+  ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
   buildFloor();updateLabel();
 }
 
@@ -225,40 +236,32 @@ function buildFloor() {
   if (width <= 0 || height <= 0 || tile <= 0) return;
   const ground = floorSurface.getContext('2d');
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  ground.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ground.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
   const base=state.mine===1&&state.floor===0;
   ground.fillStyle = base ? '#3f3c36' : '#38312b';
-  ground.fillRect(0, 0, width, height);
+  ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   const terrain=base?baseFloorImage:floorImage;
   if (base && terrain.naturalWidth) {
     // Sample the concrete interior; the old paint layout is outside this crop.
-    ground.drawImage(terrain,terrain.width*.12,terrain.height*.08,terrain.width*.76,terrain.height*.64,0,0,width,height);
+    if(mainView.hasAttribute('data-phone-bleed')){
+      const cropWidth=terrain.width*.76,cropHeight=terrain.height*.64;
+      const scale=Math.max(sceneWidth/cropWidth,sceneHeight/cropHeight);
+      const sw=sceneWidth/scale,sh=sceneHeight/scale;
+      ground.drawImage(terrain,terrain.width*.12+(cropWidth-sw)/2,terrain.height*.08+(cropHeight-sh)/2,sw,sh,sceneX,sceneY,sceneWidth,sceneHeight);
+    }else ground.drawImage(terrain,terrain.width*.12,terrain.height*.08,terrain.width*.76,terrain.height*.64,0,0,width,height);
   } else if (terrain.naturalWidth) {
-    const scale = Math.max(width / terrain.width, height / terrain.height);
+    const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
     const artWidth = terrain.width * scale;
     const artHeight = terrain.height * scale;
-    ground.drawImage(terrain, (width - artWidth) / 2, (height - artHeight) / 2, artWidth, artHeight);
+    ground.drawImage(terrain, sceneX+(sceneWidth-artWidth)/2, sceneY+(sceneHeight-artHeight)/2, artWidth, artHeight);
   }
 
   const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
   light.addColorStop(0, base?'#15131404':'#15131418');
   light.addColorStop(1, base?'#14151636':'#1415168c');
   ground.fillStyle = light;
-  ground.fillRect(0, 0, width, height);
+  ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
 
-  mainView.toggleAttribute('data-base-terrain',base);
-  if(mainView.hasAttribute('data-phone-bleed')&&terrain.naturalWidth){
-    // Align the CSS extension with the exact image crop and lighting of the board.
-    const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-    const x=board.left-view.left,y=board.top-view.top;
-    const scale=Math.max(width/terrain.width,height/terrain.height);
-    const w=base?width/.76:terrain.width*scale,h=base?height/.64:terrain.height*scale;
-    const tx=x+(base?-w*.12:(width-w)/2),ty=y+(base?-h*.08:(height-h)/2);
-    mainView.style.setProperty('--terrain-art',`url('${base?'assets/base-warehouse-v2.png':'assets/mine-floor-v2.png'}')`);
-    mainView.style.setProperty('--terrain-size',`${w}px ${h}px`);
-    mainView.style.setProperty('--terrain-position',`${tx}px ${ty}px`);
-    mainView.style.setProperty('--terrain-light',`radial-gradient(circle ${Math.max(width,height)*.7}px at ${x+width*.44}px ${y+height*.36}px,${base?'#15131404':'#15131418'},${base?'#14151636':'#1415168c'})`);
-  }
   const level = current(state);
   if(base)drawBaseArchitecture(ground,level);
   if(!base){
@@ -1411,7 +1414,7 @@ function drawDarkness(){
  const x=boardX(visual.x)+tile*.5,y=boardY(visual.y)+tile*.5;
  const shade=ctx.createRadialGradient(x,y,tile*.42,x,y,tile*1.9);
  shade.addColorStop(0,'#06080a08');shade.addColorStop(1,'#05070be8');
- ctx.fillStyle=shade;ctx.fillRect(0,0,width,height);
+ ctx.fillStyle=shade;ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
 }
 
 function drawHazard(point, time) {
@@ -2281,7 +2284,7 @@ function drawMineArrival(time) {
   ctx.save();
   ctx.globalAlpha = fade;
   ctx.fillStyle = '#110e0b';
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   ctx.fillStyle = '#efd093';
   ctx.font = `700 ${Math.min(44,width * .12)}px Georgia,serif`;
   ctx.textAlign = 'center';
@@ -2368,8 +2371,8 @@ function frame(time) {
         :position[axis]+(crate[axis]-position[axis])*ease;
     }
   }
-  ctx.clearRect(0, 0, width, height);
-  ctx.drawImage(floorSurface, 0, 0, width, height);
+  ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time);
   drawWreck(time);
   const attached=linkedCrate(state);
@@ -2424,7 +2427,7 @@ function frame(time) {
   drawDarkness();
   if (robotTransit?.fade > 0) {
     ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;
-    ctx.fillRect(0,0,width,height);
+    ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   }
   drawMineArrival(time);
   requestAnimationFrame(frame);
@@ -2549,7 +2552,7 @@ function drawEquipmentOnRobot(surface,size){
  });
 }
 function point(event) {
-  const rect = canvas.getBoundingClientRect();
+  const rect = arena.getBoundingClientRect();
   if (landscape) return {x: event.clientY - rect.top, y: rect.right - event.clientX};
   return {x: event.clientX - rect.left, y: event.clientY - rect.top};
 }

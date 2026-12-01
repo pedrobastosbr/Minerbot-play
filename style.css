@@ -8,8 +8,8 @@ main{
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .mine-stage{min-width:0;min-height:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-main[data-phone-bleed]{background-color:#38312b;background-image:var(--terrain-light,linear-gradient(#14151652,#14151652)),var(--terrain-art,url('assets/mine-floor-v2.png'));background-size:100% 100%,var(--terrain-size,cover);background-position:0 0,var(--terrain-position,center);background-repeat:no-repeat,repeat}
-main[data-phone-bleed][data-base-terrain]{background-color:#3f3c36}
+main[data-phone-bleed]{overflow:hidden}
+main[data-phone-bleed] #arena{overflow:visible;background:transparent}
 .mine-stage{position:relative}
 .view-controls{position:absolute;top:var(--view-top);right:var(--view-right);z-index:7;display:flex;gap:6px}
 .view-controls button{display:grid;place-items:center;padding:0;line-height:1;background:#171c1ceb;box-shadow:0 2px 6px #0006}
@@ -58,7 +58,7 @@ h1 i{display:inline-block;width:5px;height:5px;background:#e9b647;margin-left:6p
 #phase-buttons button:hover,#phase-buttons button:focus-visible{background:#4c5238;outline:2px solid #e9b647;outline-offset:1px}
 button{border:1px solid #454b43;background:#232a27;color:#e9b647;font-size:23px;width:38px;height:38px;border-radius:9px;cursor:pointer;touch-action:manipulation}
 #arena{position:relative;min-height:0;overflow:hidden;background:#252d28}
-#board{position:absolute;top:0;left:0}
+#board{position:absolute;top:0;left:0;outline:none;-webkit-tap-highlight-color:transparent}
 #arena[data-landscape] #board{left:100%;transform-origin:0 0;transform:rotate(90deg)}
 canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-4px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#252d28;font-size:13px;color:#b5c1ad}

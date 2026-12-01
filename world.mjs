@@ -372,7 +372,8 @@ function planCargoTransfer(s,cargo,dx,dy){
   if(!receiver||blocked(targetState,receiver.x,receiver.y))return {error:'Portal de chegada ocupado.'};
   const reserved=[arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,arrival.collector,
     DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
-  const directions=[[dx,dy],...crateDirections.filter(([x,y])=>x!==dx||y!==dy)];
+  // Arrival preference is relative to the movement: forward, right, left, back.
+  const directions=[[dx,dy],[-dy,dx],[dy,-dx],[-dx,-dy]];
   const landing=directions.map(([x,y])=>({x:receiver.x+x,y:receiver.y+y})).find(p=>
     !blocked(targetState,p.x,p.y)&&!reserved.some(q=>sameCell(q,p)));
   if(!landing)return {error:'Sem espaço livre ao lado do portal de chegada.'};

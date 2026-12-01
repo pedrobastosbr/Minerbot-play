@@ -888,6 +888,7 @@ function openWorkshop(brokenTool,inventoryOnly=false){
  if(dialog.open||phaseDialog.open||overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
  robotInventoryOpen=inventoryOnly&&!brokenTool;
+ workshop.toggleAttribute('data-portable',robotInventoryOpen);
  document.querySelector('#workshop-title').textContent=robotInventoryOpen?'Inventário':'Oficina';
  document.querySelector('#workshop-balance').hidden=robotInventoryOpen;
  breakNotice=brokenTool??null;
@@ -915,6 +916,7 @@ workshopClose.addEventListener('click',()=>workshop.close());
 workshop.addEventListener('close',()=>{
  breakNotice=null;
  robotInventoryOpen=false;
+ workshop.removeAttribute('data-portable');
  playSound('uiBack');
  if(state.over)showGameOver();
  else canvas.focus({preventScroll:true});
@@ -2646,12 +2648,37 @@ updateSoundButton();
 
 const panel = document.querySelector('#technical-panel');
 const panelButton = document.querySelector('#toggle-panel');
+const techPinDialog=document.querySelector('#technical-pin-dialog');
+const techPinForm=document.querySelector('#technical-pin-form');
+const techPinInput=document.querySelector('#technical-pin');
+const techPinError=document.querySelector('#technical-pin-error');
 
 function setPanelOpen(open) {
   panel.hidden = !open;
   panelButton.setAttribute('aria-expanded', String(open));
 }
-panelButton.addEventListener('click', () => setPanelOpen(panel.hidden));
+panelButton.addEventListener('click',()=>{
+  if(!panel.hidden){setPanelOpen(false);return;}
+  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open||dialog.open)return;
+  techPinInput.value='';
+  techPinError.textContent='';
+  techPinDialog.showModal();
+  techPinInput.focus();
+});
+techPinForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  // This intentionally is a local UI gate, not server-side authentication.
+  if(techPinInput.value!=='4321'){
+    techPinError.textContent='Senha incorreta.';
+    techPinInput.select();
+    return;
+  }
+  techPinInput.value='';
+  techPinDialog.close();
+  setPanelOpen(true);
+});
+document.querySelector('#technical-pin-cancel').addEventListener('click',()=>techPinDialog.close());
+techPinDialog.addEventListener('close',()=>{techPinInput.value='';techPinError.textContent='';if(panel.hidden)panelButton.focus({preventScroll:true});});
 document.addEventListener('pointerdown', event => {
   if (!panel.hidden && !panel.contains(event.target) && !panelButton.contains(event.target)) {
     setPanelOpen(false);
@@ -2684,7 +2711,7 @@ function updateGamepad(time){
     return;
   }
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='over'){
@@ -2718,6 +2745,7 @@ function updateGamepad(time){
 }
 window.addEventListener('keydown', event => {
   if(orientationBlocked){event.preventDefault();return;}
+  if(techPinDialog.open)return;
   if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
     event.preventDefault();
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}

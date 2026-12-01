@@ -10,7 +10,7 @@
   <title>Minerbot · Laboratório</title>
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
   <main>
@@ -111,8 +111,17 @@
       <button id="workshop-close" type="button">Voltar à mina</button>
     </footer>
   </dialog>
+  <dialog id="technical-pin-dialog" aria-labelledby="technical-pin-title">
+    <h2 id="technical-pin-title">Painel técnico</h2>
+    <form id="technical-pin-form">
+      <label for="technical-pin">Senha de acesso</label>
+      <input id="technical-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required>
+      <p id="technical-pin-error" role="status"></p>
+      <div class="technical-pin-actions"><button type="button" id="technical-pin-cancel">Cancelar</button><button type="submit">Entrar</button></div>
+    </form>
+  </dialog>
   <div id="portrait-notice" role="status"><span>Vire o telefone para a vertical</span><small>Minerbot continua de onde você parou.</small></div>
-  <script type="module" src="game.js?v=95"></script>
+  <script type="module" src="game.js?v=96"></script>
 </body>
 </html>
 

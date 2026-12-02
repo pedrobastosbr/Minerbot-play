@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="stylesheet" href="style.css?v=35">
+  <style>#workshop-dialog [hidden]{display:none!important}#drop-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#drop-controls button{width:32px;min-height:32px;padding:4px}#workshop-open-robot{margin-top:8px}</style>
 </head>
 <body>
   <main>
@@ -79,7 +80,7 @@
       <div id="campaign-guide-content"></div>
     </details>
     <p id="phase-note">Escolha qualquer fase para investigar. O acesso é liberado até a maior fase escolhida. A saída dela continua fechada até concluir suas entregas. Você chega com bateria completa.</p>
-    <div id="phase-buttons" role="group" aria-label="Todas as 40 fases"></div>
+    <div id="phase-buttons" role="group" aria-label="Todas as 50 fases"></div>
     <button id="close-phases" type="button">Voltar ao jogo</button>
   </dialog>
   <dialog id="workshop-dialog" aria-labelledby="workshop-title">
@@ -97,14 +98,21 @@
       <div id="carry-bag" role="group" aria-label="Cinco espaços portáteis do robô"></div>
     </div>
     <div id="workshop-inventory">
-      <h3>Estoque local da oficina</h3>
-      <div id="workshop-bag" role="group" aria-label="Cinco espaços do inventário desta oficina"></div>
+      <div id="workshop-bag" hidden></div>
       <h3>Ferramentas à venda</h3>
       <div id="workshop-catalog" role="group" aria-label="Catálogo de ferramentas"></div>
+      <button id="workshop-open-robot" type="button">Abrir inventário do robô</button>
     </div>
     <div class="workshop-repair">
       <p id="workshop-selection">Selecione uma ferramenta e depois outro espaço para movê-la.</p>
       <button id="workshop-repair" type="button" disabled>Reparar</button>
+      <div id="drop-controls" hidden aria-label="Soltar ferramenta">
+        Soltar no chão:
+        <button type="button" data-direction="0,-1">↑</button>
+        <button type="button" data-direction="1,0">→</button>
+        <button type="button" data-direction="0,1">↓</button>
+        <button type="button" data-direction="-1,0">←</button>
+      </div>
     </div>
     <footer class="workshop-footer">
       <p id="workshop-message" role="status"></p>
@@ -121,8 +129,9 @@
     </form>
   </dialog>
   <div id="portrait-notice" role="status"><span>Vire o telefone para a vertical</span><small>Minerbot continua de onde você parou.</small></div>
-  <script type="module" src="game.js?v=99"></script>
+  <script type="module" src="game.js?v=100"></script>
 </body>
 </html>
+
 
 

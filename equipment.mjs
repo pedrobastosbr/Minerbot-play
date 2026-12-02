@@ -11,7 +11,7 @@ export const TOOLS = {
 export const toolCapacity=type=>type==='magnet'?1:TOOL_USES;
 
 export function initialEquipment(){
- return {version:3,slots:Array(3).fill(null),carry:emptyInventory(),workshops:{0:emptyInventory(),9:emptyInventory()}};
+ return {version:3,slots:Array(3).fill(null),carry:emptyInventory(),workshops:{}};
 }
 
 export const emptyInventory=()=>Array(BAG_SIZE).fill(null);
@@ -53,4 +53,5 @@ export function repairPrice(tool){
  const capacity=toolCapacity(tool.type);
  return Math.ceil(TOOLS[tool.type].repairCost*Math.max(0,capacity-tool.uses)/capacity);
 }
+
 

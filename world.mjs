@@ -1,7 +1,7 @@
-import {initialEquipment,restoreEquipment,repairPrice,emptyInventory,TOOLS,toolCapacity} from './equipment.mjs?v=7';
+import {initialEquipment,restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
-import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle} from './campaign.mjs?v=16';
-export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=16';
+import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle,chargeLimit} from './campaign.mjs?v=17';
+export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=17';
 
 export function newGame(){
  return {mine:1,floor:0,...STATIONS.charger,turns:0,moves:0,credits:0,score:0,unlocked:0,over:false,docks:[],paid:[],equipment:initialEquipment(),floors:mineOne()};
@@ -99,6 +99,9 @@ export function restoreGame(save){
    }
    restoreBaseLayout(old,previousBaseCharger,old.floors[0].down);
   }
+  extendCampaign(old);
+  limitCharges(old);
+  migrateWorkshopTools(old);
   return old;
  }
  const restored=restoreEquipment(old.equipment);
@@ -134,11 +137,63 @@ export function restoreGame(save){
   if(level.looseOre&&!restored.some(c=>c.empty&&!old.paid.includes(c.id)))delete level.looseOre;
   if(f.wreck&&level.wreck)level.wreck.charge=f.wreck.charge;
  });
- state.floors.forEach((level,index)=>{if(state.mine===1)placeHatches(level,index);});
+ state.floors.forEach((level,index)=>{if(state.mine===1&&index<39)placeHatches(level,index);});
  state.unlocked=Math.max(0,Math.min(state.unlocked,MINE_DEPTH-1));
  for(let i=0;i<state.floors.length-1;i++)if(floorCleared(state,i))state.unlocked=Math.max(state.unlocked,i+1);
  if(state.mine===1)restoreBaseLayout(state,old.floors[0].charger ?? {x:0,y:3},old.floors[0].down);
+ limitCharges(state);
+ migrateWorkshopTools(state);
  return state;
+}
+function extendCampaign(s){
+ if(s.mine!==1||s.floors.length>=MINE_DEPTH)return;
+ const fresh=mineOne();
+ const previous=s.floors[39];
+ if(previous){
+  previous.down=previous.exit??fresh[39].down;
+  previous.name=fresh[39].name;
+  delete previous.exit;
+ }
+ s.floors.push(...fresh.slice(s.floors.length));
+ if(previous&&floorCleared(s,39))s.unlocked=Math.max(s.unlocked,40);
+}
+function limitCharges(s){
+ if(s.mine!==1)return;
+ for(const [index,level] of s.floors.entries())level.charges=level.charger?Math.min(level.charges,chargeLimit(index)):0;
+}
+// Transfer old workshop stocks without deleting equipment. Overflow is placed
+// on free cells in the original workshop's room for later physical collection.
+function migrateWorkshopTools(s){
+ const equipment=s.equipment;
+ for(const [floor,items] of Object.entries(equipment.workshops??{})){
+  const level=s.floors[Number(floor)]??s.floors[0];
+  for(const tool of items.filter(Boolean)){
+   const inventory=equipment.carry.includes(null)?equipment.carry:equipment.slots.includes(null)?equipment.slots:null;
+   if(inventory){inventory[inventory.indexOf(null)]=tool;continue;}
+   const cells=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
+   const target=cells.find(p=>freeToolCell(s,level,p));
+   if(!target)throw new Error('Não há espaço para migrar ferramentas da oficina.');
+   (level.tools??=[]).push({...target,tool});
+  }
+ }
+ equipment.workshops={};
+}
+function freeToolCell(s,level,p,ignore,allowRobot=false){
+ return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
+  &&![...level.walls,...level.crates,...level.hazards,level.wreck,level.shop,level.up,level.down,level.exit,level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
+  &&!(level===current(s)&&sameCell(s,p)&&!allowRobot)
+   &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
+}
+export function dropTool(s,group,index,dx,dy){
+ if(s.over||Math.abs(dx)+Math.abs(dy)!==1)return 'Posição inválida.';
+ const items=equipmentGroup(s,group,index);
+ if(!items?.[index]||group==='bag')return 'Selecione uma ferramenta.';
+ if(group==='slots'&&(linkedCrate(s)||linkedGround(s)))return 'Solte a carga antes.';
+ const level=current(s),point={x:s.x+dx,y:s.y+dy};
+ if(!freeToolCell(s,level,point))return 'Espaço ocupado.';
+ (level.tools??=[]).push({...point,tool:items[index]});
+ items[index]=null;
+ return '';
 }
 export function atWorkshop(s){
  return !s.over&&sameCell(s,current(s).shop);
@@ -150,25 +205,21 @@ export function workshopEntrance(s){
 }
 
 export function workshopInventory(s){
- if(!atWorkshop(s))return null;
- return s.equipment.workshops[s.floor]??=emptyInventory();
+ return atWorkshop(s)?s.equipment.carry:null;
 }
 
 export function toolPurchaseIssue(s,type){
  if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
  if(!Object.hasOwn(TOOLS,type))return 'Ferramenta indisponível.';
- const {slots,carry,workshops}=s.equipment;
- const hasTool=items=>items.some(tool=>tool?.type===type);
- if(hasTool(slots)||hasTool(carry)||Object.values(workshops).some(hasTool))return 'Esta ferramenta já foi adquirida.';
  if(s.credits<TOOLS[type].price)return 'Créditos insuficientes.';
- if(workshops[s.floor]?.includes(null)===false)return 'Inventário da oficina cheio.';
+ if(!s.equipment.carry.includes(null)&&!s.equipment.slots.includes(null))return 'Inventário do robô cheio.';
  return '';
 }
 
 export function buyTool(s,type){
  const issue=toolPurchaseIssue(s,type);
  if(issue)return issue;
- const inventory=workshopInventory(s);
+ const inventory=s.equipment.carry.includes(null)?s.equipment.carry:s.equipment.slots;
  inventory[inventory.indexOf(null)]={type,uses:toolCapacity(type)};
  s.credits-=TOOLS[type].price;
  return '';
@@ -182,14 +233,15 @@ export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}
  if((fromGroup==='slots'||toGroup==='slots')&&releaseCart(s,linkedCrate(s),onToolBreak)){
   return 'A ferramenta quebrou ao soltar a caixa.';
  }
+ if(fromGroup==='slots'||toGroup==='slots')releaseGround(s,onToolBreak);
  [from[fromIndex],to[toIndex]]=[to[toIndex],from[fromIndex]];
  attachMagnet(s);
  return '';
 }
 
 function equipmentGroup(s,group,index){
- if(!['slots','carry','bag'].includes(group))return null;
- const items=group==='slots'?s.equipment.slots:group==='carry'?s.equipment.carry:workshopInventory(s);
+ if(!['slots','carry'].includes(group))return null;
+ const items=group==='slots'?s.equipment.slots:s.equipment.carry;
  return items&&Number.isInteger(index)&&index>=0&&index<items.length?items:null;
 }
 
@@ -197,7 +249,7 @@ export function repairTool(s,group,index){
  if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
  const tool=equipmentGroup(s,group,index)?.[index];
  if(!tool)return 'Selecione uma ferramenta.';
- if(group==='slots'&&linkedCrate(s)?.lastToolSlot===index)return 'Solte a caixa antes de reparar a ferramenta.';
+ if(group==='slots'&&(linkedCrate(s)?.lastToolSlot===index||linkedGround(s)?.magnetSlot===index))return 'Solte a carga antes de reparar a ferramenta.';
  const cost=repairPrice(tool);
  if(!cost)return 'Os LEDs já estão completos.';
  if(s.credits<cost)return 'Créditos insuficientes.';
@@ -224,18 +276,31 @@ function sideSlot(s,dx,dy){
  const side=dx===1?1:dx===-1?3:dy===1?2:0;
  return (side-s.turns+4)%4-1;
 }
+export const linkedGround=s=>current(s).tools?.find(t=>Number.isInteger(t.magnetSlot));
+function releaseGround(s,onToolBreak){
+ const entry=linkedGround(s);
+ if(!entry)return;
+ const slot=entry.magnetSlot;
+ delete entry.magnetSlot;
+ if(s.equipment.slots[slot]?.uses===0)breakTool(s,slot,onToolBreak);
+}
 
 // A magnet latches by proximity, even if the cart has no matching socket.
 // The single charge is spent at contact; the linked cart stays attached until release.
 function attachMagnet(s,crateBusy){
- if(s.over||linkedCrate(s)||atWorkshop(s))return false;
+ if(s.over||linkedCrate(s)||linkedGround(s)||atWorkshop(s))return false;
  const level=current(s);
  for(const [dx,dy] of crateDirections){
   const slot=sideSlot(s,dx,dy);
   const tool=s.equipment.slots[slot];
   if(tool?.type!=='magnet'||!tool.uses)continue;
   const cart=level.crates.find(c=>sameCell(c,{x:s.x+dx,y:s.y+dy}));
-  if(!cart||crateBusy?.(cart))continue;
+  if(!cart){
+   const ground=level.tools?.find(t=>sameCell(t,{x:s.x+dx,y:s.y+dy}));
+   if(ground){tool.uses=0;ground.magnetSlot=slot;return true;}
+   continue;
+  }
+  if(crateBusy?.(cart))continue;
   tool.uses=0;cart.linked=true;cart.lastToolSlot=slot;
   return true;
  }
@@ -245,7 +310,7 @@ function attachMagnet(s,crateBusy){
 export function useTool(s,slot,{onToolBreak}={}){
  if(s.over||s.moves===MAX_ENERGY)return 'Sem energia para usar a ferramenta.';
  const tool=s.equipment.slots[slot];
- if(tool?.type==='magnet')return 'O ímã acopla automaticamente quando aponta para uma caixa.';
+ if(tool?.type==='magnet')return 'O ímã acopla automaticamente quando aponta para uma caixa ou ferramenta.';
  if(!tool?.uses||!['light','drill'].includes(tool.type))return 'Escolha uma ferramenta especial instalada.';
  const level=current(s);
  const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][(slot+1+s.turns)%4];
@@ -320,7 +385,7 @@ function restoreBaseLayout(s,previousCharger,previousDown){
 }
 function blocked(s,x,y,ignore){
  return x<0||x>=COLS||y<0||y>=ROWS||current(s).walls.some(p=>p.x===x&&p.y===y)||
- sameCell(current(s).wreck,{x,y})||current(s).crates.some(c=>c!==ignore&&c.x===x&&c.y===y);
+ sameCell(current(s).wreck,{x,y})||current(s).crates.some(c=>c!==ignore&&c.x===x&&c.y===y)||current(s).tools?.some(t=>sameCell(t,{x,y}));
 }
 function recordMove(s){
  const level=current(s);
@@ -357,7 +422,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy){
   const target={x:cart.x+dx,y:cart.y+dy};
   if(target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
     ||level.walls.some(point=>sameCell(point,target))||sameCell(level.wreck,target)
-    ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))
+    ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))||level.tools?.some(t=>sameCell(t,target))
     ||[level.exit,level.shop].some(point=>sameCell(point,target))){
    return 'Sem espaço para o carrinho.';
   }
@@ -436,6 +501,7 @@ export function rotate(s,direction=1,{onToolBreak,crateBusy}={}){
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  releaseCart(s,linkedCrate(s),onToolBreak);
+ releaseGround(s,onToolBreak);
  s.turns=(s.turns+direction+4)%4;
  recordMove(s);
  spend(s);
@@ -501,6 +567,7 @@ export function restartFloor(s,{onToolBreak}={}){
  const fresh=s.mine===1?mineOne()[s.floor]:s.mine===2?mineTwoEntry():null;
  if(!fresh)return 'Fase indisponível.';
  const previous=current(s);
+ fresh.tools=[];
  // A shipment is a persistent world object, not a new cart in every room.
  const transferred=s.floors.flatMap(level=>level.crates.filter(cart=>cart.transferred));
  const transferredIds=new Set(transferred.map(cart=>cart.id));
@@ -509,6 +576,13 @@ export function restartFloor(s,{onToolBreak}={}){
  const start=(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
  const reserved=[start,fresh.up,fresh.down,fresh.exit,fresh.shop,fresh.charger,fresh.collector,
    DOCK_FLOORS.includes(s.floor)&&dockPosition(s.floor),...fresh.hazards];
+ for(const entry of previous.tools??[]){
+  const candidates=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
+  candidates.sort((a,b)=>Math.abs(a.x-entry.x)+Math.abs(a.y-entry.y)-Math.abs(b.x-entry.x)-Math.abs(b.y-entry.y));
+  const target=candidates.find(p=>!reserved.some(q=>sameCell(q,p))&&freeToolCell(s,fresh,p));
+  if(!target)return 'Não há espaço para preservar a ferramenta.';
+  fresh.tools.push({...target,tool:entry.tool});
+ }
  for(const cart of previous.crates.filter(cart=>cart.transferred)){
   const safe=p=>!blocked({...s,floors:s.floors.map((f,i)=>i===s.floor?fresh:f)},p.x,p.y)&&!reserved.some(q=>sameCell(q,p));
   const candidates=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
@@ -523,6 +597,7 @@ export function restartFloor(s,{onToolBreak}={}){
   fresh.looseOre=fresh.looseOre.filter(ore=>!carried.has(ore.deliveryId)&&!(protectedIds.has(ore.deliveryId)&&s.paid.includes(ore.deliveryId)));
  }
  releaseCart(s,linkedCrate(s),onToolBreak);
+ releaseGround(s,onToolBreak);
  fresh.lastAttempt={actions:previous.actions??0,completedIn:previous.completedIn??null};
  fresh.replaying=true;
  const ids=new Set(fresh.required.filter(id=>!protectedIds.has(id)));
@@ -552,6 +627,7 @@ export function inspectFloor(s,destination,{onToolBreak}={}){
  const landing=candidates.find(p=>!blocked({...s,floors,floor:destination},p.x,p.y)&&!level.hazards.some(q=>sameCell(p,q)));
  if(!landing)return 'Sem espaço para entrar nesta fase.';
  releaseCart(s,linkedCrate(s),onToolBreak);
+ releaseGround(s,onToolBreak);
  for(const floor of floors)for(const cart of floor.crates){
   cart.linked=false;
   if(s.mine!==1&&s.paid.includes(cart.id))cart.empty=true;
@@ -581,6 +657,7 @@ export function travel(s,destination,{hatch=false,onToolBreak}={}){
  if(cost>remaining||(cost===remaining&&(!sameCell(landing,arrival.charger)||arrival.charges<=0)))return 'Bateria insuficiente.';
  if(blocked({...s,floor:destination},landing.x,landing.y))return 'Chegada ocupada.';
  releaseCart(s,linkedCrate(s),onToolBreak);
+ releaseGround(s,onToolBreak);
  if(!hatch)recordMove(s);
  s.floor=destination;s.chargeSession=null;
  Object.assign(s,landing);
@@ -591,6 +668,7 @@ export function travel(s,destination,{hatch=false,onToolBreak}={}){
 }
 function crossMineExit(s,onToolBreak){
  releaseCart(s,linkedCrate(s),onToolBreak);
+ releaseGround(s,onToolBreak);
  const entry=mineTwoEntry();
  s.chargeSession=null;s.mine=2;s.floor=0;s.unlocked=0;s.floors=[entry];
  Object.assign(s,entry.charger);s.moves=0;
@@ -602,6 +680,26 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
  attachMagnet(s,crateBusy);
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
+ const ground=level.tools?.find(t=>sameCell(t,point));
+ const magneticGround=linkedGround(s);
+ let groundMove=null,groundCollect=null;
+ if(ground){
+  if(linkedCrate(s)||magneticGround)return 'Solte a carga antes.';
+  const slot=sideSlot(s,dx,dy);
+  if(slot>=0&&s.equipment.slots[slot])return 'Lado bloqueado.';
+  if(slot<0){
+   const target={x:x+dx,y:y+dy};
+   if(!freeToolCell(s,level,target,ground))return 'Passagem bloqueada.';
+   groundMove={entry:ground,target};
+  }else{
+   groundCollect={entry:ground,slot};
+  }
+ }
+ if(magneticGround){
+  const target={x:magneticGround.x+dx,y:magneticGround.y+dy};
+  if(!freeToolCell(s,level,target,magneticGround,true)||sameCell(target,point))return 'Sem espaço para puxar a ferramenta.';
+  groundMove={entry:magneticGround,target};
+ }
  const entrance=workshopEntrance(s);
  if(sameCell(point,level.shop)&&!sameCell(s,entrance))return 'Entre na oficina pelo lado da seta.';
  const atExit=sameCell(level.exit,point);
@@ -609,6 +707,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  const down=sameCell(point,level.down)&&downHatchOpen(s);
  const up=sameCell(point,level.up)&&hasUpHatch(s);
  const hit=level.crates.find(c=>sameCell(c,point));
+ if(magneticGround&&hit)return 'Solte a ferramenta antes de mover uma caixa.';
  const linked=linkedCrate(s);
  const release=linked&&!hit&&crateBusy&&[...connectedCrates(level,linked)].some(crate=>crateBusy(crate));
  const attached=release?null:linked;
@@ -629,7 +728,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
   }
   if(blocked({...s,floor:next},landing.x,landing.y))return 'Chegada ocupada.';
  }
- if((attached&&hit&&(!cargo?.has(attached)||!cargo.has(hit)))||blocked(s,x,y,hit))return 'Passagem bloqueada.';
+ if((attached&&hit&&(!cargo?.has(attached)||!cargo.has(hit)))||(!ground&&blocked(s,x,y,hit)))return 'Passagem bloqueada.';
  if(hit&&!attached&&hookupSlot>=0&&!attaching){
   return 'Lado bloqueado: vire a barra lisa ou encaixe uma ferramenta compatível.';
  }
@@ -647,6 +746,11 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
   }
   if(shipment)sendCargo(s,shipment,onToolBreak,onCargoTransfer);
  }
+ if(groundMove)Object.assign(groundMove.entry,groundMove.target);
+ if(groundCollect){
+  s.equipment.slots[groundCollect.slot]=groundCollect.entry.tool;
+  level.tools=level.tools.filter(t=>t!==groundCollect.entry);
+ }
  const broken=release?releaseCart(s,linked,onToolBreak):'';
  s.x=x;s.y=y;recordMove(s);spend(s,moveCost);
  if(!sameCell(s,level.charger))s.chargeSession=null;
@@ -660,4 +764,5 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  return [shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
   || `${MAX_ENERGY-s.moves} LEDs.`;
 }
+
 

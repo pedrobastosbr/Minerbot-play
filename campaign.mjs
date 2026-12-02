@@ -2,8 +2,9 @@ import {floorMaps} from './levels.mjs?v=4';
 
 export const COLS = 6;
 export const ROWS = 11;
-export const MINE_DEPTH = 40;
-export const DOCK_FLOORS = [0,9,19,29,39];
+export const MINE_DEPTH = 50;
+export const DOCK_FLOORS = [0,9,19,29,39,49];
+export const chargeLimit=index=>index===0?4:index<10||DOCK_FLOORS.includes(index)?2:1;
 const BASE_CHARGER = {x:1,y:8};
 export const BASE_RESERVE_BERTHS = [{x:2,y:8},{x:1,y:9},{x:2,y:9}];
 export const BASE_DOWN = {x:3,y:1};
@@ -105,9 +106,40 @@ export function mineOne() {
     placeHatches(level,index);
     level.charger=CHARGER_LAYOUT[index]??undefined;
     level.stationLayoutVersion=2;
+    level.charges=level.charger?chargeLimit(index):0;
     applyCampaignFeatures(level,index);
   });
+  // The former exit is the familiar passage to the next sector.
+  const oldExit=levels[39];
+  oldExit.name='40 · ACESSO AO SETOR PROFUNDO';
+  oldExit.down=oldExit.exit;
+  delete oldExit.exit;
+  for(let i=40;i<MINE_DEPTH;i++)levels.push(extensionFloor(i));
   return levels;
+}
+
+// Ten additional rooms, with deliberately clear delivery lanes. The route
+// design is independent of the existing forty maps.
+function extensionFloor(index){
+ const offset=index-40,mirror=offset%2===1;
+ const x=n=>mirror?5-n:n;
+ const y=offset%3+3;
+ const collector={x:x(3),y};
+ const ore=['B','S','G'][offset%3];
+ const cart={...crate('ore-'+(index+1)+'-1',x(2),y,ore),pushOnly:true,empty:false};
+ const level=floor(String(index+1).padStart(2,'0')+' · '+[
+  'RAMAL PROFUNDO','GALERIA DE DESCARGA','DESVIO DE ENERGIA','PÁTIO DE MANOBRA','LINHA AUXILIAR',
+  'CÂMARA DE EXTRAÇÃO','CORREDOR DE RESERVA','SUBNÍVEL','ÚLTIMA ESTAÇÃO','PORTA DA MINA 2'
+ ][offset],[cart],{
+  collector,up:{x:x(0),y:9},down:index===49?undefined:{x:x(5),y:1},
+  exit:index===49?{x:x(5),y:1}:undefined,
+  charger:offset%2===0||index===49?{x:x(0),y:8}:undefined,
+  walls:[{x:x(4),y:y+1},{x:x(4),y:y+2},{x:x(1),y:1}],
+  hazards:[{x:x(2),y:1},{x:x(3),y:8}],
+  stationLayoutVersion:2
+ });
+ level.charges=level.charger?chargeLimit(index):0;
+ return level;
 }
 
 // Workshops introduce their equipment at docks, before the next stage.
@@ -221,8 +253,9 @@ export function placeHatches(level,index,variation=HATCH_VARIATIONS[index]??0){
  const near=candidates.filter(p=>p.d<=4);
  const up=index>0?pick(near.length?near:candidates,13):undefined;
  const far=candidates.filter(p=>!up||Math.abs(p.x-up.x)+Math.abs(p.y-up.y)>=5);
- const down=index===0?BASE_DOWN:index<MINE_DEPTH-1?pick(far.length?far:candidates.filter(p=>!up||!same(p,up)),29):undefined;
+ const down=index===0?BASE_DOWN:index<39?pick(far.length?far:candidates.filter(p=>!up||!same(p,up)),29):undefined;
  level.up=up&&{x:up.x,y:up.y};
  // Keep floor 39's established exit when opening clearance beside its collector.
  level.down=index===38?{x:1,y:6}:down&&{x:down.x,y:down.y};
 }
+

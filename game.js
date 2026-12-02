@@ -1,7 +1,7 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopInventory,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool} from './world.mjs?v=45';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=46';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
-import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=7';
+import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
 import {RenderClock,renderPixelRatio} from './render-clock.mjs?v=1';
 
@@ -149,6 +149,8 @@ const boardY = row => row * cellHeight + (cellHeight - tile) / 2;
 let visual = {x:state.x,y:state.y,turns:state.turns}, lastTime = 0, pointer = null;
 const tracks={angle:0,heading:0,roll:0,x:state.x,y:state.y};
 const crateVisuals = new Map();
+const groundVisuals = new Map();
+const groundArt = new Map();
 const cargoTransits = [];
 const deliveries = [];
 const magneticContacts = new Map();
@@ -799,15 +801,15 @@ function purchaseWorkshopTool(type){
   playSound('pushDenied');
   return;
  }
- const index=workshopInventory(state).findIndex(tool=>tool?.type===type);
- selectedTool={group:'bag',index};
- workshopMessage.textContent='Compra concluída. Escolha um encaixe ou um espaço de reserva portátil.';
+ selectedTool=null;
+ workshopMessage.textContent='Compra concluída. Ferramenta adicionada ao inventário do robô.';
  playSound('equip');
  refresh();
- renderWorkshop('bag',index);
+ renderWorkshop();
+ (Array.from(workshopCatalog.children).find(button=>!button.disabled&&button.title.startsWith('Comprar '+TOOLS[type].name))??workshop.querySelector('#workshop-open-robot')).focus();
 }
 function selectWorkshopCell(group,index){
- const tool=(group==='slots'?state.equipment.slots:group==='carry'?state.equipment.carry:workshopInventory(state))[index];
+ const tool=state.equipment[group][index];
  if(selectedTool){
   const from=selectedTool;
   selectedTool=null;
@@ -832,10 +834,10 @@ function selectWorkshopCell(group,index){
 }
 function renderWorkshop(focusGroup,focusIndex){
  document.querySelector('#workshop-balance').textContent=`${state.credits} CR`;
- const inventory=breakNotice||robotInventoryOpen?[]:workshopInventory(state);
+ const inventory=[];
  const slots=state.equipment.slots;
  const carry=breakNotice?[]:state.equipment.carry;
- const lastToolSlot=linkedCrate(state)?.lastToolSlot;
+ const lastToolSlot=linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot;
  for(const [group,container] of [['slots',workshopSlots],['carry',carryBag],['bag',workshopBag]]){
   const items=group==='slots'?slots:group==='carry'?carry:inventory;
   const buttons=items.map((tool,index)=>{
@@ -875,8 +877,9 @@ function renderWorkshop(focusGroup,focusIndex){
  const condition=pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
  workshopSelection.textContent=tool?`${TOOLS[tool.type].name}${condition}`:'Selecione uma ferramenta e depois outro espaço para movê-la.';
  workshopRepair.textContent=cost?`Reparar · ${cost} CR`:'Reparar';
- workshopRepair.hidden=Boolean(breakNotice)||robotInventoryOpen;
- workshopRepair.disabled=Boolean(breakNotice)||robotInventoryOpen||!cost||cost>state.credits;
+ workshopRepair.hidden=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
+ workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!cost||cost>state.credits;
+ document.querySelector('#drop-controls').hidden=!robotInventoryOpen||!tool;
 
  const blueprint=workshopBlueprint.getContext('2d');
  const size=workshopBlueprint.width;
@@ -906,14 +909,28 @@ function openWorkshop(brokenTool,inventoryOnly=false){
  if(brokenTool)cancelLiftDelay();
  workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
  document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
- document.querySelector('#carry-inventory').hidden=Boolean(brokenTool);
+ document.querySelector('#carry-inventory').hidden=Boolean(brokenTool)||!robotInventoryOpen;
+ workshop.querySelector('.workshop-schematic').hidden=!robotInventoryOpen&&!brokenTool;
+ workshop.querySelector('.workshop-repair').hidden=!robotInventoryOpen;
  document.querySelector('#workshop-inventory').hidden=Boolean(brokenTool)||robotInventoryOpen;
  renderWorkshop();
  if(!workshop.open)workshop.showModal();
  if(!brokenTool)refresh();
  playSound('uiOpen');
- (brokenTool?workshopClose:workshopSlots.children[2]).focus();
+ (brokenTool?workshopClose:robotInventoryOpen?workshopSlots.children[2]:workshopCatalog.querySelector('button:not(:disabled)')??document.querySelector('#workshop-open-robot')).focus();
 }
+document.querySelector('#workshop-open-robot').addEventListener('click',()=>{
+ if(!workshop.open||breakNotice)return;
+ robotInventoryOpen=true;
+ workshop.setAttribute('data-portable','');
+ document.querySelector('#workshop-title').textContent='Inventário';
+ document.querySelector('#workshop-balance').hidden=true;
+ document.querySelector('#carry-inventory').hidden=false;
+ workshop.querySelector('.workshop-schematic').hidden=false;
+ workshop.querySelector('.workshop-repair').hidden=false;
+ document.querySelector('#workshop-inventory').hidden=true;
+ renderWorkshop('slots',2);
+});
 workshopRepair.addEventListener('click',()=>{
  if(!selectedTool)return;
  const {group,index}=selectedTool;
@@ -921,6 +938,16 @@ workshopRepair.addEventListener('click',()=>{
  playSound('repair');
  refresh();
  renderWorkshop(group,index);
+});
+document.querySelector('#drop-controls').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-direction]');
+ if(!button||!selectedTool)return;
+ const [screenX,screenY]=button.dataset.direction.split(',').map(Number);
+ const [dx,dy]=landscape?[screenY,-screenX]:[screenX,screenY];
+ const result=dropTool(state,selectedTool.group,selectedTool.index,dx,dy);
+ workshopMessage.textContent=result||'Ferramenta deixada no chão.';
+ if(!result){selectedTool=null;refresh();}
+ renderWorkshop();
 });
 workshopClose.addEventListener('click',()=>workshop.close());
 workshop.addEventListener('close',()=>{
@@ -952,7 +979,7 @@ function controlWorkshop(input){
  }
 
  const [right,bottom,left]=workshopSlots.children;
- const rows=[[left,right],[bottom],Array.from(carryBag.children)];
+ const rows=robotInventoryOpen?[[left,right],[bottom],Array.from(carryBag.children)]:[];
  if(!robotInventoryOpen&&workshopBag.children.length)rows.push(Array.from(workshopBag.children));
  const offers=robotInventoryOpen?[]:Array.from(workshopCatalog.children);
  for(const row of [offers.slice(0,3),offers.slice(3)]){
@@ -960,12 +987,14 @@ function controlWorkshop(input){
   if(available.length)rows.push(available);
  }
  if(!workshopRepair.disabled)rows.push([workshopRepair]);
+ if(robotInventoryOpen&&!document.querySelector('#drop-controls').hidden)rows.push(Array.from(document.querySelectorAll('#drop-controls button')));
+ if(!robotInventoryOpen)rows.push([document.querySelector('#workshop-open-robot')]);
  rows.push([workshopClose]);
  let target=focused;
  if(input.move){
   const [dx,dy]=input.move;
   const rowIndex=rows.findIndex(row=>row.includes(focused));
-  if(rowIndex<0)target=left;
+  if(rowIndex<0)target=rows[0][0];
   else if(dx){
    const row=rows[rowIndex];
    target=row[row.indexOf(focused)+dx]??focused;
@@ -982,7 +1011,7 @@ function controlWorkshop(input){
   }
   if(target!==focused){target.focus();playSound('uiMove');}
  }
- if(input.confirm)(rows.some(row=>row.includes(target))?target:left).click();
+ if(input.confirm)(rows.some(row=>row.includes(target))?target:rows[0][0]).click();
 }
 
 function activateTool(slot){
@@ -1129,19 +1158,20 @@ function renderCampaignGuide(){
       ball:'Acopla e puxa caixas com encaixe redondo.',
       spike:'Acopla e puxa caixas com encaixe triangular.',
       light:'Ilumina uma fase escura.',
-      magnet:'Acopla automaticamente à caixa adjacente, mesmo sem encaixe. Gire para soltar; repare na oficina após um uso.',
+      magnet:'Acopla automaticamente à caixa ou ferramenta adjacente. Gire para soltar; repare na oficina após um uso.',
       drill:'Remove uma rocha frágil à frente do robô.',
     }).map(([type,description])=>`${TOOLS[type].name} · ${TOOLS[type].price} CR. ${description}`)],
     ['Mudanças de regra e de desafio', [
       `Fases ${phases(level=>level.wreck)} — recupere LEDs da bateria ao passar ao lado de um destroço.`,
       `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
+      'A partir da fase 11, as estações comuns oferecem uma recarga; docks oferecem duas.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
       `Fases ${DOCK_FLOORS.map(number).join(', ')} — docks de teletransporte. Ative cada dock ao pisar na plataforma. A viagem custa até 10 LEDs.`,
       `Fases ${phases(level=>level.requiresMagneticDelivery)} — a entrega exige duas caixas unidas pelas faces com LEDs verdes. Use o encaixe quadrado para mover o par.`,
       'Fase 11 — use o encaixe quadrado para puxar a caixa vazia para fora da borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
       `A partir da fase ${number(floors.findIndex(level=>level.hazards.length))} — há pisos eletrificados. Entrar neles custa pelo menos 2 LEDs.`,
-      `A partir da fase ${number(floors.findIndex(level=>level.required.length>1))} — duas entregas por fase.`,
+      `Fases ${phases(level=>level.required.length>1)} — duas entregas por fase.`,
       `A partir da fase ${number(floors.findIndex(level=>level.fragile?.length))} — rochas frágeis que podem ser removidas com o perfurador.`,
       `Fase ${phases(level=>level.exit)} — as entregas abrem a porta para a entrada da Mina 2.`,
     ]],
@@ -2379,7 +2409,7 @@ function frame(time) {
   const robotTransit = updateTransition(time);
   updateGamepad(time);
   const audible=!document.hidden&&ready&&!state.over&&!transition&&!mineArrival;
-  const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).onReserve;
+  const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
   reservePulseStarted=reserve?(reservePulseStarted??time):null;
   const reservePulse=reserve ? reserveAlertPulse(time-reservePulseStarted):null;
   updateSoundscape({
@@ -2425,6 +2455,19 @@ function frame(time) {
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time);
   drawWreck(time);
+  const groundEntries=current(state).tools??[];
+  for(const entry of groundVisuals.keys())if(!groundEntries.includes(entry))groundVisuals.delete(entry);
+  for(const entry of groundEntries){
+    const pose=groundVisuals.get(entry)??{x:entry.x,y:entry.y};
+    pose.x+=(entry.x-pose.x)*ease;pose.y+=(entry.y-pose.y)*ease;
+    groundVisuals.set(entry,pose);
+    const key=entry.tool.type+':'+Boolean(entry.tool.uses);
+    if(!groundArt.has(key))groundArt.set(key,makeWorkshopIcon(entry.tool.type,!entry.tool.uses));
+    ctx.save();
+    ctx.translate(boardX(pose.x)+tile*.27,boardY(pose.y)+tile*.27);
+    ctx.drawImage(groundArt.get(key),0,0,tile*.46,tile*.46);
+    ctx.restore();
+  }
   const attached=linkedCrate(state);
   for(const crate of current(state).crates){
     if(!crateUnloading(crate,time)){
@@ -2435,6 +2478,7 @@ function frame(time) {
     }
   }
   if(attached)drawCoupling(crateVisuals.get(attached.id));
+  if(linkedGround(state))drawCoupling(groundVisuals.get(linkedGround(state)));
   drawCargoTransits(time);
   drawDeliveries(time);
   drawMagneticContacts(time);
@@ -2466,7 +2510,7 @@ function frame(time) {
       // Replace the baked-in battery with its current LED state.
       ctx.fillStyle = '#25221b';ctx.beginPath();ctx.arc(0, -tile * .017, tile * .237, 0, Math.PI * 2);ctx.fill();
       ctx.drawImage(batterySurface, -tile * .275, -tile * .292, tile * .55, tile * .55);
-      if(reservePulse!==null)drawReservePulse(reservePulse);
+      if(reservePulse!==null&&batteryLevel(state.moves).onReserve)drawReservePulse(reservePulse);
       else if(!state.over&&batteryLevel(energyTransfer?.displayMoves??state.moves).onReserve)drawReservePulse(1);
     }
     ctx.restore();
@@ -2612,7 +2656,7 @@ function getCrackedToolArt(type,originalSlot){
  return piece;
 }
 function drawEquipmentOnRobot(surface,size){
- const lastToolSlot=linkedCrate(state)?.lastToolSlot;
+ const lastToolSlot=linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot;
  state.equipment.slots.forEach((tool,slot)=>{
   if(!tool)return;
   const broken=tool.uses===0&&slot!==lastToolSlot;
@@ -2872,5 +2916,6 @@ window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
 window.addEventListener('pageshow',startRenderLoop);
 window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
 resize();refresh();startRenderLoop();
+
 
 

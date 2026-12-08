@@ -127,3 +127,4 @@ html[data-studio-web=true] .manager-service-toolbar,html[data-studio-web=true] .
 }
 
 @media(max-width:700px){.game-dialog-menu{overflow-x:hidden;min-width:0}.game-dialog-menu>*{min-width:0;overflow-wrap:anywhere}#test-edit-context{display:none}#test-close,#test-new{font-size:0}#test-close:after{content:'Voltar';font-size:11px}#test-new:after{content:'Reiniciar';font-size:11px}}
+@media(max-width:700px){.manager-overview{display:flex;flex-direction:column;align-items:stretch;gap:12px}.manager-overview .manager-stats{width:100%;margin:0!important;grid-template-columns:minmax(0,1fr)!important}.manager-overview .manager-toolbar{flex:none!important}.manager-search{margin-left:0}.canvas-area{padding-left:42px}.canvas-tools{left:4px;top:8px}}

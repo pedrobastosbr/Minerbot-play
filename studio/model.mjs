@@ -64,6 +64,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
  function commit(next,nextRevision){if(same(source,next)&&nextRevision===undefined)return {ok:true,changed:false};if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão atingido.');const target=nextRevision??rev+1;if(new TextEncoder().encode(serializedDraft(next,target)).length>MAX_BYTES)return fail('O rascunho excede 1 MiB. Reduza o conteúdo antes de continuar.');past.push(source);if(past.length>HISTORY_LIMIT)past.shift();source=next;future=[];rev=target;return {ok:true,changed:true};}
  function execute(cmd){
   if(!cmd||typeof cmd.type!=='string')return fail('Comando de edição inválido.');
+  let affectedId=null;
   const next=clone(source),maxPhases=next.profile===V100_PROFILE?49:50,p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>c.id!==ignore&&c.at.x===x&&c.at.y===y);
   if(cmd.type==='metadata'){
@@ -96,6 +97,15 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
     if(type==='crate')ensureGoal(next,p).deliveryIds.push(c.props.cargo.deliveryId);if(type==='ore')ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
     if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
    }
+  }else if(cmd.type==='duplicate-component'){
+   if(!node||!free(cmd.x,cmd.y))return fail('Escolha uma célula livre para duplicar.');
+   if(['entry','exit','collector','charger','shop','dock','wreck'].includes(node.type))return fail('Este componente é único por fase. Você pode movê-lo.');
+   if(p.components.length>=66)return fail('Limite de componentes atingido.');
+   const copy=clone(node);copy.id=allocate(next,node.type);copy.at={x:cmd.x,y:cmd.y};
+   const oldDelivery=node.props.cargo?.deliveryId??(node.type==='ore'?node.props.deliveryId:null);
+   if(oldDelivery){const delivery=allocate(next,'delivery');if(copy.props.cargo)copy.props.cargo.deliveryId=delivery;else copy.props.deliveryId=delivery;for(const goal of p.objectives)if(goal.deliveryIds.includes(oldDelivery))goal.deliveryIds.push(delivery);}
+   p.components.push(copy);affectedId=copy.id;
+   if(!validDraft(next,validate))return fail('Não foi possível duplicar este componente.');
   }else if(cmd.type==='move'){
    if(!node||!free(cmd.x,cmd.y,node.id))return fail('Escolha uma célula livre na grade.');node.at={x:cmd.x,y:cmd.y};
   }else if(cmd.type==='remove'){
@@ -120,7 +130,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(next.profile!==V100_PROFILE||!p||!['dark','requiresMagneticDelivery'].includes(cmd.key)||typeof cmd.value!=='boolean')return fail('Ambiente inválido.');p.environment??={dark:false,requiresMagneticDelivery:false};p.environment[cmd.key]=cmd.value;
   }else return fail('Comando de edição desconhecido.');
   connectExits(next);
-  return commit(next);
+  const result=commit(next);return result.ok&&affectedId?{...result,componentId:affectedId}:result;
  }
  return Object.freeze({
   get source(){return clone(source);},get revision(){return rev;},get contentVersion(){return 'studio-'+rev;},get canUndo(){return past.length>0;},get canRedo(){return future.length>0;},

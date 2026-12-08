@@ -1,4 +1,4 @@
-import {createStudioDocument,saveStudioDocument} from './model.mjs';
+import {createStudioDocument,saveStudioDocument} from './model.mjs?build=742b16eb1ad0';
 export const MAX_PACKAGE_BYTES=6*1024*1024;
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const ARCHIVE='minerbot-studio:package:v1:',ORIGIN='minerbot-studio:package-origin:v1:';

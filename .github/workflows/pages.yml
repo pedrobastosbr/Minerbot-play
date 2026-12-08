@@ -29,7 +29,8 @@ jobs:
       - name: Preparar site
         run: |
           mkdir _site
-          cp index.html style.css game.js manifest.webmanifest *.mjs _site/
+          cp index.html style.css home.css game.js manifest.webmanifest *.mjs _site/
+          cp -R classico _site/classico
           cp -R assets _site/assets
           cp -R desafios _site/desafios
           cp -R engine _site/engine

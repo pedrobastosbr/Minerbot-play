@@ -1,3 +1,4 @@
+import {communityRequest,rememberPlayed} from '../../community-client.mjs';
 import {decodeChallengeLink} from '../v1/link-codec.mjs';
 import {validateV100Campaign} from './authoring.mjs';
 import {verifyV100Proof,hashV100Data} from './session.mjs';
@@ -7,6 +8,8 @@ export async function loadV100Challenge(){
   const nonce=location.hash.slice(1);if(!/^[a-zA-Z0-9-]{1,80}$/.test(nonce))throw Error('Teste sem identificação.');
   return await new Promise(resolve=>{const listen=event=>{if(event.source!==parent||event.origin!==location.origin||event.data?.kind!=='minerbot-v100-load'||event.data.nonce!==nonce)return;const d=event.data;if(!validateV100Campaign(d.source).ok||typeof d.contentVersion!=='string'||!d.contentVersion.length||d.contentVersion.length>128)return;removeEventListener('message',listen);resolve({source:d.source,options:{contentVersion:d.contentVersion,mode:d.mode??'campaign',nonce,preview:Boolean(d.preview),practice:Boolean(d.practice),sessionText:typeof d.sessionText==='string'?d.sessionText:undefined}});};addEventListener('message',listen);parent.postMessage({kind:'minerbot-v100-ready',nonce},location.origin);});
  }
+ const params=new URLSearchParams(location.search),mission=params.get('mission'),version=params.get('version');
+ if(mission||version){try{if(!/^[a-f0-9]{32}$/.test(mission??'')||!/^[a-f0-9]{64}$/.test(version??''))throw Error();const pkg=await communityRequest('/v1/missions/'+mission+'/'+version);const result=await readV100Package(JSON.stringify(pkg));if(!result.ok||result.options.contentVersion!=='share-'+version)throw Error();rememberPlayed({id:mission,version,campaignId:result.source.campaignId,title:result.source.title});return result;}catch{return chooseV100Package('Não foi possível abrir esta versão da comunidade. Tente novamente pelo menu ou abra o arquivo do desafio.');}}
  const decoded=await decodeChallengeLink(location.hash);if(!decoded.ok)return chooseV100Package(location.hash?decoded.message:'Abra o arquivo recebido para jogar.');const result=await readV100Package(decoded.text);return result.ok?result:chooseV100Package(result.message);
 }
 export async function readV100Package(text){

@@ -1,4 +1,4 @@
-import {loadV100Challenge} from './boot.mjs';
+import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation} from './world-adapter.mjs';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;

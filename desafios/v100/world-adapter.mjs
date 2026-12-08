@@ -1,0 +1,23 @@
+import {compileV100Campaign} from './authoring.mjs';
+import * as original from './runtime/world.mjs';
+import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session} from './session.mjs';
+export * from './runtime/world.mjs';
+let runtime=null,source=null,options=null,nonce='',lastNotice=0;
+export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;pauseV100Session(runtime,false);return mutableV100State(runtime);}
+export function newGame(){const result=compileV100Campaign(source);if(!result.ok)throw Error('Desafio inválido.');return result.state;}
+export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
+export function saveAuthoringProgress(){if(runtime&&!options.preview&&!options.practice){saveV100Progress(localStorage,runtime);notifyAuthoring();}}
+export function notifyAuthoring(force=false){if(parent===window||!runtime||options?.preview)return;const now=performance.now(),s=runtime.state;if(!force&&!s.completed&&now-lastNotice<400)return;lastNotice=now;parent.postMessage({kind:'minerbot-v100-progress',nonce,completed:s.completed,over:s.over,commands:runtime.commandCount},location.origin);}
+export function setAuthoringPaused(paused){if(runtime)pauseV100Session(runtime,paused);}
+function apply(type,args,callbacks){if(!runtime)return '';const r=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true}:{})},callbacks);saveAuthoringProgress();return r.ok?r.value:r.issues[0].message;}
+export const step=(s,dx,dy,callbacks)=>apply('step',[dx,dy],callbacks);
+export const rotate=(s,direction=1,callbacks)=>apply('rotate',[direction],callbacks);
+export const charge=(s,units=1)=>apply('charge',[units]);
+export const travel=(s,destination)=>apply('travel',[destination]);
+export const buyTool=(s,type)=>apply('buyTool',[type]);
+export const swapTools=(s,fromGroup,fromIndex,toGroup,toIndex,callbacks)=>apply('swapTools',[fromGroup,fromIndex,toGroup,toIndex],callbacks);
+export const repairTool=(s,group,index)=>apply('repairTool',[group,index]);
+export const useTool=(s,slot,callbacks)=>apply('useTool',[slot],callbacks);
+export const dropTool=(s,group,index,dx,dy)=>apply('dropTool',[group,index,dx,dy]);
+export const restartFloor=(s,callbacks)=>apply('restartFloor',[],callbacks);
+export const inspectFloor=(s,destination,callbacks)=>apply('inspectFloor',[destination],callbacks);

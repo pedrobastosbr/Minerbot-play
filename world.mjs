@@ -1,19 +1,24 @@
-import {initialEquipment,restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
+import {restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
+import {createSession} from './engine/session.mjs?v=1';
+import {officialCampaignDefinition} from './official-campaign.mjs?v=1';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
 import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle,chargeLimit} from './campaign.mjs?v=17';
 export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=17';
 
 export function newGame(){
- return {mine:1,floor:0,...STATIONS.charger,turns:0,moves:0,credits:0,score:0,unlocked:0,over:false,docks:[],paid:[],equipment:initialEquipment(),floors:mineOne()};
+ return createSession(officialCampaignDefinition()).state;
 }
 export const current=s=>s.floors[s.floor];
 export const linkedCrate=s=>current(s).crates.find(c=>c.linked);
 export const sameCell=(a,b)=>Boolean(a&&b&&a.x===b.x&&a.y===b.y);
 export const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<=1;
 export const floorCleared=(s,index)=>s.floors[index].required.every(id=>s.paid.includes(id));
+const pilot=s=>s.mine==='community-pilot';
+const pilotFinished=s=>pilot(s)&&s.completed===true;
 
 export function restoreGame(save){
  const old=save?.state;
+ if(pilot(old??{}))throw new TypeError('Community sessions cannot use the official save migrator.');
  if(!old||![1,2,3,4].includes(save.version)||!Array.isArray(old.floors)||!Number.isInteger(old.floor)||
     old.floor<0||old.floor>=old.floors.length||!Number.isInteger(old.moves)||old.moves<0||old.moves>MAX_ENERGY||
     typeof old.over!=='boolean'||!Array.isArray(old.paid)||
@@ -185,6 +190,7 @@ function freeToolCell(s,level,p,ignore,allowRobot=false){
    &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
 }
 export function dropTool(s,group,index,dx,dy){
+ if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over||Math.abs(dx)+Math.abs(dy)!==1)return 'Posição inválida.';
  const items=equipmentGroup(s,group,index);
  if(!items?.[index]||group==='bag')return 'Selecione uma ferramenta.';
@@ -196,12 +202,14 @@ export function dropTool(s,group,index,dx,dy){
  return '';
 }
 export function atWorkshop(s){
- return !s.over&&sameCell(s,current(s).shop);
+ return !s.over&&!pilotFinished(s)&&sameCell(s,current(s).shop);
 }
-// The entrance faces the left on the Base and the right on floor 10.
+// Authored shops choose their entrance side; original maps retain their approach.
 export function workshopEntrance(s){
  const shop=current(s).shop;
- return shop?{x:shop.x+(s.floor===0?-1:1),y:shop.y}:null;
+ if(!shop)return null;
+ const [dx,dy]=({north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]})[shop.facing]??[s.floor===0?-1:1,0];
+ return {x:shop.x+dx,y:shop.y+dy};
 }
 
 export function workshopInventory(s){
@@ -226,6 +234,7 @@ export function buyTool(s,type){
 }
 
 export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}){
+ if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over||(!atWorkshop(s)&&(fromGroup==='bag'||toGroup==='bag')))return 'Suba na plataforma da oficina.';
  const from=equipmentGroup(s,fromGroup,fromIndex);
  const to=equipmentGroup(s,toGroup,toIndex);
@@ -308,6 +317,7 @@ function attachMagnet(s,crateBusy){
 }
 
 export function useTool(s,slot,{onToolBreak}={}){
+ if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over||s.moves===MAX_ENERGY)return 'Sem energia para usar a ferramenta.';
  const tool=s.equipment.slots[slot];
  if(tool?.type==='magnet')return 'O ímã acopla automaticamente quando aponta para uma caixa ou ferramenta.';
@@ -383,8 +393,8 @@ function restoreBaseLayout(s,previousCharger,previousDown){
   settleBattery(s);
  }
 }
-function blocked(s,x,y,ignore){
- return x<0||x>=COLS||y<0||y>=ROWS||current(s).walls.some(p=>p.x===x&&p.y===y)||
+function blocked(s,x,y,ignore,ignoredWall){
+ return x<0||x>=COLS||y<0||y>=ROWS||current(s).walls.some(p=>p.x===x&&p.y===y&&!sameCell(p,ignoredWall))||
  sameCell(current(s).wreck,{x,y})||current(s).crates.some(c=>c!==ignore&&c.x===x&&c.y===y)||current(s).tools?.some(t=>sameCell(t,{x,y}));
 }
 function recordMove(s){
@@ -498,6 +508,7 @@ function startCharging(s){
  return true;
 }
 export function rotate(s,direction=1,{onToolBreak,crateBusy}={}){
+ if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  releaseCart(s,linkedCrate(s),onToolBreak);
@@ -545,7 +556,7 @@ function processStations(s,cargo,onToolBreak){
  return message;
 }
 export function canCharge(s){
- return !s.over&&sameCell(s,current(s).charger)&&s.chargeSession?.mine===s.mine&&s.chargeSession?.floor===s.floor;
+ return !s.over&&!pilotFinished(s)&&sameCell(s,current(s).charger)&&s.chargeSession?.mine===s.mine&&s.chargeSession?.floor===s.floor;
 }
 export function charge(s,units=1){
  if(!canCharge(s)||!Number.isInteger(units)||units<1)return 0;
@@ -554,7 +565,7 @@ export function charge(s,units=1){
  if(s.moves===0)s.chargeSession=null;
  return gained;
 }
-export function mineExitOpen(s){return s.mine===1&&Boolean(current(s).exit)&&floorCleared(s,s.floor);}
+export function mineExitOpen(s){return (s.mine===1||pilot(s))&&Boolean(current(s).exit)&&floorCleared(s,s.floor);}
 export function hasDownHatch(s){return s.mine===1&&s.floor<MINE_DEPTH-1;}
 export function downHatchOpen(s){return hasDownHatch(s)&&s.unlocked>s.floor&&(!current(s).replaying||floorCleared(s,s.floor));}
 export function hasUpHatch(s){return s.mine===1&&s.floor>0;}
@@ -564,6 +575,7 @@ export function canUseLift(s){return hasLift(s)&&dockActive(s)&&sameCell(s,dockP
 export function liftEnergyCost(from,to){return Math.min(10,Math.abs(to-from));}
 
 export function restartFloor(s,{onToolBreak}={}){
+ if(pilot(s))return 'Reinício comunitário ainda indisponível.';
  const fresh=s.mine===1?mineOne()[s.floor]:s.mine===2?mineTwoEntry():null;
  if(!fresh)return 'Fase indisponível.';
  const previous=current(s);
@@ -617,6 +629,7 @@ export function restartFloor(s,{onToolBreak}={}){
 
 // Inspection shortcut: grants access without marking ore delivered or awarding credits.
 export function inspectFloor(s,destination,{onToolBreak}={}){
+ if(pilot(s))return 'Inspeção oficial indisponível no teste comunitário.';
  if(!Number.isInteger(destination)||destination<0||destination>=MINE_DEPTH)return 'Fase inválida.';
  const floors=s.mine===1?s.floors:mineOne();
  const level=floors[destination];
@@ -643,6 +656,7 @@ export function inspectFloor(s,destination,{onToolBreak}={}){
 }
 
 export function travel(s,destination,{hatch=false,onToolBreak}={}){
+ if(pilot(s))return 'Use a saída da fase para avançar.';
  if(s.over)return 'Bateria esgotada.';
  if(!hatch&&!canUseLift(s))return 'Entre no dock de teletransporte.';
  if(hatch&&!((destination===s.floor+1&&downHatchOpen(s)&&sameCell(s,current(s).down))||
@@ -669,17 +683,34 @@ export function travel(s,destination,{hatch=false,onToolBreak}={}){
 function crossMineExit(s,onToolBreak){
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
+ if(pilot(s)){
+  const destination=current(s).exitDestination;
+  s.chargeSession=null;
+  if(destination.kind==='complete'){
+   s.completed=true;
+   return 'Campanha concluída.';
+  }
+  s.floor=s.phaseIds.indexOf(destination.phaseId);
+  Object.assign(s,current(s).entry);
+  s.unlocked=Math.max(s.unlocked,s.floor);
+  spend(s,1); // Same extra travel cost as an ordinary official portal.
+  settleBattery(s);
+  return `Fase ${s.floor+1}. Travessia: 1 LED.`;
+ }
  const entry=mineTwoEntry();
  s.chargeSession=null;s.mine=2;s.floor=0;s.unlocked=0;s.floors=[entry];
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
+export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=true}={}){
+ if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
  attachMagnet(s,crateBusy);
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
+ const drillSlot=sideSlot(s,dx,dy),drill=s.equipment.slots[drillSlot];
+ const rock=autoDrill&&drill?.type==='drill'&&drill.uses>0?level.fragile?.find(p=>sameCell(p,point)):null;
  const ground=level.tools?.find(t=>sameCell(t,point));
  const magneticGround=linkedGround(s);
  let groundMove=null,groundCollect=null;
@@ -717,6 +748,16 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  const pushing=hit&&!attached&&hookupSlot<0;
  const cargo=moving?(pushing?new Set([moving]):connectedCrates(level,moving)):null;
  const moveCost=Math.max(cargo?.size??1,level.hazards.some(p=>sameCell(point,p))?2:1);
+ if(atExit&&pilot(s)){
+  const destination=level.exitDestination;
+  if(!destination||!['phase','complete'].includes(destination.kind))return 'Destino da saída inválido.';
+  if(destination.kind==='phase'){
+   const next=s.phaseIds.indexOf(destination.phaseId),arrival=s.floors[next];
+   if(!arrival?.entry)return 'Destino da saída inválido.';
+   if(MAX_ENERGY-s.moves<=moveCost+1)return 'Bateria insuficiente para a travessia.';
+   if(blocked({...s,floor:next},arrival.entry.x,arrival.entry.y))return 'Chegada ocupada.';
+  }
+ }
  if(cargo?.size>1&&moveCost>MAX_ENERGY-s.moves)return 'Bateria insuficiente.';
  if(down||up){
   const next=s.floor+(down?1:-1);
@@ -728,7 +769,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
   }
   if(blocked({...s,floor:next},landing.x,landing.y))return 'Chegada ocupada.';
  }
- if((attached&&hit&&(!cargo?.has(attached)||!cargo.has(hit)))||(!ground&&blocked(s,x,y,hit)))return 'Passagem bloqueada.';
+ if((attached&&hit&&(!cargo?.has(attached)||!cargo.has(hit)))||(!ground&&blocked(s,x,y,hit,rock)))return 'Passagem bloqueada.';
  if(hit&&!attached&&hookupSlot>=0&&!attaching){
   return 'Lado bloqueado: vire a barra lisa ou encaixe uma ferramenta compatível.';
  }
@@ -751,7 +792,12 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
   s.equipment.slots[groundCollect.slot]=groundCollect.entry.tool;
   level.tools=level.tools.filter(t=>t!==groundCollect.entry);
  }
- const broken=release?releaseCart(s,linked,onToolBreak):'';
+ let broken=release?releaseCart(s,linked,onToolBreak):'';
+ if(rock){
+  level.fragile=level.fragile.filter(p=>p!==rock);
+  level.walls=level.walls.filter(p=>!sameCell(p,rock));
+  if(--drill.uses===0)broken=breakTool(s,drillSlot,onToolBreak);
+ }
  s.x=x;s.y=y;recordMove(s);spend(s,moveCost);
  if(!sameCell(s,level.charger))s.chargeSession=null;
  const charging=startCharging(s);
@@ -761,7 +807,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer}={}){
  const message=processStations(s,cargo,onToolBreak);
  if(down||up)return travel(s,s.floor+(down?1:-1),{hatch:true,onToolBreak});
  const magnetic=attachMagnet(s,crateBusy);
- return [shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
+ return [rock?'Rocha removida.':'',shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
   || `${MAX_ENERGY-s.moves} LEDs.`;
 }
 

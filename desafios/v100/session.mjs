@@ -1,0 +1,67 @@
+import * as world from './runtime/world.mjs';
+import {configureAuthoringLevels} from './runtime/campaign.mjs?v=17';
+import {compileV100Campaign,V100_PROFILE,V100_TOOLS} from './authoring.mjs';
+export const V100_MAX_COMMANDS=50000;
+const contexts=new WeakMap(),clone=v=>structuredClone(v),canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+export {canonical as canonicalV100JSON};
+const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
+const arity={step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
+export function validV100Command(command){
+ if(!command||!['args,type','args,busyCrates,type','args,autoDrill,type','args,autoDrill,busyCrates,type'].includes(Object.keys(command).sort().join(','))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
+ if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
+ const a=command.args,int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max,group=x=>['carry','slots'].includes(x);
+ switch(command.type){case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,49);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'restartFloor':return true;default:return false;}
+}
+function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
+export const isV100Runtime=runtime=>contexts.has(runtime);
+export function createV100Session(source,{contentVersion='draft-1',mode='campaign'}={}){
+ if(typeof contentVersion!=='string'||!contentVersion.length||contentVersion.length>128||!['campaign','phase-sequence'].includes(mode))return fail('REVISION_INVALID','Revisão ou modo inválido.');
+ const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;const c={source:clone(source),contentVersion,mode,commands:[],state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
+ // The isolated mode uses the same machines; its completion cannot be shared.
+ if(mode==='phase-sequence'){c.state.floor=1;Object.assign(c.state,c.state.floors[1].entry);c.state.unlocked=1;}
+ configureAuthoringLevels(c.blueprints);const runtime=Object.freeze({profile:V100_PROFILE,get state(){return clone(c.state);},get tick(){return c.commands.length;},get commandCount(){return c.commands.length;},get restartCount(){return c.commands.filter(x=>x.type==='restartFloor').length;},get paused(){return c.paused;},get mode(){return c.mode;},get contentVersion(){return c.contentVersion;},definition:{id:source.campaignId,rulesetVersion:'minerbot-v100'}});contexts.set(runtime,c);return {ok:true,issues:[],runtime};
+}
+export function mutableV100State(runtime){return context(runtime).state;}
+export function sourceV100(runtime){return clone(context(runtime).source);}
+export function commandV100Session(runtime,command,callbacks={}){
+ const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&command.type!=='restartFloor'))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
+ configureAuthoringLevels(c.blueprints);const s=c.state,before=command.type==='step'&&s.floor===s.floors.length-1&&world.sameCell({x:s.x+command.args[0],y:s.y+command.args[1]},world.current(s).exit)?clone(s):null;
+ const busy=new Set(command.busyCrates??[]),liveBusy=callbacks.crateBusy;callbacks={...callbacks,crateBusy:cart=>{const result=liveBusy?liveBusy(cart):busy.has(cart.id)?'A caixa ainda está em animação.':null;if(result)busy.add(cart.id);return result;}};
+ // Old traces omit the flag and keep their original blocked-rock behavior.
+ if(command.type==='step')callbacks.autoDrill=command.autoDrill===true;
+ const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor'].includes(command.type))args.push(callbacks);
+ const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
+ const value=method(s,...args);
+ if(restart&&world.current(s)!==restart.level){
+  // Authored loose deposits can be collected by any empty cart. Reconcile the
+  // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.
+  const authored=c.source.phases[restart.floor-1];
+  if(authored){const prices={bronze:15,silver:25,gold:40},values=new Map(authored.components.flatMap(component=>component.props.cargo?[[component.props.cargo.deliveryId,prices[component.props.cargo.ore]]]:component.type==='ore'?[[component.props.deliveryId,prices[component.props.ore]]]:[]));const earned=restart.paid.filter(id=>!s.paid.includes(id)).reduce((sum,id)=>sum+(values.get(id)??0),0),refund=Math.min(restart.credits,earned);s.credits=restart.credits-refund;s.score=Math.max(0,restart.score-earned);s.creditDebt=restart.debt+earned-refund;if(!s.creditDebt)delete s.creditDebt;}
+ }
+
+ if(command.type==='inspectFloor')c.eligible=false;
+ if(before&&s.mine!==1){
+  // The author's last original mine door ends this challenge, rather than opening Mina 2.
+  const x=before.floors[before.floor].exit.x,y=before.floors[before.floor].exit.y,credits=s.credits,equipment=clone(s.equipment);Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,before,{x,y,moves:before.moves+1,credits,equipment,completed:true});
+ }
+ c.commands.push(clone({...command,...(busy.size?{busyCrates:[...busy]}:{})}));return {ok:true,issues:[],message:typeof value==='string'?value:command.type==='charge'?`Recarga: ${value} LED(s).`:'',value,tick:c.commands.length};
+}
+export function pauseV100Session(runtime,paused){if(typeof paused!=='boolean')return fail('PAUSE_INVALID','Pausa inválida.');context(runtime).paused=paused;return {ok:true,issues:[]};}
+export function serializeV100Session(runtime){const c=context(runtime),text=JSON.stringify({kind:'minerbot-v100-session',version:1,source:c.source,contentVersion:c.contentVersion,mode:c.mode,paused:c.paused,commands:c.commands});return new TextEncoder().encode(text).length<=4*1024*1024?{ok:true,issues:[],text}:fail('SAVE_TOO_LARGE','Partida excede o limite.');}
+export function restoreV100Session(text,expected={}){
+ try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||d.version!==1||Object.keys(d).sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
+ if(expected.source&&canonical(expected.source)!==canonical(d.source)||expected.contentVersion&&expected.contentVersion!==d.contentVersion||expected.mode&&expected.mode!==d.mode)return fail('SAVE_CONTENT_MISMATCH','Partida de outro conteúdo preservada.');
+ const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command);if(!applied.ok)return applied;}pauseV100Session(result.runtime,d.paused);return result;
+ }catch{return fail('SAVE_INVALID','Não foi possível reconstruir esta partida.');}
+}
+const key=(source,options={})=>'minerbot-community:v100:'+encodeURIComponent(source.campaignId)+':'+encodeURIComponent(options.contentVersion??'draft-1')+':'+(options.mode??'campaign');
+export function saveV100Progress(storage,runtime){try{const c=context(runtime),result=serializeV100Session(runtime);if(!result.ok)return result;const k=key(c.source,c),old=storage.getItem(k);if(old!==null){const parsed=JSON.parse(old);if(canonical(parsed.source)!==canonical(c.source))return fail('SAVE_CONTENT_MISMATCH','Outra partida foi preservada.');}storage.setItem(k,result.text);return {ok:true,issues:[]};}catch{return fail('SAVE_UNAVAILABLE','Progresso apenas em memória.');}}
+export function loadV100Progress(storage,source,options={}){try{const text=storage.getItem(key(source,options));return text===null?fail('SAVE_NOT_FOUND','Nenhuma partida salva.'):restoreV100Session(text,{source,...options});}catch{return fail('SAVE_UNAVAILABLE','Armazenamento indisponível.');}}
+export async function hashV100Data(data){const bytes=new TextEncoder().encode(canonical(data)),hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function summary(runtime){const s=runtime.state;return {completed:s.completed===true,credits:s.credits,score:s.score,paid:s.paid.length,tick:runtime.tick,commands:runtime.commandCount,stateHash:await hashV100Data(s)};}
+export async function createV100Proof(runtime){const c=context(runtime);if(!c.state.completed||!c.eligible||c.mode!=='campaign')return fail('COMPLETION_REQUIRED','Conclua desde a Base, sem usar inspeção de fases.');return {ok:true,proof:{kind:'minerbot-v100-proof',version:1,contentHash:await hashV100Data(c.source),contentVersion:c.contentVersion,commands:clone(c.commands),summary:await summary(runtime)}};}
+export async function verifyV100Proof(text,{source,contentVersion}={}){
+ try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('PROOF_INVALID','Registro inválido.');const p=JSON.parse(text);if(p.kind!=='minerbot-v100-proof'||p.version!==1||Object.keys(p).sort().join(',')!=='commands,contentHash,contentVersion,kind,summary,version'||p.contentVersion!==contentVersion||p.contentHash!==await hashV100Data(source)||!Array.isArray(p.commands)||p.commands.length>V100_MAX_COMMANDS||!p.commands.every(validV100Command))return fail('PROOF_INVALID','Registro não confere.');const created=createV100Session(source,{contentVersion});if(!created.ok)return created;for(const command of p.commands)if(!commandV100Session(created.runtime,command).ok)return fail('PROOF_REPLAY','Registro não reproduzível.');const c=context(created.runtime),actual=await summary(created.runtime);if(!c.eligible||!actual.completed||canonical(actual)!==canonical(p.summary))return fail('PROOF_REPLAY','Conclusão não confirmada.');return {ok:true,verifiedLocally:true,publishable:false,summary:actual,contentHash:p.contentHash};
+ }catch{return fail('PROOF_INVALID','Registro inválido.');}
+}

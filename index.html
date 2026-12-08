@@ -12,6 +12,14 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="stylesheet" href="style.css?v=35">
   <style>#workshop-dialog [hidden]{display:none!important}#drop-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#drop-controls button{width:32px;min-height:32px;padding:4px}#workshop-open-robot{margin-top:8px}</style>
+  <style id="portrait-layout">
+    /* Keep the 6 × 11 mine upright even inside a wide desktop/test viewport. */
+    body main > .mine-stage {
+      width:100%!important;
+      max-width:calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 6 / 11)!important;
+      justify-self:center;
+    }
+  </style>
 </head>
 <body>
   <main>

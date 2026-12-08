@@ -630,8 +630,13 @@ function move(dx,dy){
   const previousCharge = wreck?.charge;
   const previousMoves = state.moves;
   const previousCharges = level.charges;
+  const previousRocks = level.fragile?.length;
   let brokenTool;
   const message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+  if(level.fragile?.length < previousRocks){
+    buildFloor();
+    playSound('drill');
+  }
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
     tracks.heading=Math.atan2(dx,-dy);
   }
@@ -710,7 +715,7 @@ function move(dx,dy){
   }
   else if (salvaged) playSound('salvage');
   else if (shocked) return;
-  else if (!delivered) playSound(movingCrate ? 'push' : 'move');
+  else if (!delivered && !(level.fragile?.length < previousRocks)) playSound(movingCrate ? 'push' : 'move');
 }
 function rotate(direction=1){
   if (interactionBusy()) return;
@@ -1159,7 +1164,7 @@ function renderCampaignGuide(){
       spike:'Acopla e puxa caixas com encaixe triangular.',
       light:'Ilumina uma fase escura.',
       magnet:'Acopla automaticamente à caixa ou ferramenta adjacente. Gire para soltar; repare na oficina após um uso.',
-      drill:'Remove uma rocha frágil à frente do robô.',
+      drill:'Avance contra uma rocha frágil com a broca apontada para ela.',
     }).map(([type,description])=>`${TOOLS[type].name} · ${TOOLS[type].price} CR. ${description}`)],
     ['Mudanças de regra e de desafio', [
       `Fases ${phases(level=>level.wreck)} — recupere LEDs da bateria ao passar ao lado de um destroço.`,
@@ -1437,7 +1442,8 @@ function drawWorkshopRoof(point,time){
  if(workshopImage.naturalWidth){
   ctx.save();
   ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
-  ctx.rotate(workshopEntrance(state).x<point.x?-Math.PI/2:Math.PI/2);
+  const entrance=workshopEntrance(state);
+  ctx.rotate(Math.atan2(entrance.x-point.x,point.y-entrance.y));
   ctx.drawImage(workshopImage,-tile*.5,-tile*.5,tile,tile);
   // Small recessed status lens beside the entrance; occupancy follows the robot.
   const lx=tile*.29,ly=-tile*.30,r=tile*.036;
@@ -1458,7 +1464,8 @@ function drawWorkshopRoof(point,time){
  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
  ctx.scale(tile,tile);
  // Roof is metal, with a single recessed entrance facing the approach.
- ctx.rotate(state.floor===0?Math.PI/2:-Math.PI/2);
+ const entrance=workshopEntrance(state);
+ ctx.rotate(Math.atan2(point.x-entrance.x,entrance.y-point.y));
  ctx.fillStyle='#171a18';ctx.fillRect(-.46,-.46,.92,.92);
  const roof=ctx.createLinearGradient(-.42,-.42,.42,.42);
  roof.addColorStop(0,'#77756b');roof.addColorStop(.48,'#55554d');roof.addColorStop(1,'#373b38');

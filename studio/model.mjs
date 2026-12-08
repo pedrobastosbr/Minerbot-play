@@ -1,0 +1,151 @@
+import {V100_PROFILE,V100_TYPES,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+// Private authoring model. Validator is injected so the module has no DOM,
+// browser storage, runtime state or dependency on a particular serving path.
+const clone = v => structuredClone(v);
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const fail = message => ({ok:false,message});
+const ID = /^[a-z][a-z0-9-]{0,63}$/;
+const TYPES = ['entry','exit','collector','crate','wall','charger'];
+const DRAFT_PREFIX = 'minerbot-studio:draft:v1:';
+const TRASH_PREFIX = 'minerbot-studio:trash:v1:';
+export function isStudioDocumentTrashed(storage,id){return ![null,'active'].includes(storage.getItem(TRASH_PREFIX+encodeURIComponent(id)));}
+export function trashStudioDocument(storage,document){
+ try{const id=document.source.campaignId,key=DRAFT_PREFIX+encodeURIComponent(id);if(storage.getItem(key)!==document.serialize())return fail('Salve a versão atual antes de excluir. Outra cópia foi preservada.');storage.setItem(TRASH_PREFIX+encodeURIComponent(id),'trashed');return {ok:true};}catch{return fail('Não foi possível mover para a lixeira. O desafio foi mantido.');}
+}
+export function restoreTrashedStudioDocument(storage,id,validate){
+ try{const result=restoreStudioDocument(storage.getItem(DRAFT_PREFIX+encodeURIComponent(id)),validate);if(!result.ok||result.document.source.campaignId!==id)return fail('Não foi possível restaurar este desafio. Os dados foram preservados.');storage.setItem(TRASH_PREFIX+encodeURIComponent(id),'active');return result;}catch{return fail('Não foi possível restaurar. O desafio continua na lixeira.');}
+}
+const ACTIVE_KEY = 'minerbot-studio:active:v1';
+const MAX_BYTES = 1024*1024;
+const baselines = new WeakMap();
+const serializedDraft = (source,revision) => JSON.stringify({kind:'minerbot-studio-draft',version:1,revision,source});
+export const HISTORY_LIMIT = 100;
+
+function allIds(source) {
+ const ids=new Set(['studio-base-v1','official-base-v100','base-ore']);
+ for(const p of source.phases){ids.add(p.id);for(const c of p.components){ids.add(c.id);if(c.props.cargo)ids.add(c.props.cargo.deliveryId);if(c.type==='ore')ids.add(c.props.deliveryId);}for(const o of p.objectives){ids.add(o.id);ids.add(o.collectorId);for(const d of o.deliveryIds)ids.add(d);}}
+ return ids;
+}
+function allocate(source,prefix){const ids=allIds(source);let n=1;while(ids.has(prefix+'-'+n))n++;return prefix+'-'+n;}
+function connectExits(source){source.phases.forEach((p,i)=>{for(const c of p.components.filter(c=>c.type==='exit')){c.props.destination=i+1<source.phases.length?{kind:'phase',phaseId:source.phases[i+1].id}:{kind:'complete'};c.props.objectiveIds=p.objectives.map(o=>o.id);}});}
+function ensureGoal(source,p){let goal=p.objectives[0];if(!goal){goal={id:allocate(source,'goal'),type:'delivery',collectorId:p.components.find(c=>c.type==='collector')?.id??'missing-collector',deliveryIds:[]};p.objectives.push(goal);}return goal;}
+function unlink(p,delivery){for(const o of p.objectives)o.deliveryIds=o.deliveryIds.filter(id=>id!==delivery);p.objectives=p.objectives.filter(o=>o.deliveryIds.length);}
+function starterPhase(source){
+ const p={id:allocate(source,'phase'),name:'Nova galeria',grid:{columns:6,rows:11},components:[],objectives:[]};if(source.profile===V100_PROFILE)p.environment={dark:false,requiresMagneticDelivery:false};source.phases.push(p);
+ const add=(type,x,y,props)=>{const c={id:allocate(source,type),type,at:{x,y},props};p.components.push(c);return c;};
+ add('entry',1,9,{facing:'north'});add('exit',3,5,{objectiveIds:[],destination:{kind:'complete'}});const collector=add('collector',1,6,{});
+ const cargo={deliveryId:allocate(source,'delivery'),ore:'bronze'};add('crate',1,8,source.profile===V100_PROFILE?{...defaultV100Props('crate'),cargo}:{mobility:'push-only',cargo});add('charger',0,9,{sessions:1});
+ p.objectives.push({id:allocate(source,'goal'),type:'delivery',collectorId:collector.id,deliveryIds:[cargo.deliveryId]});connectExits(source);return p;
+}
+export function createBlankCampaign(id='campaign-local',{v100=false}={}){
+ if(!ID.test(id))throw new TypeError('Invalid campaign ID.');
+ const source={schemaVersion:'1.0.0-draft.1',profile:'delivery-pilot-v1',rulesetVersion:'community-pilot-draft.1',campaignId:id,title:'Nova campanha',description:'',base:{templateId:'studio-base-v1'},phases:[]};if(v100)Object.assign(source,{profile:V100_PROFILE,schemaVersion:'2.0.0',rulesetVersion:'minerbot-v100',base:{templateId:'official-base-v100'}});starterPhase(source);return source;
+}
+function validDraft(source,validate){
+ // In-progress drafts may lack goals/singletons, but still need safe, bounded
+ // authoring shapes. Imports use the stronger complete validator below.
+ if(!source||!Array.isArray(source.phases)||source.phases.length<1||source.phases.length>50)return false;
+ for(const p of source.phases){
+  if(!Array.isArray(p?.components)||p.components.length>66||!Array.isArray(p.objectives)||p.objectives.length>66)return false;
+  for(const c of p.components)if(c?.type==='exit'&&(!Array.isArray(c.props?.objectiveIds)||c.props.objectiveIds.length>66))return false;
+  for(const o of p.objectives)if(!Array.isArray(o?.deliveryIds)||o.deliveryIds.length>66)return false;
+ }
+ const allowed=new Set(['ARRAY_LIMIT','COMPONENT_CARDINALITY','OBJECTIVE_COLLECTOR_NOT_FOUND','OBJECTIVE_DELIVERY_NOT_FOUND','EXIT_OBJECTIVES_INVALID','PHASE_DESTINATION_INVALID']);
+ if(!validate(source).issues.every(i=>allowed.has(i.code)))return false;
+ const ids=new Set(['studio-base-v1','official-base-v100','base-ore']);
+ for(const p of source.phases)for(const id of [p.id,...p.components.map(c=>c.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.objectives.map(o=>o.id)]){if(ids.has(id))return false;ids.add(id);}
+ return true;
+}
+export function createStudioDocument(input,{validate,revision=0,allowInvalid=false}={}){
+ if(typeof validate!=='function')throw new TypeError('A pilot validator is required.');
+ if(!Number.isSafeInteger(revision)||revision<0||!(allowInvalid?validDraft(input,validate):validate(input).ok))throw new TypeError('Invalid Studio document.');
+ if(new TextEncoder().encode(serializedDraft(input,revision)).length>MAX_BYTES)throw new TypeError('Studio document exceeds 1 MiB.');
+ let source=clone(input),rev=revision,past=[],future=[];
+ function commit(next,nextRevision){if(same(source,next)&&nextRevision===undefined)return {ok:true,changed:false};if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão atingido.');const target=nextRevision??rev+1;if(new TextEncoder().encode(serializedDraft(next,target)).length>MAX_BYTES)return fail('O rascunho excede 1 MiB. Reduza o conteúdo antes de continuar.');past.push(source);if(past.length>HISTORY_LIMIT)past.shift();source=next;future=[];rev=target;return {ok:true,changed:true};}
+ function execute(cmd){
+  if(!cmd||typeof cmd.type!=='string')return fail('Comando de edição inválido.');
+  const next=clone(source),maxPhases=next.profile===V100_PROFILE?49:50,p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
+  const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>c.id!==ignore&&c.at.x===x&&c.at.y===y);
+  if(cmd.type==='metadata'){
+   if(typeof cmd.title!=='string'||[...cmd.title].length<1||[...cmd.title].length>100||typeof cmd.description!=='string'||[...cmd.description].length>2000)return fail('Revise título e descrição.');
+   next.title=cmd.title;next.description=cmd.description;
+  }else if(cmd.type==='add-phase'){if(next.phases.length>=maxPhases)return fail('O desafio aceita até 50 fases.');starterPhase(next);
+  }else if(cmd.type==='duplicate-phase'){
+   if(!p||next.phases.length>=maxPhases)return fail('Não foi possível duplicar esta fase.');
+   const ids=[p.id,...p.components.map(c=>c.id),...p.objectives.map(o=>o.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.components.filter(c=>c.type==='ore').map(c=>c.props.deliveryId)],used=allIds(next),map=new Map();
+   for(const id of ids){let n=1;while(used.has('copy-'+n))n++;const value='copy-'+n;used.add(value);map.set(id,value);}
+   const copy=clone(p);copy.id=map.get(p.id);
+   for(const c of copy.components){c.id=map.get(c.id);if(c.props.cargo)c.props.cargo.deliveryId=map.get(c.props.cargo.deliveryId);if(c.type==='ore')c.props.deliveryId=map.get(c.props.deliveryId);if(c.type==='exit')c.props.objectiveIds=c.props.objectiveIds.map(id=>map.get(id)??id);}
+   for(const o of copy.objectives){o.id=map.get(o.id);o.collectorId=map.get(o.collectorId)??o.collectorId;o.deliveryIds=o.deliveryIds.map(id=>map.get(id)??id);}
+   copy.name=([...p.name].slice(0,70).join('')+' · cópia');next.phases.splice(next.phases.indexOf(p)+1,0,copy);
+  }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');next.phases.splice(next.phases.indexOf(p),1);
+  }else if(cmd.type==='reorder-phase'){
+   if(!p||![-1,1].includes(cmd.direction))return fail('Ordem inválida.');const i=next.phases.indexOf(p),j=i+cmd.direction;if(j<0||j>=next.phases.length)return fail('A fase já está no limite da lista.');[next.phases[i],next.phases[j]]=[next.phases[j],next.phases[i]];
+  }else if(cmd.type==='rename-phase'){
+   if(!p||typeof cmd.name!=='string'||[...cmd.name].length<1||[...cmd.name].length>80)return fail('Use um nome de 1 a 80 caracteres.');p.name=cmd.name;
+  }else if(cmd.type==='place'){
+   if(!p||!(next.profile===V100_PROFILE?V100_TYPES:TYPES).includes(cmd.componentType))return fail('Componente indisponível.');
+   if(cmd.toolType!==undefined&&(next.profile!==V100_PROFILE||cmd.componentType!=='tool'||!V100_TOOLS.includes(cmd.toolType)))return fail('Ferramenta indisponível.');
+   const existing=['entry','exit','collector'].includes(cmd.componentType)?p.components.find(c=>c.type===cmd.componentType):null;
+   if(!free(cmd.x,cmd.y,existing?.id))return fail('Escolha uma célula livre na grade.');
+   if(existing)existing.at={x:cmd.x,y:cmd.y};else{
+    if(p.components.length>=66)return fail('Limite de componentes da fase atingido.');
+    const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:{deliveryId:allocate(next,'delivery'),ore:'bronze'}},wall:{},charger:{sessions:1}}[type];
+    if(type==='tool'&&cmd.toolType!==undefined)Object.assign(props,{tool:cmd.toolType,uses:cmd.toolType==='magnet'?1:5});
+    if(next.profile===V100_PROFILE&&type==='crate')props.cargo={deliveryId:allocate(next,'delivery'),ore:'bronze'};if(type==='ore')props.deliveryId=allocate(next,'delivery');const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);
+    if(type==='crate')ensureGoal(next,p).deliveryIds.push(c.props.cargo.deliveryId);if(type==='ore')ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
+    if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
+   }
+  }else if(cmd.type==='move'){
+   if(!node||!free(cmd.x,cmd.y,node.id))return fail('Escolha uma célula livre na grade.');node.at={x:cmd.x,y:cmd.y};
+  }else if(cmd.type==='remove'){
+   if(!node)return fail('Selecione um componente.');if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);if(node.type==='ore')unlink(p,node.props.deliveryId);p.components=p.components.filter(c=>c!==node);
+  }else if(cmd.type==='crate'){
+   if(node?.type!=='crate'||!['empty','bronze','silver','gold'].includes(cmd.ore))return fail('Conteúdo da caixa inválido.');
+   if(cmd.ore==='empty'){if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);node.props.cargo=null;}
+   else{node.props.cargo??={deliveryId:allocate(next,'delivery'),ore:cmd.ore};node.props.cargo.ore=cmd.ore;
+    const delivery=node.props.cargo.deliveryId;
+    const target=cmd.goalId==='none'?null:cmd.goalId==='default'?ensureGoal(next,p):p.objectives.find(o=>o.id===cmd.goalId);
+    if(cmd.goalId!=='none'&&!target)return fail('Objetivo não encontrado.');
+    for(const o of p.objectives)if(o!==target)o.deliveryIds=o.deliveryIds.filter(id=>id!==delivery);
+    if(target&&!target.deliveryIds.includes(delivery))target.deliveryIds.push(delivery);p.objectives=p.objectives.filter(o=>o.deliveryIds.length);
+   }
+  }else if(cmd.type==='facing'){
+   if(!(node?.type==='entry'||next.profile===V100_PROFILE&&node?.type==='shop')||!['north','east','south','west'].includes(cmd.facing))return fail('Orientação inválida.');node.props.facing=cmd.facing;
+  }else if(cmd.type==='sessions'){
+   if(node?.type!=='charger'||!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');node.props.sessions=cmd.sessions;
+  }else if(cmd.type==='property'){
+   if(next.profile!==V100_PROFILE||!node||!['mobility','sockets','magnets','charge','tool','uses','ore'].includes(cmd.key)||!Object.hasOwn(node.props,cmd.key))return fail('Propriedade indisponível.');node.props[cmd.key]=clone(cmd.value);if(['magnets','sockets'].includes(cmd.key)&&!Array.isArray(cmd.value))return fail('Configure os lados do carrinho.');if(node.type==='crate'&&cmd.key==='magnets')for(const side of node.props.magnets)node.props.sockets[side]=null;if(node.type==='crate'&&cmd.key==='sockets')node.props.magnets=node.props.magnets.filter(side=>node.props.sockets[side]===null);if(node.type==='tool'&&cmd.key==='tool')node.props.uses=cmd.value==='magnet'?1:5;if(!validDraft(next,validate))return fail('Valor incompatível com a versão 100.');
+  }else if(cmd.type==='environment'){
+   if(next.profile!==V100_PROFILE||!p||!['dark','requiresMagneticDelivery'].includes(cmd.key)||typeof cmd.value!=='boolean')return fail('Ambiente inválido.');p.environment??={dark:false,requiresMagneticDelivery:false};p.environment[cmd.key]=cmd.value;
+  }else return fail('Comando de edição desconhecido.');
+  connectExits(next);
+  return commit(next);
+ }
+ return Object.freeze({
+  get source(){return clone(source);},get revision(){return rev;},get contentVersion(){return 'studio-'+rev;},get canUndo(){return past.length>0;},get canRedo(){return future.length>0;},
+  validate:()=>validate(source),execute,
+  importRevision(input,nextRevision){
+   if(!Number.isSafeInteger(nextRevision)||nextRevision<=rev||input?.campaignId!==source.campaignId)return fail('A resolução exige uma revisão nova da mesma campanha.');
+   const result=validate(input);if(!result.ok)return {ok:false,message:'Corrija a campanha antes de resolver.',issues:result.issues};
+   return commit(clone(input),nextRevision);
+  },
+  undo(){if(!past.length)return fail('Nada para desfazer.');if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão.');future.push(source);source=past.pop();rev++;return {ok:true,changed:true};},
+  redo(){if(!future.length)return fail('Nada para refazer.');if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão.');past.push(source);source=future.pop();rev++;return {ok:true,changed:true};},
+  importJSON(text){if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)return fail('O JSON excede 1 MiB.');let data;try{data=JSON.parse(text);}catch{return fail('JSON inválido.');}const result=validate(data);if(!result.ok)return {ok:false,message:'Corrija o JSON antes de importar.',issues:result.issues};return commit(clone(data));},
+  exportJSON(){const result=validate(source);return result.ok?{ok:true,text:JSON.stringify(source,null,2)}:{ok:false,message:'Corrija a validação antes de exportar uma campanha.',issues:result.issues};},
+  serialize(){return serializedDraft(source,rev);},
+ });
+}
+export function restoreStudioDocument(text,validate){
+ if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)return fail('Rascunho inválido ou excessivo.');
+ try{const data=JSON.parse(text);if(data?.kind!=='minerbot-studio-draft'||data.version!==1||Object.keys(data).length!==4)return fail('Formato de rascunho não suportado.');const document=createStudioDocument(data.source,{validate,revision:data.revision,allowInvalid:true});baselines.set(document,new Map([[DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),text]]));return {ok:true,document};}catch{return fail('Não foi possível recuperar este rascunho.');}
+}
+export function saveStudioDocument(storage,document,{activate=true}={}){
+ try{if(isStudioDocumentTrashed(storage,document.source.campaignId))return fail('Este desafio está na lixeira. Restaure em Meus desafios antes de editar.');}catch{return fail('Armazenamento indisponível; edição continua em memória.');}
+ const text=document.serialize();if(new TextEncoder().encode(text).length>MAX_BYTES)return fail('Rascunho excede 1 MiB. Exporte uma cópia.');
+ try{const key=DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),previous=storage.getItem(key);if(previous!==null){let old;try{old=JSON.parse(previous);}catch{return fail('Um rascunho anterior ilegível foi preservado. Crie outro desafio ou exporte uma cópia.');}if(old?.kind!=='minerbot-studio-draft'||old.version!==1||old.source?.campaignId!==document.source.campaignId)return fail('Rascunho anterior incompatível preservado. Crie outro desafio.');}const baseline=baselines.get(document)?.get(key)??null;if(previous!==baseline&&previous!==text)return fail('Outra versão local foi preservada. Exporte a edição em memória antes de reabrir.');storage.setItem(key,text);if(!baselines.has(document))baselines.set(document,new Map());baselines.get(document).set(key,text);if(activate)storage.setItem(ACTIVE_KEY,document.source.campaignId);return {ok:true};}catch{return fail('Não foi possível salvar neste navegador. Exporte uma cópia; edição continua em memória.');}
+}
+export function readStudioDocuments(storage,validate){
+ try{const documents=[],trashedDocuments=[],issues=[];for(let i=0;i<storage.length;i++){const key=storage.key(i);if(key?.startsWith(DRAFT_PREFIX)){const result=restoreStudioDocument(storage.getItem(key),validate);if(result.ok&&key===DRAFT_PREFIX+encodeURIComponent(result.document.source.campaignId))(isStudioDocumentTrashed(storage,result.document.source.campaignId)?trashedDocuments:documents).push(result.document);else issues.push('Um rascunho local inválido foi preservado sem abrir.');}}const activeId=storage.getItem(ACTIVE_KEY);return {ok:true,documents,trashedDocuments,activeId:documents.some(d=>d.source.campaignId===activeId)?activeId:null,issues};}catch{return {ok:false,documents:[],issues:['Armazenamento indisponível; edição em memória.']};}
+}

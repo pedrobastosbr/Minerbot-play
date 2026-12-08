@@ -32,6 +32,8 @@ jobs:
           cp index.html style.css game.js manifest.webmanifest *.mjs _site/
           cp -R assets _site/assets
           cp -R desafios _site/desafios
+          cp -R engine _site/engine
+          cp -R studio _site/studio
       - name: Configurar Pages
         uses: actions/configure-pages@v5
       - name: Enviar site

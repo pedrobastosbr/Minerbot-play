@@ -1,4 +1,4 @@
-import {createStudioDocument,saveStudioDocument} from './model.mjs?build=6c0172d28083';
+import {createStudioDocument,saveStudioDocument} from './model.mjs?build=cef4808c3aaf';
 const clone=v=>structuredClone(v);
 const equal=(a,b)=>JSON.stringify(normalize(a))===JSON.stringify(normalize(b));
 function normalize(v){return Array.isArray(v)?v.map(normalize):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,normalize(v[k])])):v;}

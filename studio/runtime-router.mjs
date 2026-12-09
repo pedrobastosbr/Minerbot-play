@@ -14,4 +14,6 @@ export const createCompletionProof=runtime=>v100.isV100Runtime(runtime)?v100.cre
 export const verifyCompletionProof=(text,options)=>isV100(options?.source)?v100.verifyV100Proof(text,options):proof.verifyCompletionProof(text,options);
 export const hashProofData=proof.hashProofData,canonicalProofJSON=proof.canonicalProofJSON;
 
+export const listV100Checkpoints=v100.listV100Checkpoints,restoreV100Checkpoint=v100.restoreV100Checkpoint;
+
 export const nativePreview=runtime=>v100.isV100Runtime(runtime)?{source:v100.sourceV100(runtime),sessionText:v100.serializeV100Session(runtime).text,contentVersion:runtime.contentVersion,mode:runtime.mode}:null;

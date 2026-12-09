@@ -135,3 +135,5 @@ html[data-studio-web=true] .manager-service-toolbar,html[data-studio-web=true] .
 #test-mode{display:block;width:100%;min-width:0;max-width:100%;margin-top:6px}#test-mode-help{font-size:12px;line-height:1.5}@media(max-width:700px){#test-mode{font-size:10px;padding:5px 2px}#test-mode-help{font-size:10px}}
 
 .manager-open #test-phase{display:none}
+
+#test-checkpoint{display:block;width:100%;min-width:0;margin-top:6px}

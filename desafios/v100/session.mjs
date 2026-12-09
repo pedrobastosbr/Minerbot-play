@@ -1,4 +1,5 @@
 import * as world from './runtime/world.mjs';
+import {MAX_ENERGY} from './runtime/battery.mjs';
 import {configureAuthoringLevels} from './runtime/campaign.mjs?v=17';
 import {compileV100Campaign,V100_PROFILE,V100_TOOLS} from './authoring.mjs';
 export const V100_MAX_COMMANDS=50000;
@@ -17,7 +18,7 @@ function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeErro
 export const isV100Runtime=runtime=>contexts.has(runtime);
 export function createV100Session(source,{contentVersion='draft-1',mode='campaign'}={}){
  if(typeof contentVersion!=='string'||!contentVersion.length||contentVersion.length>128||!['campaign','phase-sequence'].includes(mode))return fail('REVISION_INVALID','Revisão ou modo inválido.');
- const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;const c={source:clone(source),contentVersion,mode,commands:[],state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
+ const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;const c={source:clone(source),contentVersion,mode,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
  // The isolated mode uses the same machines; its completion cannot be shared.
  if(mode==='phase-sequence'){c.state.floor=1;Object.assign(c.state,c.state.floors[1].entry);c.state.unlocked=1;}
  configureAuthoringLevels(c.blueprints);const runtime=Object.freeze({profile:V100_PROFILE,get state(){return clone(c.state);},get tick(){return c.commands.length;},get commandCount(){return c.commands.length;},get restartCount(){return c.commands.filter(x=>x.type==='restartFloor').length;},get paused(){return c.paused;},get mode(){return c.mode;},get contentVersion(){return c.contentVersion;},definition:{id:source.campaignId,rulesetVersion:'minerbot-v100'}});contexts.set(runtime,c);return {ok:true,issues:[],runtime};
@@ -32,7 +33,7 @@ export function commandV100Session(runtime,command,callbacks={}){
  if(command.type==='step')callbacks.autoDrill=command.autoDrill===true;
  const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor'].includes(command.type))args.push(callbacks);
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
- const value=method(s,...args);
+ const previousFloor=s.floor,value=method(s,...args);
  if(restart&&world.current(s)!==restart.level){
   // Authored loose deposits can be collected by any empty cart. Reconcile the
   // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.
@@ -45,7 +46,11 @@ export function commandV100Session(runtime,command,callbacks={}){
   // The author's last original mine door ends this challenge, rather than opening Mina 2.
   const x=before.floors[before.floor].exit.x,y=before.floors[before.floor].exit.y,credits=s.credits,equipment=clone(s.equipment);Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,before,{x,y,moves:before.moves+1,credits,equipment,completed:true});
  }
- c.commands.push(clone({...command,...(busy.size?{busyCrates:[...busy]}:{})}));return {ok:true,issues:[],message:typeof value==='string'?value:command.type==='charge'?`Recarga: ${value} LED(s).`:'',value,tick:c.commands.length};
+ c.commands.push(clone({...command,...(busy.size?{busyCrates:[...busy]}:{})}));
+ if(c.eligible&&!s.over&&s.floor>previousFloor&&!c.checkpoints.has(s.floor)){
+  c.checkpoints.set(s.floor,{floor:s.floor,commandCount:c.commands.length,battery:MAX_ENERGY-s.moves});
+ }
+ return {ok:true,issues:[],message:typeof value==='string'?value:command.type==='charge'?`Recarga: ${value} LED(s).`:'',value,tick:c.commands.length};
 }
 export function pauseV100Session(runtime,paused){if(typeof paused!=='boolean')return fail('PAUSE_INVALID','Pausa inválida.');context(runtime).paused=paused;return {ok:true,issues:[]};}
 export function serializeV100Session(runtime){const c=context(runtime),text=JSON.stringify({kind:'minerbot-v100-session',version:1,source:c.source,contentVersion:c.contentVersion,mode:c.mode,paused:c.paused,commands:c.commands});return new TextEncoder().encode(text).length<=4*1024*1024?{ok:true,issues:[],text}:fail('SAVE_TOO_LARGE','Partida excede o limite.');}
@@ -54,6 +59,20 @@ export function restoreV100Session(text,expected={}){
  if(expected.source&&canonical(expected.source)!==canonical(d.source)||expected.contentVersion&&expected.contentVersion!==d.contentVersion||expected.mode&&expected.mode!==d.mode)return fail('SAVE_CONTENT_MISMATCH','Partida de outro conteúdo preservada.');
  const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command);if(!applied.ok)return applied;}pauseV100Session(result.runtime,d.paused);return result;
  }catch{return fail('SAVE_INVALID','Não foi possível reconstruir esta partida.');}
+}
+export function listV100Checkpoints(runtime){
+ return [...context(runtime).checkpoints.values()].reverse().map(checkpoint=>({...checkpoint}));
+}
+export function restoreV100Checkpoint(runtime,floor){
+ const c=context(runtime),checkpoint=c.checkpoints.get(floor);
+ if(!c.eligible||!checkpoint)return fail('CHECKPOINT_NOT_FOUND','Ponto de retomada indisponível.');
+ const restored=createV100Session(c.source,{contentVersion:c.contentVersion,mode:c.mode});
+ if(!restored.ok)return restored;
+ for(const command of c.commands.slice(0,checkpoint.commandCount)){
+  const applied=commandV100Session(restored.runtime,command);
+  if(!applied.ok)return applied;
+ }
+ return restored;
 }
 const key=(source,options={})=>'minerbot-community:v100:'+encodeURIComponent(source.campaignId)+':'+encodeURIComponent(options.contentVersion??'draft-1')+':'+(options.mode??'campaign');
 export function saveV100Progress(storage,runtime){try{const c=context(runtime),result=serializeV100Session(runtime);if(!result.ok)return result;const k=key(c.source,c),old=storage.getItem(k);if(old!==null){const parsed=JSON.parse(old);if(canonical(parsed.source)!==canonical(c.source))return fail('SAVE_CONTENT_MISMATCH','Outra partida foi preservada.');}storage.setItem(k,result.text);return {ok:true,issues:[]};}catch{return fail('SAVE_UNAVAILABLE','Progresso apenas em memória.');}}

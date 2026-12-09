@@ -540,7 +540,7 @@ function refresh(message){
   updateLabel();updateBattery();
   saveAuthoringProgress();
   if(state.over&&!workshop.open)showGameOver();
-  if(state.completed&&!authoredChallenge.options.nonce&&!overDialog.open)showChallengeCompletion();
+  if(state.completed&&!transition&&!authoredChallenge.options.nonce&&!overDialog.open)showChallengeCompletion();
 }
 function interactionBusy() {
   return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
@@ -552,7 +552,7 @@ function beginCargoTransfer({cart,origin,portal}){
 function beginTransition(before, after, message, portal) {
   cancelLiftDelay();
   state = before;
-  transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine};
+  transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:!after.completed&&before.mine===after.mine};
   status.textContent = transition.teleport ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
 }
@@ -561,6 +561,13 @@ function updateTransition(time) {
   let elapsed = time - transition.started;
   if (transition.phase === 'depart' && elapsed >= (transition.teleport ? 1550 : 1150)) {
     state = transition.after;
+    if(state.completed){
+      transition = null;
+      syncVisuals();
+      if(authoredChallenge.options.nonce)mineArrival=time;
+      refresh('Desafio concluído!');
+      return null;
+    }
     transition.phase = 'arrive';
     transition.started = time;
     syncVisuals();
@@ -642,7 +649,10 @@ function move(dx,dy){
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
     tracks.heading=Math.atan2(dx,-dy);
   }
-  if(state.completed){mineArrival=performance.now();refresh('Desafio concluído!');notifyAuthoring(true);return;}
+  if(state.completed){
+    beginTransition(before,state,'Entrando na última porta…',destination);
+    return;
+  }
   if (state.mine !== previousMine || state.floor !== previousFloor) {
     if(brokenTool){
       openWorkshop(brokenTool);

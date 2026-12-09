@@ -567,7 +567,12 @@ export function charge(s,units=1){
 }
 export function mineExitOpen(s){return (s.mine===1||pilot(s))&&Boolean(current(s).exit)&&floorCleared(s,s.floor);}
 export function hasDownHatch(s){return s.mine===1&&s.floor<MINE_DEPTH-1;}
-export function downHatchOpen(s){return hasDownHatch(s)&&s.unlocked>s.floor&&(!current(s).replaying||floorCleared(s,s.floor));}
+export function downHatchOpen(s){
+ if(!hasDownHatch(s)||s.unlocked<=s.floor)return false;
+ // A later authored floor without objectives can raise the unlocked frontier.
+ if(s.campaign?.profile==='v100-authoring-v1'||current(s).replaying)return floorCleared(s,s.floor);
+ return true;
+}
 export function hasUpHatch(s){return s.mine===1&&s.floor>0;}
 export function hasLift(s){return s.mine===1&&DOCK_FLOORS.includes(s.floor);}
 export function dockActive(s,floor=s.floor){return s.mine===1&&DOCK_FLOORS.includes(floor)&&(s.docks??[]).includes(floor);}

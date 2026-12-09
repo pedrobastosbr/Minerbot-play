@@ -540,6 +540,7 @@ function refresh(message){
   updateLabel();updateBattery();
   saveAuthoringProgress();
   if(state.over&&!workshop.open)showGameOver();
+  if(state.completed&&!authoredChallenge.options.nonce&&!overDialog.open)showChallengeCompletion();
 }
 function interactionBusy() {
   return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
@@ -1240,6 +1241,14 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
   if(brokenTool)openWorkshop(brokenTool);
 });
 overDialog.addEventListener('cancel',e=>e.preventDefault());
+function showChallengeCompletion(){
+  cancelLiftDelay();
+  document.querySelector('#over-title').textContent='Desafio concluído!';
+  document.querySelector('#over-copy').textContent='Você chegou ao final. Para jogar novamente, recomece pela Base.';
+  document.querySelector('#continue').hidden=true;
+  overDialog.showModal();
+  document.querySelector('#confirm-restart').focus({preventScroll:true});
+}
 function showGameOver(){
   dialog.close();overDialog.close();cancelLiftDelay();pointer=null;
   energyTransfer=null;chargeTransferUntil=0;
@@ -2844,7 +2853,10 @@ function updateGamepad(time){
   if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
   if(context==='restart'||context==='dock'||context==='phases'){
     const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:dialog;
-    if(input.cancel){playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;}
+    if(input.cancel){
+      if(context==='restart'&&state.completed)return;
+      playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;
+    }
     const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)')).filter(button=>!button.hidden);
     if(input.move&&buttons.length){
       const index=buttons.indexOf(document.activeElement),delta=input.move[0]||input.move[1]*(context==='phases'?5:1);

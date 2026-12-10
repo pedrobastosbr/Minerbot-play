@@ -139,3 +139,52 @@ html[data-studio-web=true] .manager-service-toolbar,html[data-studio-web=true] .
 .manager-open #test-phase{display:none}
 
 #test-checkpoint{display:block;width:100%;min-width:0;margin-top:6px}
+
+/* Desktop component rail and property inspector scroll independently. */
+@media (min-width:701px){
+ .editor-layout{grid-template-columns:210px minmax(0,1fr) clamp(322px,28vw,420px)}
+ .inspector-panel{
+  display:grid;
+  grid-template-columns:64px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+ }
+ .library{
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  padding:8px 4px;
+  border-bottom:0;
+  border-right:1px solid var(--line);
+ }
+ .library>.panel-heading,.library>p,.library-grid button>span:not(.art-wrap),
+ #clear-tool .clear-tool-label{display:none}
+ .library .library-grid{
+  flex:1;
+  min-height:0;
+  max-height:none;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:44px;
+  align-content:start;
+  gap:4px;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-gutter:stable;
+  padding:2px;
+ }
+ .library-grid button{width:100%;height:44px;min-width:0;padding:4px}
+ .library-grid button:focus-visible,#clear-tool:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+ .library-grid .art-wrap{width:29px;height:29px}
+ #clear-tool{flex:none;width:100%;min-height:44px;margin-top:6px;padding:4px;font-size:20px}
+ .inspector{min-width:0}
+}
+@media (min-width:701px) and (max-width:1300px){
+ .editor-layout{grid-template-columns:190px minmax(0,1fr) clamp(322px,28vw,380px)}
+}
+@media (min-width:701px) and (max-width:1150px){
+ .editor-layout{grid-template-columns:64px minmax(0,1fr) clamp(300px,29vw,340px)}
+}
+@media (max-width:700px){
+ #clear-tool .clear-tool-icon{display:none}
+}

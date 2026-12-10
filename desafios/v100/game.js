@@ -199,8 +199,6 @@ rampImage.onload=()=>{
   chargingLensOff=makeChargingLensOff();
 };
 rampImage.src = 'assets/charging-ramp-v5.png';
-const mineDoorImage = new Image();
-mineDoorImage.src = 'assets/mine-door-v1.png';
 let mineArrival = null;
 let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
@@ -552,8 +550,8 @@ function beginCargoTransfer({cart,origin,portal}){
 function beginTransition(before, after, message, portal) {
   cancelLiftDelay();
   state = before;
-  transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:!after.completed&&before.mine===after.mine};
-  status.textContent = transition.teleport ? 'Teletransporte: convertendo o robô em energia…' : message;
+  transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
+  status.textContent = transition.teleport && !after.completed ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
 }
 function updateTransition(time) {
@@ -650,7 +648,7 @@ function move(dx,dy){
     tracks.heading=Math.atan2(dx,-dy);
   }
   if(state.completed){
-    beginTransition(before,state,'Entrando na última porta…',destination);
+    beginTransition(before,state,'Saindo pelo portal EXIT…',destination);
     return;
   }
   if (state.mine !== previousMine || state.floor !== previousFloor) {
@@ -1429,7 +1427,7 @@ function drawEnvironment(time){
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
   if(level.charger)drawChargingPlatform(level.charger,level.charges,time);
-  if (level.exit) drawMineDoor(level.exit);
+  if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   for (const p of level.hazards) drawHazard(p, time);
   for(const p of level.walls){
     const x=boardX(p.x),y=boardY(p.y);
@@ -1587,36 +1585,6 @@ function drawRobotShock(time){
   ctx.strokeStyle=`rgba(224,255,255,${fade})`;ctx.lineWidth=.015;ctx.stroke();
  }
  ctx.restore();
-}
-
-function drawMineDoor(point) {
-  const x = boardX(point.x), y = boardY(point.y);
-  const open = mineExitOpen(state);
-  if (mineDoorImage.naturalWidth) {
-    ctx.drawImage(mineDoorImage, x, y, tile, tile);
-  } else drawStation(point, 1, '#e9ba61');
-  if (!open) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(tile, tile);
-    ctx.beginPath();
-    ctx.moveTo(.244,.81);
-    ctx.lineTo(.244,.36);
-    ctx.quadraticCurveTo(.50,.02,.756,.36);
-    ctx.lineTo(.756,.81);
-    ctx.closePath();
-    ctx.clip();
-    ctx.fillStyle = '#31221c';
-    ctx.fillRect(.24,.18,.52,.64);
-    if (stationReady) ctx.drawImage(stationImage, 175, 174, 380, 422, .24,.18,.52,.64);
-    ctx.restore();
-    ctx.fillStyle = '#b35b36';
-    for (const lens of [.109,.846]) {
-      ctx.beginPath();
-      ctx.roundRect(x + tile * lens, y + tile * .456, tile * .047, tile * .092, tile * .016);
-      ctx.fill();
-    }
-  }
 }
 
 function drawWreck(time) {
@@ -1792,12 +1760,13 @@ function drawDock(time) {
 
 // Conventional hatches retain their original compact platform beneath the blue field.
 // Cache the tiny worn stencils; the central disk is about .26 of a tile.
-const portalNumberArt = new Map();
-function drawPortalNumber(point,destination){
+const portalLabelArt = new Map();
+function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
-  if(!Number.isInteger(destination)||destination<1||destination>99)return;
-  const label=String(destination).padStart(2,'0');
-  if(!portalNumberArt.has(label)){
+  const isExit=destination==='EXIT';
+  if(!isExit&&(!Number.isInteger(destination)||destination<1||destination>99))return;
+  const label=isExit?destination:String(destination).padStart(2,'0');
+  if(!portalLabelArt.has(label)){
     const surface=document.createElement('canvas');
     surface.width=surface.height=128;
     const ink=surface.getContext('2d');
@@ -1808,7 +1777,7 @@ function drawPortalNumber(point,destination){
     ink.fillStyle='#e7d9b4';ink.fillText(label,64,65,110);
     ink.globalCompositeOperation='destination-out';
     ink.fillRect(8,49,112,3);ink.fillRect(8,79,112,2);
-    let seed=destination*193;
+    let seed=(isExit?100:destination)*193;
     for(let i=0;i<100;i++){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       const x=seed%128;
@@ -1817,17 +1786,17 @@ function drawPortalNumber(point,destination){
       ink.globalAlpha=.25+(i%4)*.15;
       ink.fillRect(x,y,1+(i%3),1+(i%2));
     }
-    portalNumberArt.set(label,surface);
+    portalLabelArt.set(label,surface);
   }
   ctx.save();
   ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.48);
   if(landscape)ctx.rotate(-Math.PI/2);
-  const size=tile*.235;
-  ctx.drawImage(portalNumberArt.get(label),-size/2,-size/2,size,size);
+  const size=tile*(isExit?.29:.235);
+  ctx.drawImage(portalLabelArt.get(label),-size/2,-size/2,size,size);
   ctx.restore();
 }
 
-function drawHatch(point,up,opening) {
+function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   const x=boardX(point.x),y=boardY(point.y);
   ctx.save();
   ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(1.08,1.08);
@@ -1857,7 +1826,7 @@ function drawHatch(point,up,opening) {
     }
   }
   ctx.restore();
-  drawPortalNumber(point,up?state.floor:state.floor+2);
+  drawPortalLabel(point,destination);
 }
 
 function transportNoise(index) {

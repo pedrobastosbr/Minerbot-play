@@ -1,9 +1,9 @@
 import {loadV100Challenge} from './boot.mjs?v=community-1';
-import {initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=mission-result';
+import {initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=mission-result';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=loaded-ore';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -719,7 +719,7 @@ function move(dx,dy){
   if (enteredLift) status.textContent = 'Plataforma acionada. O painel já vai abrir.';
   else if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado)/.test(message)){showBoardHint(message);playSound('pushDenied');}
+    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
@@ -1058,7 +1058,7 @@ function activateTool(slot){
  if(level.actions!==previousActions){
   playSound(tool.type);
   recordMagneticContacts(carts);
- }else{if(/^(Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado)/.test(message))showBoardHint(message);playSound('pushDenied');}
+ }else{if(/^(Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message))showBoardHint(message);playSound('pushDenied');}
  if(brokenTool)openWorkshop(brokenTool);
  refresh(message);
 }

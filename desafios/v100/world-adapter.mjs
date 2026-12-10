@@ -1,7 +1,7 @@
 import {compileV100Campaign} from './authoring.mjs';
-import * as original from './runtime/world.mjs';
-import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session} from './session.mjs';
-export * from './runtime/world.mjs';
+import * as original from './runtime/world.mjs?v=loaded-ore';
+import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session} from './session.mjs?v=loaded-ore';
+export * from './runtime/world.mjs?v=loaded-ore';
 let runtime=null,source=null,options=null,nonce='',lastNotice=0;
 let timing=null,timingKey=null;
 function saveTiming(){if(timingKey)try{localStorage.setItem(timingKey,JSON.stringify(timing));}catch{}}
@@ -27,7 +27,7 @@ function apply(type,args,callbacks){
  if(!runtime)return '';
  const state=mutableV100State(runtime),{floor,over}=state;
  const firstCommand=runtime.commandCount===0,now=Date.now();
- const result=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true}:{})},callbacks);
+ const result=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true}:{})},{...callbacks,blockLoadedOre:true});
  if(result.ok&&firstCommand&&runtime.commandCount){timing={start:now,end:null};saveTiming();}
  if(result.ok&&state.completed&&timing?.end===null){timing.end=now;saveTiming();}
  saveAuthoringProgress(floor!==state.floor||over!==state.over);

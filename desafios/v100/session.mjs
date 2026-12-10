@@ -1,4 +1,4 @@
-import * as world from './runtime/world.mjs';
+import * as world from './runtime/world.mjs?v=loaded-ore';
 import {MAX_ENERGY} from './runtime/battery.mjs';
 import {configureAuthoringLevels} from './runtime/campaign.mjs?v=17';
 import {compileV100Campaign,V100_PROFILE,V100_TOOLS} from './authoring.mjs';
@@ -30,10 +30,16 @@ export function commandV100Session(runtime,command,callbacks={}){
  configureAuthoringLevels(c.blueprints);const s=c.state,before=command.type==='step'&&s.floor===s.floors.length-1&&world.sameCell({x:s.x+command.args[0],y:s.y+command.args[1]},world.current(s).exit)?clone(s):null;
  const busy=new Set(command.busyCrates??[]),liveBusy=callbacks.crateBusy;callbacks={...callbacks,crateBusy:cart=>{const result=liveBusy?liveBusy(cart):busy.has(cart.id)?'A caixa ainda está em animação.':null;if(result)busy.add(cart.id);return result;}};
  // Old traces omit the flag and keep their original blocked-rock behavior.
- if(command.type==='step')callbacks.autoDrill=command.autoDrill===true;
+ if(command.type==='step'){
+  callbacks.autoDrill=command.autoDrill===true;
+  // Historic commands may have passed loaded cargo over an ore deposit.
+  callbacks.blockLoadedOre=callbacks.blockLoadedOre===true;
+ }
  const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor'].includes(command.type))args.push(callbacks);
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
  const previousFloor=s.floor,value=method(s,...args);
+ // The blocked attempt leaves the state unchanged and stays out of old and new proof formats.
+ if(value===world.LOADED_CRATE_ORE_BLOCK)return {ok:true,issues:[],message:value,value,tick:c.commands.length};
  if(restart&&world.current(s)!==restart.level){
   // Authored loose deposits can be collected by any empty cart. Reconcile the
   // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.

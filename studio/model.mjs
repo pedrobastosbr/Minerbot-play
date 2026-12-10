@@ -99,10 +99,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(!free(cmd.x,cmd.y,existing?.id))return fail('Escolha uma célula livre na grade.');
    if(existing)existing.at={x:cmd.x,y:cmd.y};else{
     if(p.components.length>=66)return fail('Limite de componentes da fase atingido.');
-    const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:{deliveryId:allocate(next,'delivery'),ore:'bronze'}},wall:{},charger:{sessions:1}}[type];
+    const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:null},wall:{},charger:{sessions:1}}[type];
     if(type==='tool'&&cmd.toolType!==undefined)Object.assign(props,{tool:cmd.toolType,uses:cmd.toolType==='magnet'?1:5});
-    if(next.profile===V100_PROFILE&&type==='crate')props.cargo={deliveryId:allocate(next,'delivery'),ore:'bronze'};if(type==='ore')props.deliveryId=allocate(next,'delivery');const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);
-    if(type==='crate')ensureGoal(next,p).deliveryIds.push(c.props.cargo.deliveryId);if(type==='ore')ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
+    if(type==='crate')props.mobility='push-only';if(type==='ore')props.deliveryId=allocate(next,'delivery');const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);
+    if(type==='ore')ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
     if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
    }
   }else if(cmd.type==='duplicate-component'){

@@ -310,8 +310,13 @@ function attachMagnet(s,crateBusy){
    continue;
   }
   if(crateBusy?.(cart))continue;
+  const previousUses=tool.uses,previousLink=cart.linked,previousSlot=cart.lastToolSlot;
   tool.uses=0;cart.linked=true;cart.lastToolSlot=slot;
-  return true;
+  return ()=>{
+   tool.uses=previousUses;
+   if(previousLink===undefined)delete cart.linked;else cart.linked=previousLink;
+   if(previousSlot===undefined)delete cart.lastToolSlot;else cart.lastToolSlot=previousSlot;
+  };
  }
  return false;
 }
@@ -424,7 +429,8 @@ function disconnectCrate(level,cart){
  delete cart.bonds;
 }
 
-function checkCargoMove(s,cargo,dx,dy,robot,crateBusy){
+export const LOADED_CRATE_ORE_BLOCK='Minério no caminho: somente uma caixa vazia pode coletá-lo.';
+function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre){
  const level=current(s);
  for(const cart of cargo){
   const busy=crateBusy?.(cart);
@@ -436,6 +442,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy){
     ||[level.exit,level.shop].some(point=>sameCell(point,target))){
    return 'Sem espaço para o carrinho.';
   }
+  if(blockLoadedOre&&!cart.empty&&level.looseOre?.some(ore=>sameCell(ore,target)))return LOADED_CRATE_ORE_BLOCK;
  }
 }
 
@@ -707,12 +714,12 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=true}={}){
+export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
- attachMagnet(s,crateBusy);
+ const undoMagnet=attachMagnet(s,crateBusy);
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
  const drillSlot=sideSlot(s,dx,dy),drill=s.equipment.slots[drillSlot];
  const rock=autoDrill&&drill?.type==='drill'&&drill.uses>0?level.fragile?.find(p=>sameCell(p,point)):null;
@@ -780,8 +787,12 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
  }
  let shipment=null;
  if(moving){
-  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy);
-  if(failure)return failure;
+  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre);
+  if(failure){
+   // An ore-blocked attempt is not recorded in the replay, so undo any automatic attachment.
+   if(failure===LOADED_CRATE_ORE_BLOCK&&typeof undoMagnet==='function')undoMagnet();
+   return failure;
+  }
   shipment=planCargoTransfer(s,cargo,dx,dy);
   if(shipment?.error)return shipment.error;
   if(pushing)disconnectCrate(level,moving);

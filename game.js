@@ -901,6 +901,7 @@ function openRobotInventory(){
 }
 document.querySelector('#open-inventory-mobile').addEventListener('click',()=>{
  if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
+ inventoryFromMenu=true;
  setFloatingMenu(false);
  openRobotInventory();
 });
@@ -958,11 +959,14 @@ document.querySelector('#drop-controls').addEventListener('click',event=>{
 });
 workshopClose.addEventListener('click',()=>workshop.close());
 workshop.addEventListener('close',()=>{
+ const returnToMenu=inventoryFromMenu;
+ inventoryFromMenu=false;
  breakNotice=null;
  robotInventoryOpen=false;
  workshop.removeAttribute('data-portable');
  playSound('uiBack');
  if(state.over)showGameOver();
+ else if(returnToMenu){setFloatingMenu(true);document.querySelector('#open-inventory-mobile').focus({preventScroll:true});}
  else canvas.focus({preventScroll:true});
 });
 
@@ -1251,6 +1255,7 @@ function showGameOver(){
   document.querySelector('#restart').focus({preventScroll:true});
 }
 function restart(){
+  setFloatingMenu(false);
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
   tracks.angle=tracks.heading=tracks.roll=0;
   state=newGame();overDialog.close();dialog.close();syncVisuals();buildFloor();
@@ -2722,7 +2727,17 @@ stage.addEventListener('pointerup', event => {
 for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
 for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
 stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
-document.querySelector('#reset').addEventListener('click',()=>{if(interactionBusy())return;cancelLiftDelay();updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
+function confirmRestart(){
+ if(interactionBusy()||overDialog.open)return;
+ cancelLiftDelay();updateLabel();
+ const keepPlaying=document.querySelector('#continue');
+ keepPlaying.hidden=false;
+ document.querySelector('#over-title').textContent='Deseja realmente reiniciar a partida?';
+ document.querySelector('#over-copy').textContent='O progresso atual será substituído por uma nova partida na Base.';
+ overDialog.showModal();
+ keepPlaying.focus({preventScroll:true});
+}
+document.querySelector('#reset').addEventListener('click',confirmRestart);
 const soundButton = document.querySelector('#sound');
 function updateSoundButton() {
   const enabled=!soundMuted();
@@ -2739,6 +2754,18 @@ updateSoundButton();
 const floatingMenu=document.querySelector('.floating-menu');
 const floatingToggle=document.querySelector('#floating-menu-toggle');
 const floatingActions=floatingMenu.querySelectorAll('.floating-menu-actions');
+const exitButton=document.querySelector('#floating-exit');
+const exitDialog=document.querySelector('#exit-dialog');
+let inventoryFromMenu=false,menuIdleTimer;
+function resetFloatingMenuTimer(){
+ clearTimeout(menuIdleTimer);
+ if(floatingToggle.getAttribute('aria-expanded')!=='true'||!panel.hidden||document.querySelector('dialog[open]'))return;
+ menuIdleTimer=setTimeout(()=>{
+  if(!panel.hidden||document.querySelector('dialog[open]'))return;
+  if(floatingMenu.contains(document.activeElement))floatingToggle.focus({preventScroll:true});
+  setFloatingMenu(false);
+ },5000);
+}
 function setFloatingMenu(open){
  floatingToggle.setAttribute('aria-expanded',String(open));
  const label=open?'Fechar menu de ações':'Abrir menu de ações';
@@ -2746,6 +2773,7 @@ function setFloatingMenu(open){
  floatingToggle.title=label;
  floatingToggle.firstElementChild.textContent=open?'×':'+';
  for(const group of floatingActions)group.hidden=!open;
+ resetFloatingMenuTimer();
 }
 floatingToggle.addEventListener('click',()=>{
  setFloatingMenu(floatingToggle.getAttribute('aria-expanded')!=='true');
@@ -2756,11 +2784,19 @@ floatingMenu.addEventListener('keydown',event=>{
  setFloatingMenu(false);
  floatingToggle.focus({preventScroll:true});
 });
-document.querySelector('#floating-reset-phase').addEventListener('click',()=>{
- if(!ready||orientationBlocked||transition||workshop.open||dialog.open||phaseDialog.open||overDialog.open)return;
- setFloatingMenu(false);
- document.querySelector('#reset-phase').click();
+document.querySelector('#floating-restart').addEventListener('click',confirmRestart);
+exitButton.addEventListener('click',()=>{
+ if(exitDialog.open)return;
+ exitDialog.returnValue='';
+ exitDialog.showModal();
+ resetFloatingMenuTimer();
 });
+exitDialog.addEventListener('close',()=>{
+ if(exitDialog.returnValue==='exit')location.assign(exitButton.dataset.missionsUrl);
+});
+for(const event of ['pointerdown','keydown','focusin'])document.addEventListener(event,resetFloatingMenuTimer);
+floatingMenu.addEventListener('pointermove',resetFloatingMenuTimer);
+document.addEventListener('close',resetFloatingMenuTimer,true);
 
 const panel = document.querySelector('#technical-panel');
 const panelButton = document.querySelector('#toggle-panel');
@@ -2772,6 +2808,7 @@ const techPinError=document.querySelector('#technical-pin-error');
 function setPanelOpen(open) {
   panel.hidden = !open;
   panelButton.setAttribute('aria-expanded', String(open));
+  resetFloatingMenuTimer();
 }
 panelButton.addEventListener('click',()=>{
   if(!panel.hidden){setPanelOpen(false);return;}
@@ -2830,17 +2867,18 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':exitDialog.open?'exit':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
+  if(input.move||input.turn||input.confirm||input.cancel||input.inventory||input.restart||input.dock||input.tool!==null)resetFloatingMenuTimer();
   if(context==='over'){
     if(input.confirm||input.restart)restart();
     return;
   }
   if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
-  if(context==='restart'||context==='dock'||context==='phases'){
-    const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:dialog;
-    if(input.cancel){playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;}
+  if(context==='restart'||context==='exit'||context==='dock'||context==='phases'){
+    const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:context==='exit'?exitDialog:dialog;
+    if(input.cancel){playSound('uiBack');modal.close();if(context!=='restart'&&context!=='exit')canvas.focus({preventScroll:true});return;}
     const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)')).filter(button=>!button.hidden);
     if(input.move&&buttons.length){
       const index=buttons.indexOf(document.activeElement),delta=input.move[0]||input.move[1]*(context==='phases'?5:1);
@@ -2864,7 +2902,7 @@ function updateGamepad(time){
 }
 window.addEventListener('keydown', event => {
   if(orientationBlocked){event.preventDefault();return;}
-  if(techPinDialog.open)return;
+  if(techPinDialog.open||exitDialog.open||event.defaultPrevented)return;
   if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
     event.preventDefault();
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}

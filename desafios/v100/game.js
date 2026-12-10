@@ -1256,7 +1256,17 @@ function showChallengeCompletion(){
   const duration=missionDuration();
   const seconds=duration===null?null:Math.floor(duration/1000);
   const time=seconds===null?'Tempo indisponível':`Tempo corrido · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
-  document.querySelector('#completion-time').textContent=time;
+  const timeRow=document.querySelector('#completion-time');
+  timeRow.querySelector('span').textContent=time;
+  const timeArt=timeRow.querySelector('svg');
+  const marks=[...time.toUpperCase()].map((character,index)=>{
+   const mark=document.createElementNS(timeArt.namespaceURI,'use');
+   mark.setAttribute('href','#result-glyph-'+character.codePointAt(0));
+   mark.setAttribute('x',index*6);
+   return mark;
+  });
+  timeArt.setAttribute('viewBox',`0 0 ${time.length*6-1} 10`);
+  timeArt.querySelector('g').replaceChildren(...marks);
   gameOverOverlay.dataset.result='completed';
   gameOverOverlay.setAttribute('aria-labelledby','completion-title');
   gameOverOverlay.hidden=false;

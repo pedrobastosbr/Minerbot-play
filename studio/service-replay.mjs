@@ -1,4 +1,4 @@
-import {readServiceRecord} from './service-record.mjs?build=be1e5d8e758b';
+import {readServiceRecord} from './service-record.mjs?build=1c6875e8b0bb';
 const fail=message=>({ok:false,message});
 export function describeReplayCommand(command){
  if(!command)return 'Início na base';

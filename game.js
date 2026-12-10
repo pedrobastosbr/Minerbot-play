@@ -899,7 +899,11 @@ function openRobotInventory(){
  if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
-document.querySelector('#open-inventory-mobile').addEventListener('click',openRobotInventory);
+document.querySelector('#open-inventory-mobile').addEventListener('click',()=>{
+ if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
+ setFloatingMenu(false);
+ openRobotInventory();
+});
 function openWorkshop(brokenTool,inventoryOnly=false){
  if(dialog.open||phaseDialog.open||overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
@@ -2731,6 +2735,32 @@ soundButton.addEventListener('click', () => {
   updateSoundButton();
 });
 updateSoundButton();
+
+const floatingMenu=document.querySelector('.floating-menu');
+const floatingToggle=document.querySelector('#floating-menu-toggle');
+const floatingActions=floatingMenu.querySelectorAll('.floating-menu-actions');
+function setFloatingMenu(open){
+ floatingToggle.setAttribute('aria-expanded',String(open));
+ const label=open?'Fechar menu de ações':'Abrir menu de ações';
+ floatingToggle.setAttribute('aria-label',label);
+ floatingToggle.title=label;
+ floatingToggle.firstElementChild.textContent=open?'×':'+';
+ for(const group of floatingActions)group.hidden=!open;
+}
+floatingToggle.addEventListener('click',()=>{
+ setFloatingMenu(floatingToggle.getAttribute('aria-expanded')!=='true');
+});
+floatingMenu.addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||floatingToggle.getAttribute('aria-expanded')!=='true')return;
+ event.preventDefault();
+ setFloatingMenu(false);
+ floatingToggle.focus({preventScroll:true});
+});
+document.querySelector('#floating-reset-phase').addEventListener('click',()=>{
+ if(!ready||orientationBlocked||transition||workshop.open||dialog.open||phaseDialog.open||overDialog.open)return;
+ setFloatingMenu(false);
+ document.querySelector('#reset-phase').click();
+});
 
 const panel = document.querySelector('#technical-panel');
 const panelButton = document.querySelector('#toggle-panel');

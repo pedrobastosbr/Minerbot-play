@@ -29,6 +29,14 @@ function allIds(source) {
 function allocate(source,prefix){const ids=allIds(source);let n=1;while(ids.has(prefix+'-'+n))n++;return prefix+'-'+n;}
 function connectExits(source){source.phases.forEach((p,i)=>{for(const c of p.components.filter(c=>c.type==='exit')){c.props.destination=i+1<source.phases.length?{kind:'phase',phaseId:source.phases[i+1].id}:{kind:'complete'};c.props.objectiveIds=p.objectives.map(o=>o.id);}});}
 function ensureGoal(source,p){let goal=p.objectives[0];if(!goal){goal={id:allocate(source,'goal'),type:'delivery',collectorId:p.components.find(c=>c.type==='collector')?.id??'missing-collector',deliveryIds:[]};p.objectives.push(goal);}return goal;}
+function setDeliveryGoal(source,phase,delivery,goalId){
+ const target=goalId==='default'?ensureGoal(source,phase):phase.objectives.find(goal=>goal.id===goalId);
+ if(goalId!=='none'&&!target)return false;
+ for(const goal of phase.objectives)if(goal!==target)goal.deliveryIds=goal.deliveryIds.filter(id=>id!==delivery);
+ if(target&&!target.deliveryIds.includes(delivery))target.deliveryIds.push(delivery);
+ phase.objectives=phase.objectives.filter(goal=>goal.deliveryIds.length);
+ return true;
+}
 function unlink(p,delivery){for(const o of p.objectives)o.deliveryIds=o.deliveryIds.filter(id=>id!==delivery);p.objectives=p.objectives.filter(o=>o.deliveryIds.length);}
 function starterPhase(source){
  const p={id:allocate(source,'phase'),name:'Nova galeria',grid:{columns:6,rows:11},components:[],objectives:[]};if(source.profile===V100_PROFILE)p.environment={dark:false,requiresMagneticDelivery:false};source.phases.push(p);
@@ -115,11 +123,21 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(cmd.ore==='empty'){if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);node.props.cargo=null;}
    else{node.props.cargo??={deliveryId:allocate(next,'delivery'),ore:cmd.ore};node.props.cargo.ore=cmd.ore;
     const delivery=node.props.cargo.deliveryId;
-    const target=cmd.goalId==='none'?null:cmd.goalId==='default'?ensureGoal(next,p):p.objectives.find(o=>o.id===cmd.goalId);
-    if(cmd.goalId!=='none'&&!target)return fail('Objetivo não encontrado.');
-    for(const o of p.objectives)if(o!==target)o.deliveryIds=o.deliveryIds.filter(id=>id!==delivery);
-    if(target&&!target.deliveryIds.includes(delivery))target.deliveryIds.push(delivery);p.objectives=p.objectives.filter(o=>o.deliveryIds.length);
+    if(!setDeliveryGoal(next,p,delivery,cmd.goalId))return fail('Objetivo não encontrado.');
    }
+  }else if(cmd.type==='crate-socket'){
+   if(next.profile!==V100_PROFILE||node?.type!=='crate'||!['none','bar','ball','spike','magnetic'].includes(cmd.value))return fail('Encaixe inválido.');
+   if(cmd.side!==null&&(!Number.isInteger(cmd.side)||cmd.side<0||cmd.side>3))return fail('Face da caixa inválida.');
+   const sides=cmd.side===null?[0,1,2,3]:[cmd.side];
+   node.props.magnets=node.props.magnets.filter(side=>!sides.includes(side));
+   for(const side of sides){
+    node.props.sockets[side]=['none','magnetic'].includes(cmd.value)?null:cmd.value;
+    if(cmd.value==='magnetic')node.props.magnets.push(side);
+   }
+   node.props.magnets.sort((a,b)=>a-b);
+  }else if(cmd.type==='ore-delivery'){
+   if(next.profile!==V100_PROFILE||node?.type!=='ore')return fail('Selecione um minério solto.');
+   if(!setDeliveryGoal(next,p,node.props.deliveryId,cmd.goalId))return fail('Objetivo não encontrado.');
   }else if(cmd.type==='facing'){
    if(!(node?.type==='entry'||next.profile===V100_PROFILE&&node?.type==='shop')||!['north','east','south','west'].includes(cmd.facing))return fail('Orientação inválida.');node.props.facing=cmd.facing;
   }else if(cmd.type==='sessions'){

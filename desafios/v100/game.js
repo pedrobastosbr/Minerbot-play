@@ -1,9 +1,9 @@
 import {loadV100Challenge} from './boot.mjs?v=community-1';
-import {initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation} from './world-adapter.mjs';
+import {initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=mission-result';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=mission-result';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -199,7 +199,6 @@ rampImage.onload=()=>{
   chargingLensOff=makeChargingLensOff();
 };
 rampImage.src = 'assets/charging-ramp-v5.png';
-let mineArrival = null;
 let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let liftTimer = null;
@@ -519,7 +518,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
+function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -537,11 +536,11 @@ function refresh(message){
   }
   updateLabel();updateBattery();
   saveAuthoringProgress();
-  if(state.over&&!workshop.open)showGameOver();
-  if(state.completed&&!transition&&!authoredChallenge.options.nonce&&!overDialog.open)showChallengeCompletion();
+  if(state.completed&&!transition&&!authoredChallenge.options.preview)showChallengeCompletion();
+  else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
+  return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || performance.now()-dockActivatedAt<1500;
 }
 function beginCargoTransfer({cart,origin,portal}){
   cargoTransits.push({cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -562,7 +561,6 @@ function updateTransition(time) {
     if(state.completed){
       transition = null;
       syncVisuals();
-      if(authoredChallenge.options.nonce)mineArrival=time;
       refresh('Desafio concluído!');
       return null;
     }
@@ -1237,6 +1235,8 @@ phaseButtons.addEventListener('click',event=>{
   if(brokenTool)openWorkshop(brokenTool);
 });
 const gameOverOverlay=document.querySelector('#game-over');
+const completionRestart=document.querySelector('#completion-restart');
+const completionMenu=document.querySelector('#completion-menu');
 document.querySelector('#reset-phase').addEventListener('click',()=>{
   transition=null;cancelLiftDelay();pointer=null;
   let brokenTool;
@@ -1250,18 +1250,26 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
 });
 overDialog.addEventListener('cancel',e=>e.preventDefault());
 function showChallengeCompletion(){
-  cancelLiftDelay();
-  document.querySelector('#over-title').textContent='Desafio concluído!';
-  document.querySelector('#over-copy').textContent='Você chegou ao final. Para jogar novamente, recomece pela Base.';
-  document.querySelector('#continue').hidden=true;
-  overDialog.showModal();
-  document.querySelector('#confirm-restart').focus({preventScroll:true});
+  if(!gameOverOverlay.hidden&&gameOverOverlay.dataset.result==='completed')return;
+  cancelLiftDelay();pointer=null;
+  overDialog.close();dialog.close();
+  const duration=missionDuration();
+  const seconds=duration===null?null:Math.floor(duration/1000);
+  const time=seconds===null?'Tempo indisponível':`Tempo corrido · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
+  document.querySelector('#completion-time').textContent=time;
+  gameOverOverlay.dataset.result='completed';
+  gameOverOverlay.setAttribute('aria-labelledby','completion-title');
+  gameOverOverlay.hidden=false;
+  status.textContent=`Missão concluída. ${time}.`;
+  completionRestart.focus({preventScroll:true});
 }
 function showGameOver(){
   dialog.close();overDialog.close();cancelLiftDelay();pointer=null;
   energyTransfer=null;chargeTransferUntil=0;
   if(gameOverStarted!==null)return;
   gameOverStarted=performance.now();
+  delete gameOverOverlay.dataset.result;
+  gameOverOverlay.setAttribute('aria-labelledby','game-over-title');
   gameOverOverlay.hidden=false;
   status.textContent='Game Over. Bateria esgotada. Selecione Restart para começar uma nova partida.';
   playSound('powerDown');
@@ -1276,6 +1284,7 @@ function restart(){
   playSound('powerOn');
 }
 document.querySelector('#restart').addEventListener('click',restart);
+completionRestart.addEventListener('click',restart);
 document.querySelector('#confirm-restart').addEventListener('click',restart);
 document.querySelector('#continue').addEventListener('click',()=>overDialog.close());
 
@@ -2347,26 +2356,6 @@ function drawContactDust(time) {
   ctx.restore();
 }
 
-function drawMineArrival(time) {
-  if (mineArrival === null) return;
-  const elapsed = time - mineArrival;
-  if (elapsed >= 1750) {
-    mineArrival = null;
-    return;
-  }
-  const fade = 1 - liftEase(elapsed, 540, 1210);
-  ctx.save();
-  ctx.globalAlpha = fade;
-  ctx.fillStyle = '#110e0b';
-  ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
-  ctx.fillStyle = '#efd093';
-  ctx.font = `700 ${Math.min(44,width * .12)}px Georgia,serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText(state.completed?'DESAFIO CONCLUÍDO':'MINA 2', width / 2, height * .47,width*.9);
-  ctx.font = '600 12px ui-monospace,monospace';
-  ctx.fillText(state.completed?authoredChallenge.source.title:'MINA 1 CONCLUÍDA', width / 2, height * .47 + 25,width*.9);
-  ctx.restore();
-}
 function updateEnergyTransfer(time) {
   if(authoredChallenge.options.preview)return;
   if(!energyTransfer){
@@ -2406,7 +2395,7 @@ function frame(time) {
   updateEnergyTransfer(time);
   const robotTransit = updateTransition(time);
   updateGamepad(time);
-  const audible=!document.hidden&&ready&&!state.over&&!transition&&!mineArrival;
+  const audible=!document.hidden&&ready&&!state.over&&!state.completed&&!transition;
   const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
   reservePulseStarted=reserve?(reservePulseStarted??time):null;
   const reservePulse=reserve ? reserveAlertPulse(time-reservePulseStarted):null;
@@ -2485,7 +2474,7 @@ function frame(time) {
   const shop=current(state).shop;
   const garageDistance=shop?Math.hypot(visual.x-shop.x,visual.y-shop.y):Infinity;
   const garageAlpha=Math.max(0,Math.min(1,garageDistance/.8));
-  if (ready&&garageAlpha>0) {
+  if (ready&&!state.completed&&garageAlpha>0) {
     if (!robotTransit&&garageAlpha>.65) drawRobotShadow();
     drawTransportEnergy(robotTransit,time);
     ctx.save();
@@ -2521,14 +2510,13 @@ function frame(time) {
     ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;
     ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   }
-  drawMineArrival(time);
 }
 const renderClock=new RenderClock();
 let frameRequest=null,gamepadConnected=false;
 function activeAnimation(time){
   const level=current(state);
   return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
-    mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
+    energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     (!state.over&&batteryLevel(state.moves).onReserve)||
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||contactDust!==null||time-shockStarted<440||
@@ -2822,9 +2810,16 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.completed&&!gameOverOverlay.hidden?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
+  if(context==='completed'){
+    if(input.cancel)completionMenu.click();
+    else if(input.restart)restart();
+    else if(input.confirm)(document.activeElement===completionMenu?completionMenu:completionRestart).click();
+    else if(input.move)(document.activeElement===completionMenu?completionRestart:completionMenu).focus({preventScroll:true});
+    return;
+  }
   if(context==='over'){
     if(input.confirm||input.restart)restart();
     return;

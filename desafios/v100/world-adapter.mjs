@@ -3,16 +3,33 @@ import * as original from './runtime/world.mjs';
 import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session} from './session.mjs';
 export * from './runtime/world.mjs';
 let runtime=null,source=null,options=null,nonce='',lastNotice=0;
-export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;pauseV100Session(runtime,false);return mutableV100State(runtime);}
+let timing=null,timingKey=null;
+function saveTiming(){if(timingKey)try{localStorage.setItem(timingKey,JSON.stringify(timing));}catch{}}
+function loadTiming(){
+ timingKey=options.preview||options.practice?null:'minerbot-mission-time:'+JSON.stringify([source.campaignId,options.contentVersion,options.mode]);
+ timing=null;
+ if(!runtime.commandCount||!timingKey)return;
+ try{
+  const saved=JSON.parse(localStorage.getItem(timingKey));
+  if(Number.isFinite(saved?.start)&&(saved.end===null||Number.isFinite(saved.end)))timing=saved;
+ }catch{}
+}
+export function missionDuration(){
+ return Number.isFinite(timing?.end)?Math.max(0,timing.end-timing.start):null;
+}
+export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;loadTiming();pauseV100Session(runtime,false);return mutableV100State(runtime);}
 export function newGame(){const result=compileV100Campaign(source);if(!result.ok)throw Error('Desafio inválido.');return result.state;}
-export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
+export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;timing=null;saveTiming();if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
 export function saveAuthoringProgress(force=false){if(runtime&&!options.preview&&!options.practice){saveV100Progress(localStorage,runtime);notifyAuthoring(force);}}
 export function notifyAuthoring(force=false){if(parent===window||!runtime||options?.preview)return;const now=performance.now(),s=runtime.state;if(!force&&!s.completed&&now-lastNotice<400)return;lastNotice=now;parent.postMessage({kind:'minerbot-v100-progress',nonce,completed:s.completed,over:s.over,commands:runtime.commandCount},location.origin);}
 export function setAuthoringPaused(paused){if(runtime)pauseV100Session(runtime,paused);}
 function apply(type,args,callbacks){
  if(!runtime)return '';
  const state=mutableV100State(runtime),{floor,over}=state;
+ const firstCommand=runtime.commandCount===0,now=Date.now();
  const result=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true}:{})},callbacks);
+ if(result.ok&&firstCommand&&runtime.commandCount){timing={start:now,end:null};saveTiming();}
+ if(result.ok&&state.completed&&timing?.end===null){timing.end=now;saveTiming();}
  saveAuthoringProgress(floor!==state.floor||over!==state.over);
  return result.ok?result.value:result.issues[0].message;
 }

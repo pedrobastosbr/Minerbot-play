@@ -1,25 +1,26 @@
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=c745bba0eb56';
-import {nativePreview,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=c745bba0eb56';
-import {createRobotPresenter,chargeControl,soundMuted,toggleSound,createV100ComponentPreview} from '../desafios/v1/robot-motion.mjs';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=27db6361df44';
+import {nativePreview,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=27db6361df44';
+import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=27db6361df44';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=c745bba0eb56';
-import {createBlankCampaign,createStudioDocument,saveStudioDocument,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=c745bba0eb56';
-import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=c745bba0eb56';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=c745bba0eb56';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=27db6361df44';
+import {createBlankCampaign,createStudioDocument,saveStudioDocument,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=27db6361df44';
+import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=27db6361df44';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=27db6361df44';
 import {V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=c745bba0eb56';
+import {createV100Embed} from './v100-embed.mjs?build=27db6361df44';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=c745bba0eb56';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=c745bba0eb56';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=c745bba0eb56';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=c745bba0eb56';
-import {createServicePreviewController} from './service-preview.mjs?build=c745bba0eb56';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=c745bba0eb56';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=c745bba0eb56';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=c745bba0eb56';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=c745bba0eb56';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=c745bba0eb56';
+import {verifyWithLocalService} from './service-client.mjs?build=27db6361df44';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=27db6361df44';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=27db6361df44';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=27db6361df44';
+import {createServicePreviewController} from './service-preview.mjs?build=27db6361df44';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=27db6361df44';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=27db6361df44';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=27db6361df44';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=27db6361df44';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=27db6361df44';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -85,7 +86,11 @@ const componentPreviews=new Map();
 function previewComponent(host,type,options){const view=createV100ComponentPreview(host,type,options);componentPreviews.set(host,view);return view;}
 function pruneComponentPreviews(){for(const [host,view]of componentPreviews)if(!host.isConnected){view.dispose();componentPreviews.delete(host);}}
 function artwork(type,options={}){const wrap=element('span',{class:'art-wrap'});wrap.style.position='relative';previewComponent(wrap,type,{asset:name=>'../assets/'+name,...options});return wrap;}
-function putArt(cell,type,cargo,props={}){cell.classList.toggle('placed-tool',type==='tool');const label=cell.getAttribute('aria-label')??'A1',options={asset:name=>'../assets/'+name,at:{x:label.charCodeAt(0)-65,y:parseInt(label.slice(1),10)-1}};Object.assign(options,props);if(type==='crate'){options.ore=cargo?{bronze:'B',silver:'S',gold:'G'}[cargo.ore]:'B';options.empty=cargo===null;}if(type==='exit'){const index=doc.source.phases.findIndex(p=>p.id===phaseId);options.number=index+3;options.final=index===doc.source.phases.length-1;}if(type==='entry'){const index=doc.source.phases.findIndex(p=>p.id===phaseId);options.number=index+1;options.open=true;}previewComponent(cell,type,options);}
+function exitArtwork(source,destination){
+ if(destination?.kind==='phase')return {number:source.phases.findIndex(phase=>phase.id===destination.phaseId)+2};
+ return {final:true};
+}
+function putArt(cell,type,cargo,props={}){cell.classList.toggle('placed-tool',type==='tool');const label=cell.getAttribute('aria-label')??'A1',options={asset:name=>'../assets/'+name,at:{x:label.charCodeAt(0)-65,y:parseInt(label.slice(1),10)-1}};Object.assign(options,props);if(type==='crate'){options.ore=cargo?{bronze:'B',silver:'S',gold:'G'}[cargo.ore]:'B';options.empty=cargo===null;}if(type==='exit'){Object.assign(options,exitArtwork(doc.source,props.destination??(!phase()?{kind:'phase',phaseId:doc.source.phases[0].id}:undefined)));}if(type==='entry'){const index=doc.source.phases.findIndex(p=>p.id===phaseId);options.number=index+1;options.open=true;}previewComponent(cell,type,options);}
 function field(parent,label,control){control.setAttribute('aria-label',label);const wrap=element('label',{},label);wrap.append(control);parent.append(wrap);return control;}
 function input(value,onchange,attrs={}){const c=element('input',attrs);c.value=value;c.onchange=()=>onchange(c.value);return c;}
 function select(value,choices,onchange){const c=element('select');for(const [v,label]of choices)c.append(element('option',{value:v},label));c.value=value;c.onchange=()=>onchange(c.value);return c;}
@@ -234,7 +239,7 @@ function drawManager(){
  for(const card of shown){
   const document=documents.get(card.id),source=document.source,first=source.phases[0],article=element('article',{class:'campaign-card state-'+card.state,'data-campaign':card.id,'aria-label':card.title});
   const preview=element('div',{class:'card-preview'});preview.append(element('span',{class:'pill card-grid-label'},'6 × 11 células'));
-  for(const component of first.components){const art=artwork(component.type,component.type==='tool'?{tool:component.props.tool}:{});art.classList.add('mini-component');art.style.left=(component.at.x+.5)*100/6+'%';art.style.top=(component.at.y+.5)*100/11+'%';preview.append(art);}
+  for(const component of first.components){const art=artwork(component.type,component.type==='tool'?{tool:component.props.tool}:component.type==='exit'?exitArtwork(source,component.props.destination):{});art.classList.add('mini-component');art.style.left=(component.at.x+.5)*100/6+'%';art.style.top=(component.at.y+.5)*100/11+'%';preview.append(art);}
   const badge=element('span',{class:'card-badge'},(advancedMode?CAMPAIGN_STATES[card.state]:({fixes:'Precisa de ajuste',ready:'Pronto para testar',testing:'Teste em andamento',completed:'Teste concluído',verified:'Pronto para compartilhar'}[card.state])));preview.append(badge);article.append(preview);
   const body=element('div',{class:'card-body'});body.append(element('h2',{},card.title),element('p',{class:'muted'},card.phases+(card.phases===1?' fase':' fases')+(advancedMode?' · Base padrão · revisão '+card.revision:'')));if(card.description)body.append(element('p',{class:'card-description'},card.description));
   const detail=card.state==='fixes'?card.issues+' pendência(s) a corrigir':card.progress?(card.progress.completed?'Campanha concluída':card.progress.over?'Bateria esgotada · reinício disponível':card.progress.paused?'Teste pausado':'Teste em andamento')+' · '+card.progress.phaseName:card.state==='verified'?'✓ Registro desta revisão conferido por reprodução':'Estrutura válida · campanha ainda não concluída';body.append(element('p',{class:'card-detail'},advancedMode?detail:card.state==='fixes'?'Abra o editor para fazer os ajustes.':card.state==='verified'||card.state==='completed'?'Teste concluído. Compartilhe seu desafio.':card.state==='testing'?'Seu progresso foi salvo. Continue quando quiser.':'Monte a fase e jogue para testar.'));
@@ -325,7 +330,7 @@ const nativeBoards=new Map();
 function clearNativeBoard(board){board.parentElement.classList.remove('native-board-wrap');nativeBoards.get(board)?.dispose();nativeBoards.delete(board);board.classList.remove('native-runtime-board');}
 function renderRuntimeBoard(board,runtime,attempt){const native=runtime.nativePreview??nativePreview(runtime);if(native){clearNativeBoard(board);board.replaceChildren();board.classList.add('native-runtime-board');board.parentElement.classList.add('native-board-wrap');nativeBoards.set(board,createV100Embed(board,{...native,preview:true}));return;}clearNativeBoard(board);const s=runtime.state,level=s.floors[s.floor];board.style.backgroundImage=level.studioBase?"url('../assets/base-warehouse-v2.png')":"url('../assets/mine-floor-v2.png')";board.querySelectorAll(':scope > .cell').forEach(c=>c.remove());for(let y=0;y<11;y++)for(let x=0;x<6;x++){const cell=element('div',{class:'cell',role:'gridcell','aria-label':String.fromCharCode(65+x)+(y+1)}),at=p=>p&&p.x===x&&p.y===y;if(board.id!=='test-board'){for(const type of ['entry','exit','collector','charger'])if(at(level[type]))putArt(cell,type);if(level.walls.some(at))putArt(cell,'wall');}const crate=level.crates.find(at);if(crate){if(board.id==='test-board')cell.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' · '+(crate.empty?'Caixa vazia':'Caixa '+({B:'bronze',S:'prata',G:'ouro'}[crate.ore])));else putArt(cell,'crate',crate.empty?null:{ore:{B:'bronze',S:'silver',G:'gold'}[crate.ore]});}if(at(level.exit)){const open=mineExitOpen(s);cell.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' · Saída '+(open?'aberta':'fechada'));if(board.id!=='test-board'&&open)cell.style.boxShadow='inset 0 0 0 2px #8bd3a3';}board.append(cell);}if(board.id==='test-board'){if(!testPresentation)testPresentation=createRobotPresenter(board,{asset:name=>'../assets/'+name,onBusy:syncTestMotion});if(testPresentationRuntime!==runtime){testPresentation.reset();testPresentationRuntime=runtime;}testPresentation.render(s,{attempt,paused:runtime.paused});syncTestMotion();return;}const previous=board.querySelector('.robot');if(previous){previous.style.left=s.x*100/6+'%';previous.style.top=s.y*100/11+'%';previous.style.transform='rotate('+(s.turns*90)+'deg)';}else board.append(robot(s));}
 
-for(const choice of componentPalette){const b=button('',()=>{tool=choice.key;render();},{'data-type':choice.key,'data-component-type':choice.type,'aria-label':'Colocar '+choice.label.toLowerCase(),title:choice.label});b.append(artwork(choice.type,choice.toolType?{tool:choice.toolType}:{}),element('span',{},choice.label));$('library').append(b);}
+for(const choice of componentPalette){const b=button('',()=>{tool=choice.key;render();},{'data-type':choice.key,'data-component-type':choice.type,'aria-label':'Colocar '+choice.label.toLowerCase(),title:choice.label});b.append(artwork(choice.type,choice.toolType?{tool:choice.toolType}:choice.type==='exit'?{final:true,open:true}:{}),element('span',{},choice.label));$('library').append(b);}
 for(let x=0;x<6;x++)$('column-labels').append(element('span',{},String.fromCharCode(65+x)));for(let y=0;y<11;y++)$('row-labels').append(element('span',{},String(y+1).padStart(2,'0')));
 $('undo').onclick=()=>applyEdit(doc.undo());$('redo').onclick=()=>applyEdit(doc.redo());$('base').onclick=()=>selectPhase(BASE_SELECTION);$('phase-add').onclick=$('rail-add').onclick=()=>{const result=edit({type:'add-phase'});if(result.ok)selectPhase(doc.source.phases.at(-1).id);};
 $('phase-duplicate').onclick=()=>{const index=doc.source.phases.findIndex(p=>p.id===phaseId);const result=edit({type:'duplicate-phase',phaseId});if(result.ok){selectPhase(doc.source.phases[index+1].id);}};$('phase-remove').onclick=()=>edit({type:'remove-phase',phaseId});$('phase-up').onclick=()=>edit({type:'reorder-phase',phaseId,direction:-1});$('phase-down').onclick=()=>edit({type:'reorder-phase',phaseId,direction:1});

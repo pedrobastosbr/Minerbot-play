@@ -8,9 +8,10 @@ export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
 const arity={shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||!['args,type','args,busyCrates,type','args,autoDrill,type','args,autoDrill,busyCrates,type'].includes(Object.keys(command).sort().join(','))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
+ if(Object.hasOwn(command,'pipeOff')&&(command.type!=='step'||command.pipeOff!==true))return false;
  const a=command.args,int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max,group=x=>['carry','slots'].includes(x);
  switch(command.type){case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,49);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'restartFloor':return true;default:return false;}
 }
@@ -32,6 +33,11 @@ export function commandV100Session(runtime,command,callbacks={}){
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
   callbacks.autoDrill=command.autoDrill===true;
+  if(command.pipeOff){
+   const point={x:s.x+command.args[0],y:s.y+command.args[1]};
+   if(!world.current(s).hazards.some(p=>p.pipe&&p.interval&&world.sameCell(p,point)))return fail('PIPE_INVALID','A passagem precisa ter um cano intermitente.');
+  }
+  callbacks.pipeOff=command.pipeOff===true;
   // Historic commands may have passed loaded cargo over an ore deposit.
   callbacks.blockLoadedOre=callbacks.blockLoadedOre===true;
  }

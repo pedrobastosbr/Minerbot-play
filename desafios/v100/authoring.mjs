@@ -1,4 +1,4 @@
-import {pipeTypes,orientations,addPipes} from './pipes.mjs';
+import {pipeTypes,orientations,addPipes,pipePowerModes,pipeIntervals} from './pipes.mjs';
 import {TOOLS,toolCapacity} from './runtime/equipment.mjs';
 import {CRATE_SOCKETS} from './runtime/battery.mjs';
 import {newGame} from './runtime/world.mjs';
@@ -6,8 +6,10 @@ export const V100_PROFILE='v100-authoring-v1';
 export const ROCK_TYPES=['wall','fragile'];
 export const PHASE_THEMES={classic:'Clássico',vegetation:'Vegetação'};
 export const VEGETATION_TYPES=['fern','sprout','ivy','moss'];
+// Positions use cell centers as integers. Half-cell offsets reach the board edges.
+export const isPlantPosition=(x,y)=>Number.isFinite(x)&&x>=-.5&&x<=5.5&&Number.isFinite(y)&&y>=-.5&&y<=10.5;
 export const V100_TYPES=['entry','exit','collector','crate','wall','charger','hazard',...pipeTypes,'wreck','shop','dock','ore','fragile','tool',...VEGETATION_TYPES];
-export const V100_LABELS={entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',pipe:'Cano reto',elbow:'Curva 90°',rupture:'Cano com choque',wreck:'Robô avariado',shop:'Oficina',dock:'Dock / elevador',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta',fern:'Samambaia',sprout:'Broto',ivy:'Hera',moss:'Musgo'};
+export const V100_LABELS={entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',pipe:'Cano reto',elbow:'Curva 90°',tee:'Conexão em T',cross:'Conexão em cruz',rupture:'Cano com choque',wreck:'Robô avariado',shop:'Oficina',dock:'Dock / elevador',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta',fern:'Samambaia',sprout:'Broto',ivy:'Hera',moss:'Musgo'};
 export const WRECK_MODELS={original:'Original',crushed:'Amassado',burnt:'Queimado'};
 export const V100_TOOLS=Object.keys(TOOLS);
 export const V100_TOOL_LABELS=Object.fromEntries(Object.entries(TOOLS).map(([k,v])=>[k,v.name]));
@@ -36,13 +38,27 @@ export function validateV100Campaign(source){
   const cells=new Set(),deliveries=new Set();
   for(const [j,c]of p.components.entries()){
    const cp=path+'/components/'+j,here={...ctx,componentId:c?.id,cell:c?.at};if(!record(c,['id','type','at','props'],cp))continue;id(c.id,cp+'/id',here);one(c.type,V100_TYPES,cp+'/type');
-   if(record(c.at,['x','y'],cp+'/at')){integer(c.at.x,0,5,cp+'/at/x');integer(c.at.y,0,10,cp+'/at/y');const key=c.at.x+','+c.at.y;if(cells.has(key))add('CELL_OCCUPIED',cp+'/at','Dois componentes na mesma célula.',here);cells.add(key);}
-   const fields=pipeTypes.includes(c.type)?['turns']:VEGETATION_TYPES.includes(c.type)?[]:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:ROCK_TYPES.includes(c.type)?['rotation']:[]))continue;
+   if(record(c.at,['x','y'],cp+'/at')){
+    if(VEGETATION_TYPES.includes(c.type)){
+     if(!isPlantPosition(c.at.x,c.at.y))add('CELL_OUT_OF_BOUNDS',cp+'/at','A planta precisa ficar dentro do tabuleiro.',here);
+    }else{
+     integer(c.at.x,0,5,cp+'/at/x');integer(c.at.y,0,10,cp+'/at/y');
+     const key=c.at.x+','+c.at.y;
+     if(cells.has(key))add('CELL_OCCUPIED',cp+'/at','Dois componentes na mesma célula.',here);
+     cells.add(key);
+    }
+   }
+   const fields=pipeTypes.includes(c.type)?['turns']:VEGETATION_TYPES.includes(c.type)?[]:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:ROCK_TYPES.includes(c.type)?['rotation']:VEGETATION_TYPES.includes(c.type)?['layer']:c.type==='rupture'?['power','interval']:[]))continue;
    const props=c.props,ref=(value)=>{id(value,cp+'/props/deliveryId',here);deliveries.add(value);};
+   if(VEGETATION_TYPES.includes(c.type)&&props.layer!==undefined)one(props.layer,['below','above'],cp+'/props/layer');
    if(c.type==='entry'||c.type==='shop'&&props.facing!==undefined)one(props.facing,FACING,cp+'/props/facing');
    if(c.type==='exit'){if(!Array.isArray(props.objectiveIds)||props.objectiveIds.length>66)add('EXIT_OBJECTIVES_INVALID',cp+'/props/objectiveIds','Objetivos inválidos.',here);if(!plain(props.destination))add('PHASE_DESTINATION_INVALID',cp+'/props/destination','Destino inválido.',here);else{const target=i+1<source.phases.length?source.phases[i+1]?.id:null;if(target?props.destination.kind!=='phase'||props.destination.phaseId!==target:props.destination.kind!=='complete')add('PHASE_DESTINATION_INVALID',cp+'/props/destination','A saída acompanha a ordem das fases.',here);}}
    if(c.type==='crate'){one(props.mobility,['official','push-only'],cp+'/props/mobility');if(props.cargo!==null&&record(props.cargo,['deliveryId','ore'],cp+'/props/cargo')){one(props.cargo.ore,Object.keys(ORE),cp+'/props/cargo/ore');ref(props.cargo.deliveryId);}if(!Array.isArray(props.sockets)||props.sockets.length!==4||props.sockets.some(x=>![null,'bar','ball','spike'].includes(x)))add('VALUE_UNSUPPORTED',cp+'/props/sockets','Configure os quatro encaixes.');if(!Array.isArray(props.magnets)||props.magnets.length>4||new Set(props.magnets).size!==props.magnets.length||props.magnets.some(x=>!Number.isInteger(x)||x<0||x>3))add('VALUE_UNSUPPORTED',cp+'/props/magnets','Lados magnéticos inválidos.');}
    if(c.type==='ore'){one(props.ore,Object.keys(ORE),cp+'/props/ore');ref(props.deliveryId);}
+   if(c.type==='rupture'){
+    if(props.power!==undefined)one(props.power,pipePowerModes,cp+'/props/power');
+    if(props.interval!==undefined)one(props.interval,pipeIntervals,cp+'/props/interval');
+   }
    if(pipeTypes.includes(c.type))integer(props.turns,0,orientations(c.type)-1,cp+'/props/turns');
    if(c.type==='charger')integer(props.sessions,1,4,cp+'/props/sessions');
    if(c.type==='wreck'){
@@ -73,7 +89,7 @@ export function compileV100Campaign(source){
   if(props.theme==='vegetation'){
     f.theme=props.theme;
     f.plants=p.components.filter(c=>VEGETATION_TYPES.includes(c.type))
-      .map(c=>({...c.at,sprite:VEGETATION_TYPES.indexOf(c.type)}));
+      .map(c=>({...c.at,sprite:VEGETATION_TYPES.indexOf(c.type),...(c.props.layer==='above'?{layer:'above'}:{})}));
   }
   if(i===source.phases.length-1)f.exit=exit;else f.down=exit;return f;})];
  const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};return {ok:true,issues:[],state};

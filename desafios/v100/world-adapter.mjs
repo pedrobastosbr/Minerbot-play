@@ -27,7 +27,7 @@ function apply(type,args,callbacks){
  if(!runtime)return '';
  const state=mutableV100State(runtime),{floor,over}=state;
  const firstCommand=runtime.commandCount===0,now=Date.now();
- const result=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true}:{})},{...callbacks,blockLoadedOre:true});
+ const result=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true,...(callbacks?.pipeOff?{pipeOff:true}:{})}:{})},{...callbacks,blockLoadedOre:true});
  if(result.ok&&firstCommand&&runtime.commandCount){timing={start:now,end:null};saveTiming();}
  if(result.ok&&state.completed&&timing?.end===null){timing.end=now;saveTiming();}
  saveAuthoringProgress(floor!==state.floor||over!==state.over);

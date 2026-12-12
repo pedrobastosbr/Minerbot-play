@@ -741,7 +741,7 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true}={}){
+export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true,pipeOff=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
@@ -786,7 +786,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
  const attaching=hit&&!attached&&contactFit({...s,crate:hit})?.fits;
  const pushing=hit&&!attached&&hookupSlot<0;
  const cargo=moving?(pushing?new Set([moving]):connectedCrates(level,moving)):null;
- const moveCost=Math.max(cargo?.size??1,level.hazards.some(p=>sameCell(point,p))?2:1);
+ const moveCost=Math.max(cargo?.size??1,level.hazards.some(p=>sameCell(point,p)&&!(pipeOff&&p.pipe&&p.interval))?2:1);
  if(atExit&&pilot(s)){
   const destination=level.exitDestination;
   if(!destination||!['phase','complete'].includes(destination.kind))return 'Destino da saída inválido.';

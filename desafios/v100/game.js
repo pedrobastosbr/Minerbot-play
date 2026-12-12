@@ -1,4 +1,4 @@
-import {drawPipes,pipeClock} from './pipes.mjs';
+import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
@@ -303,13 +303,7 @@ function buildFloor() {
   ground.fillStyle = light;
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
 
-  if (vegetation && cavePlants.naturalWidth) {
-    const side = cavePlants.naturalWidth / 2, size = tile * .8;
-    for (const {x,y,sprite} of level.plants ?? []) {
-      ground.drawImage(cavePlants, sprite % 2 * side, Math.floor(sprite / 2) * side, side, side,
-        boardX(x) + (tile - size) / 2, boardY(y) + (tile - size) / 2, size, size);
-    }
-  }
+  drawPlants(ground,level,false);
   if(base)drawBaseArchitecture(ground,level);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
@@ -318,6 +312,16 @@ function buildFloor() {
   }
 }
 
+
+function drawPlants(surface,level,above) {
+  if (level.theme !== 'vegetation' || !cavePlants.naturalWidth || !level.plants?.length) return;
+  const side = cavePlants.naturalWidth / 2, size = tile * .8;
+  for (const {x,y,sprite,layer} of level.plants) {
+    if ((layer === 'above') !== above) continue;
+    surface.drawImage(cavePlants, sprite % 2 * side, Math.floor(sprite / 2) * side, side, side,
+      boardX(x) + (tile - size) / 2, boardY(y) + (tile - size) / 2, size, size);
+  }
+}
 
 function drawBaseArchitecture(ground,level) {
   const dock=dockPosition(0);
@@ -635,13 +639,26 @@ function updateTransition(time) {
   return {x:state.x,y:state.y,scale:.07 + .93 * rise,alpha:rise,fade:1 - liftEase(elapsed,0,220)};
 }
 const pipeTicks=pipeClock();
+const pulses=new WeakMap();
+let previousPipeRoom=null;
+const poweredHazard=piece=>pulses.get(piece)?.status.powered??true;
 function updatePipes(){
   const room=current(state);
-  const piece=room.pipes && room.hazards.find(p=>p.pipe && sameCell(p,state));
-  const paused=!piece || authoredChallenge.options.preview || authoringPaused || state.over ||
+  const paused=authoredChallenge.options.preview || authoringPaused || state.over ||
     state.completed || transition || orientationBlocked || document.hidden || document.querySelector('dialog[open]');
   const now=performance.now();
-  const cost=Math.min(MAX_ENERGY-state.moves,pipeTicks(piece,now,paused));
+  if(previousPipeRoom!==room){
+    for(const hazard of previousPipeRoom?.hazards??[])pulses.get(hazard)?.clock(now,true);
+    previousPipeRoom=room;
+  }
+  for(const hazard of room.pipes?room.hazards:[]){
+    if(!hazard.interval)continue;
+    if(!pulses.has(hazard))pulses.set(hazard,{clock:pipePulseClock(hazard.interval)});
+    const pulse=pulses.get(hazard);
+    pulse.status=pulse.clock(now,paused);
+  }
+  const piece=room.pipes&&room.hazards.find(p=>p.pipe&&sameCell(p,state));
+  const cost=Math.min(MAX_ENERGY-state.moves,pipeTicks(piece,pulses.get(piece)?.status.energized??now,paused));
   if(cost>0 && shock(cost)===cost){
     shockStarted=now;
     playSound('surge');
@@ -678,7 +695,9 @@ function move(dx,dy){
   const previousCharges = reserve?.charges;
   const previousRocks = level.fragile?.length;
   let brokenTool;
-  const message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+  const hazard=level.hazards.find(p=>sameCell(p,destination));
+  const pipeOff=Boolean(hazard?.interval&&!poweredHazard(hazard));
+  const message = step(state, dx, dy, {pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
   if(level.fragile?.length < previousRocks){
     buildFloor();
     playSound('drill');
@@ -725,11 +744,11 @@ function move(dx,dy){
   }
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
-  const shocked=moved&&level.hazards.some(point=>sameCell(state,point));
+  const shocked=moved&&hazard&&!pipeOff;
   if(moved)updatePipes();
   if(shocked){shockStarted=performance.now();playSound('surge');}
   if (moved && !state.over && (salvaged || canCharge(state))) {
-    const consumed=level.hazards.some(p=>sameCell(p,state))?2:1;
+    const consumed=shocked?2:1;
     const startMoves=salvaged?Math.min(MAX_ENERGY,previousMoves+consumed):state.moves;
     const targetMoves=salvaged?state.moves:0;
     const count=startMoves-targetMoves;
@@ -1089,7 +1108,7 @@ function activateTool(slot){
  if(!sameCell(state,position)){
   tracks.heading=Math.atan2(state.x-position.x,position.y-state.y);
   if(energyTransfer?.kind==='station')energyTransfer=null;
-  if(level.hazards.some(p=>sameCell(p,state))){shockStarted=performance.now();playSound('surge');}
+  if(level.hazards.some(p=>sameCell(p,state)&&poweredHazard(p))){shockStarted=performance.now();playSound('surge');}
  }
  for(const {cart,empty,origin} of carts){
   if(empty&&!cart.empty)startPickup(cart,origin,deposits,level);
@@ -2518,8 +2537,14 @@ function frame(time) {
   ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time, current(state).theme === 'vegetation' && mossRock.naturalWidth ? () => mossRock : undefined);
-  const pipes=current(state).pipes;
-  if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes);
+  const room=current(state);
+  const pipes=room.pipes;
+  if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes,pipe=>{
+    if(pipe.power==='off')return false;
+    if(pipe.power!=='pulse')return true;
+    const hazard=room.hazards.find(p=>p.pipe&&sameCell(p,pipe));
+    return poweredHazard(hazard);
+  });
   drawWreck(time);
   for(const wreck of current(state).extraWrecks??[])drawWreck(time,wreck);
   const groundEntries=current(state).tools??[];
@@ -2584,6 +2609,7 @@ function frame(time) {
     drawTransportEnergy(robotTransit,time,true);
   }
   if(current(state).shop)drawWorkshopRoof(current(state).shop,time);
+  drawPlants(ctx,current(state),true);
   drawRobotShock(time);
   drawDarkness();
   if (robotTransit?.fade > 0) {
@@ -2595,7 +2621,7 @@ const renderClock=new RenderClock();
 let frameRequest=null,gamepadConnected=false;
 function activeAnimation(time){
   const level=current(state);
-  return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
+  return level.pipes?.some(piece=>piece.power==='pulse')||!ready||gamepadConnected||transition!==null||workshopArrival!==null||
     energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     reservePulseStarted!==null||
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||

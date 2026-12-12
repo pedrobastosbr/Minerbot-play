@@ -1,16 +1,20 @@
 // Clockwise from east. A joint requires two outlets facing each other.
-export const pipeTypes=['pipe','elbow','rupture'];
+export const pipePowerModes=['on','off','pulse'];
+export const pipeIntervals=['1','2','3','random'];
+export const pipeTypes=['pipe','elbow','tee','cross','rupture'];
 const offsets=[[1,0],[0,1],[-1,0],[0,-1]];
 export const directionNames=['Leste','Sul','Oeste','Norte'];
-export const orientations=type=>type==='elbow'?4:2;
-export const outlets=(type,turns)=>[turns,(turns+(type==='elbow'?1:2))%4];
+const ports={pipe:[0,2],elbow:[0,1],tee:[0,1,2],cross:[0,1,2,3],rupture:[0,2]};
+const rotations={pipe:2,elbow:4,tee:4,cross:1,rupture:2};
+export const orientations=type=>rotations[type];
+export const outlets=(type,turns)=>ports[type].map(direction=>(direction+turns)%4);
 
 export function fit(components,{type,at,props}){
   const ports=outlets(type,props.turns);
   const connected=[],mismatch=[];
   offsets.forEach(([dx,dy],side)=>{
-    const other=components.find(c=>c.at.x===at.x+dx && c.at.y===at.y+dy);
-    if(!other || !pipeTypes.includes(other.type))return;
+    const other=components.find(c=>pipeTypes.includes(c.type)&&c.at.x===at.x+dx && c.at.y===at.y+dy);
+    if(!other)return;
     const here=ports.includes(side);
     const there=outlets(other.type,other.props.turns).includes((side+2)%4);
     if(here && there)connected.push(side);
@@ -32,9 +36,12 @@ export function bestRotation(components,type,at){
 export function addPipes(level,components){
   const pieces=components.filter(c=>pipeTypes.includes(c.type));
   if(!pieces.length)return;
-  level.pipes=pieces.map(c=>({...c.at,type:c.type,turns:c.props.turns}));
+  level.pipes=pieces.map(c=>({...c.at,type:c.type,turns:c.props.turns,...(c.props.power?{power:c.props.power}:{}),...(c.props.interval?{interval:c.props.interval}:{})}));
   for(const piece of level.pipes){
-    (piece.type==='rupture'?level.hazards:level.walls).push({x:piece.x,y:piece.y,pipe:true});
+    if(piece.power==='off')continue;
+    (piece.type==='rupture'?level.hazards:level.walls).push({
+      x:piece.x,y:piece.y,pipe:true,...(piece.power==='pulse'?{interval:piece.interval??'1'}:{})
+    });
   }
 }
 
@@ -52,6 +59,26 @@ export function pipeClock(){
   };
 }
 
+// The clock advances only during gameplay. Track energized milliseconds
+// separately so time spent on an inactive rupture cannot drain the battery.
+export function pipePulseClock(interval,random=Math.random){
+  const duration=()=>interval==='random'?(1+Math.floor(random()*3))*1000:Number(interval)*1000;
+  let last=null,powered=true,remaining=duration(),energized=0;
+  return (now,paused=false)=>{
+    let elapsed=last===null||paused?0:Math.max(0,now-last);
+    last=paused?null:now;
+    while(elapsed>=remaining){
+      if(powered)energized+=remaining;
+      elapsed-=remaining;
+      powered=!powered;
+      remaining=duration();
+    }
+    if(powered)energized+=elapsed;
+    remaining-=elapsed;
+    return {powered,energized};
+  };
+}
+
 // The elbow's bare outlets span x=26..77 and y=25..77 in the source.
 // Scale each axis to the straight tube and extend under the shared collar.
 const diameter=.68;
@@ -60,7 +87,20 @@ function drawElbow(ctx,elbow){
   ctx.drawImage(elbow,22,21,71,71,-30*sx,-30.5*sy,71*sx,71*sy);
 }
 
-function broken(ctx,straight,time){
+function drawStraight(ctx,straight){
+  ctx.drawImage(straight,72,25,110,78,-.51,-diameter/2,1.02,diameter);
+}
+
+function drawJunction(ctx,straight,type){
+  ctx.save();
+  ctx.rotate(Math.PI/2);
+  if(type==='cross')drawStraight(ctx,straight);
+  else ctx.drawImage(straight,127,25,55,78,0,-diameter/2,.51,diameter);
+  ctx.restore();
+  drawStraight(ctx,straight);
+}
+
+function broken(ctx,straight,time,powered){
   // Torn insulation and copper wires leave the walkable center visible.
   for(const side of [-1,1]){
     ctx.save();
@@ -84,6 +124,7 @@ function broken(ctx,straight,time){
     ctx.drawImage(straight,75,25,105,78,.18,-diameter/2,.34,diameter);
     ctx.restore();
   }
+  if(!powered)return;
   const glow=ctx.createRadialGradient(0,0,0,0,0,.42);
   glow.addColorStop(0,'#46dbff99');glow.addColorStop(1,'#008cff00');
   ctx.fillStyle=glow;ctx.fillRect(-.42,-.42,.84,.84);
@@ -97,18 +138,20 @@ function broken(ctx,straight,time){
   }
 }
 
-export function drawPipes(ctx,straight,elbow,tile,time,pipes){
+export function drawPipes(ctx,straight,elbow,tile,time,pipes,isPowered=pipe=>pipe.power!=='off'){
   if(!straight.naturalWidth || !elbow.naturalWidth)return;
   ctx.save();
   ctx.scale(tile,tile);
   const joints=new Map();
-  for(const {x,y,type,turns,connected} of pipes){
+  for(const piece of pipes){
+    const {x,y,type,turns,connected}=piece;
     ctx.save();
     ctx.translate(x+.5,y+.5);
     ctx.rotate(turns*Math.PI/2);
-    if(type==='rupture')broken(ctx,straight,time+x*37);
+    if(type==='rupture')broken(ctx,straight,time+x*37,isPowered(piece));
     else if(type==='elbow')drawElbow(ctx,elbow);
-    else ctx.drawImage(straight,72,25,110,78,-.51,-diameter/2,1.02,diameter);
+    else if(type==='tee'||type==='cross')drawJunction(ctx,straight,type);
+    else drawStraight(ctx,straight);
     ctx.restore();
     // One shared collar at each boundary, including the ends at the frame.
     for(const direction of outlets(type,turns)){

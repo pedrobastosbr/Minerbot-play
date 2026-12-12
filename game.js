@@ -265,6 +265,7 @@ let gameOverStarted = null;
 let reservePulseStarted = null;
 let energyTransfer = null;
 let stationChargeUsedAt = -Infinity;
+const stationUsage = new WeakMap();
 let dockActivatedAt = -Infinity;
 let dockActivationFloor = -1;
 let hatchOpenedAt = -Infinity;
@@ -278,8 +279,10 @@ lampStationImage.src='assets/stations-v2.png';
 const rockImage = new Image();
 rockImage.onload = () => buildFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
-const wreckImage = new Image();
-wreckImage.src = 'assets/minerbot-wreck-v1.png';
+const originalWreck = new Image();
+originalWreck.src = 'assets/minerbot-wreck-v1.png';
+const crushedWreck = new Image();
+const burntWreck = new Image();
 const rampImage = new Image();
 // Sprite coordinates of the glass inside the center collar.
 const chargingLens={x:.5,y:.481,radius:.046};
@@ -537,6 +540,7 @@ function drawBaseArchitecture(ground,level) {
 function drawFloorStencil(ground, hatch, destination, used, approach) {
   const level = current(state);
   const machines = [level.up,level.down,level.collector,level.charger,level.wreck,level.exit,level.shop,
+    ...(level.extraChargers??[]),...(level.extraWrecks??[]),
     ...(hasLift(state) ? [dockPosition(state.floor)] : [])].filter(Boolean);
   const adjacent = [[-1,0],[1,0],[0,-1],[0,1]]
     .map(([dx,dy]) => ({x:hatch.x+dx,y:hatch.y+dy}))
@@ -1432,7 +1436,7 @@ function drawRobotTracks(){
   }
   ctx.restore();
 }
-function paintRobotTracks(ctx){
+function paintRobotTracks(ctx,roll=tracks.roll){
   ctx.save();
   if(state.over)ctx.filter='brightness(.65) saturate(.45)';
   // An independent lower chassis lets the tool turret retain its puzzle orientation.
@@ -1450,7 +1454,7 @@ function paintRobotTracks(ctx){
     rubber.addColorStop(.50,'#1b2425');rubber.addColorStop(.84,'#4b4d42');rubber.addColorStop(1,'#80715a');
     ctx.fillStyle=rubber;ctx.fillRect(left,top,beltWidth,beltLength);
     for(let i=-2;i<15;i++){
-      const y=top+i*.072+tracks.roll;
+      const y=top+i*.072+roll;
       const metal=ctx.createLinearGradient(0,y,0,y+.057);
       metal.addColorStop(0,'#a39a7b');metal.addColorStop(.16,'#6b6b5b');
       metal.addColorStop(.48,'#424a45');metal.addColorStop(1,'#242d2a');
@@ -1520,7 +1524,9 @@ function drawEnvironment(time,rockAt){
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  if(level.charger)drawChargingPlatform(level.charger,level.charges,time);
+  if(level.charger)drawChargingPlatform(level.charger,level.charges,time,false,
+    level.extraChargers ? stationUsage.get(level.charger) ?? -Infinity : stationChargeUsedAt);
+  for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   for (const p of level.hazards) drawHazard(p, time);
   for(const p of level.walls){
@@ -1681,15 +1687,24 @@ function drawRobotShock(time){
  ctx.restore();
 }
 
-function drawWreck(time) {
-  const wreck=current(state).wreck;
+function wreckArtwork(wreck) {
+  const model = state.mine === 1 ? ({2:'crushed',3:'burnt'})[state.floor+1] : undefined;
+  if (model !== 'crushed' && model !== 'burnt') return originalWreck;
+  const art = model === 'crushed' ? crushedWreck : burntWreck;
+  if (!art.src) art.src = 'assets/wreck-'+model+'.png';
+  return art.naturalWidth ? art : originalWreck;
+}
+function drawWreck(time, wreck=current(state).wreck) {
   if (!wreck) return;
   const x = boardX(wreck.x) + .5 * tile;
   const y = boardY(wreck.y) + .5 * tile;
-  const plugX = x + tile * .36;
-  const plugY = y + tile * .19;
-  const transferring = time < chargeTransferUntil;
+  const angle = (wreck.rotation ?? 0) * Math.PI / 180;
+  const socketX = tile * .36, socketY = tile * .19;
+  const transferring = time < chargeTransferUntil && energyTransfer?.wreck === wreck;
   if (transferring) {
+    // O cabo fica no tabuleiro e acompanha o conector girado.
+    const plugX = x + socketX * Math.cos(angle) - socketY * Math.sin(angle);
+    const plugY = y + socketX * Math.sin(angle) + socketY * Math.cos(angle);
     const endX = boardX(visual.x) + (.5 - (state.x - wreck.x) * .34) * tile;
     const endY = boardY(visual.y) + (.5 - (state.y - wreck.y) * .34) * tile;
     ctx.save();
@@ -1710,7 +1725,16 @@ function drawWreck(time) {
     ctx.restore();
   }
 
-  // Match the active robot's chassis scale.
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.save();
+  ctx.scale(tile*1.14,tile*1.08);
+  paintRobotTracks(ctx,0);
+  ctx.restore();
+  ctx.translate(-x,-y);
+  const plugX = x + socketX, plugY = y + socketY;
+  const wreckImage = wreckArtwork(wreck);
   if (wreckImage.naturalWidth) {
     ctx.drawImage(wreckImage, x - tile * .48, y - tile * .46, tile * .96, tile * .92);
   } else if (ready) {
@@ -1745,6 +1769,7 @@ function drawWreck(time) {
   ctx.strokeRect(plugX - tile * .052, plugY - tile * .052, tile * .104, tile * .104);
   ctx.fillStyle = transferring ? '#a9f7ed' : reserve > 0 ? '#dbaa63' : '#5a5751';
   ctx.fillRect(plugX - tile * .022, plugY - tile * .029, tile * .044, tile * .058);
+  ctx.restore();
 }
 
 function makeLampGlass(source) {
@@ -1802,7 +1827,7 @@ function drawReserveBerths() {
   for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,0,true);
 }
 
-function drawChargingPlatform(point,charges,time,reserve=false) {
+function drawChargingPlatform(point,charges,time,reserve=false,usedAt=stationChargeUsedAt) {
   if(!rampImage.naturalWidth)return;
   const x=boardX(point.x),y=boardY(point.y);
   ctx.save();
@@ -1811,7 +1836,7 @@ function drawChargingPlatform(point,charges,time,reserve=false) {
   ctx.restore();
   for(let index=0;index<4;index++){
     let lit=index<charges?1:0;
-    if(!reserve&&index===charges)lit=1-liftEase(time-stationChargeUsedAt,0,700);
+    if(!reserve&&index===charges)lit=1-liftEase(time-usedAt,0,700);
     drawLampState(point,index,lit,rampImage);
   }
   if(!chargingLensOff)return;

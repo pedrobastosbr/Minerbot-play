@@ -1,4 +1,4 @@
-import {V100_PROFILE,V100_TYPES,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {V100_PROFILE,V100_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -100,14 +100,18 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(existing)existing.at={x:cmd.x,y:cmd.y};else{
     if(p.components.length>=66)return fail('Limite de componentes da fase atingido.');
     const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:null},wall:{},charger:{sessions:1}}[type];
-    if(type==='tool'&&cmd.toolType!==undefined)Object.assign(props,{tool:cmd.toolType,uses:cmd.toolType==='magnet'?1:5});
+    if(type==='wreck'&&cmd.model!==undefined){
+    if(!Object.hasOwn(WRECK_MODELS,cmd.model))return fail('Modelo de robô inválido.');
+    props.model=cmd.model;
+   }
+   if(type==='tool'&&cmd.toolType!==undefined)Object.assign(props,{tool:cmd.toolType,uses:cmd.toolType==='magnet'?1:5});
     if(type==='crate')props.mobility='push-only';if(type==='ore')props.deliveryId=allocate(next,'delivery');const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);
     if(type==='ore')ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
     if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
    }
   }else if(cmd.type==='duplicate-component'){
    if(!node||!free(cmd.x,cmd.y))return fail('Escolha uma célula livre para duplicar.');
-   if(['entry','exit','collector','charger','shop','dock','wreck'].includes(node.type))return fail('Este componente é único por fase. Você pode movê-lo.');
+   if(['entry','exit','collector','shop','dock'].includes(node.type)||(node.type==='charger'&&next.profile!==V100_PROFILE))return fail('Este componente é único por fase. Você pode movê-lo.');
    if(p.components.length>=66)return fail('Limite de componentes atingido.');
    const copy=clone(node);copy.id=allocate(next,node.type);copy.at={x:cmd.x,y:cmd.y};
    const oldDelivery=node.props.cargo?.deliveryId??(node.type==='ore'?node.props.deliveryId:null);
@@ -142,6 +146,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(!(node?.type==='entry'||next.profile===V100_PROFILE&&node?.type==='shop')||!['north','east','south','west'].includes(cmd.facing))return fail('Orientação inválida.');node.props.facing=cmd.facing;
   }else if(cmd.type==='sessions'){
    if(node?.type!=='charger'||!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');node.props.sessions=cmd.sessions;
+  }else if(cmd.type==='property'&&node?.type==='wreck'&&['model','rotation'].includes(cmd.key)){
+   if(next.profile!==V100_PROFILE)return fail('Componente indisponível.');
+   node.props[cmd.key]=cmd.value;
+   if(!validDraft(next,validate))return fail('Modelo ou rotação inválidos.');
   }else if(cmd.type==='property'){
    if(next.profile!==V100_PROFILE||!node||!['mobility','sockets','magnets','charge','tool','uses','ore'].includes(cmd.key)||!Object.hasOwn(node.props,cmd.key))return fail('Propriedade indisponível.');node.props[cmd.key]=clone(cmd.value);if(['magnets','sockets'].includes(cmd.key)&&!Array.isArray(cmd.value))return fail('Configure os lados do carrinho.');if(node.type==='crate'&&cmd.key==='magnets')for(const side of node.props.magnets)node.props.sockets[side]=null;if(node.type==='crate'&&cmd.key==='sockets')node.props.magnets=node.props.magnets.filter(side=>node.props.sockets[side]===null);if(node.type==='tool'&&cmd.key==='tool')node.props.uses=cmd.value==='magnet'?1:5;if(!validDraft(next,validate))return fail('Valor incompatível com a versão 100.');
   }else if(cmd.type==='environment'){

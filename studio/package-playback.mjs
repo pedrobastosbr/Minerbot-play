@@ -1,6 +1,6 @@
-import {readCampaignPackage} from './campaign-package.mjs?build=8e1eb6fe522e';
-import {createServicePreviewController} from './service-preview.mjs?build=8e1eb6fe522e';
-import {createServiceReplayController} from './service-replay.mjs?build=8e1eb6fe522e';
+import {readCampaignPackage} from './campaign-package.mjs?build=f12bd580158c';
+import {createServicePreviewController} from './service-preview.mjs?build=f12bd580158c';
+import {createServiceReplayController} from './service-replay.mjs?build=f12bd580158c';
 
 // The text is captured at selection; only the package validator and in-memory
 // runtime are used. No storage, campaign API, or mutable editor is consulted.

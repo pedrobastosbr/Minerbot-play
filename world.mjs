@@ -13,6 +13,18 @@ export const linkedCrate=s=>current(s).crates.find(c=>c.linked);
 export const sameCell=(a,b)=>Boolean(a&&b&&a.x===b.x&&a.y===b.y);
 export const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)<=1;
 export const floorCleared=(s,index)=>s.floors[index].required.every(id=>s.paid.includes(id));
+// The first platform stores its counter on the floor in legacy saves.
+export function chargerReserve(level,point){
+ return sameCell(level.charger,point)?level:level.extraChargers?.find(p=>sameCell(p,point));
+}
+export function wreckAt(level,point){
+ return sameCell(level.wreck,point)?level.wreck:level.extraWrecks?.find(p=>sameCell(p,point));
+}
+export function availableWreck(level,point){
+ // One cable per step, in component order. Skip depleted neighbours.
+ const ready=w=>w?.charge>0&&near(point,w);
+ return ready(level.wreck)?level.wreck:level.extraWrecks?.find(ready);
+}
 const pilot=s=>s.mine==='community-pilot';
 const pilotFinished=s=>pilot(s)&&s.completed===true;
 
@@ -125,7 +137,7 @@ export function restoreGame(save){
    }
    if(state.paid.includes(expected.id)){
     const cells=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
-    const place=[level.collector,...cells].find(p=>p&&!level.walls.some(w=>sameCell(w,p))&&!restored.some(c=>sameCell(c,p))&&!(index===state.floor&&sameCell(state,p))&&!sameCell(level.wreck,p)&&![level.up,level.down,STATIONS.up,STATIONS.down,dockPosition(index)].some(q=>sameCell(q,p)));
+    const place=[level.collector,...cells].find(p=>p&&!level.walls.some(w=>sameCell(w,p))&&!restored.some(c=>sameCell(c,p))&&!(index===state.floor&&sameCell(state,p))&&!wreckAt(level,p)&&![level.up,level.down,STATIONS.up,STATIONS.down,dockPosition(index)].some(q=>sameCell(q,p)));
     restored.push({...expected,...place,empty:true});
    }
   }
@@ -185,7 +197,7 @@ function migrateWorkshopTools(s){
 }
 function freeToolCell(s,level,p,ignore,allowRobot=false){
  return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
-  &&![...level.walls,...level.crates,...level.hazards,level.wreck,level.shop,level.up,level.down,level.exit,level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
+  &&![...level.walls,...level.crates,...level.hazards,level.wreck,...(level.extraWrecks??[]),...(level.extraChargers??[]),level.shop,level.up,level.down,level.exit,level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
   &&!(level===current(s)&&sameCell(s,p)&&!allowRobot)
    &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
 }
@@ -400,7 +412,7 @@ function restoreBaseLayout(s,previousCharger,previousDown){
 }
 function blocked(s,x,y,ignore,ignoredWall){
  return x<0||x>=COLS||y<0||y>=ROWS||current(s).walls.some(p=>p.x===x&&p.y===y&&!sameCell(p,ignoredWall))||
- sameCell(current(s).wreck,{x,y})||current(s).crates.some(c=>c!==ignore&&c.x===x&&c.y===y)||current(s).tools?.some(t=>sameCell(t,{x,y}));
+ wreckAt(current(s),{x,y})||current(s).crates.some(c=>c!==ignore&&c.x===x&&c.y===y)||current(s).tools?.some(t=>sameCell(t,{x,y}));
 }
 function recordMove(s){
  const level=current(s);
@@ -437,7 +449,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre){
   if(busy)return typeof busy==='string'?busy:'A caixa ainda está descarregando.';
   const target={x:cart.x+dx,y:cart.y+dy};
   if(target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
-    ||level.walls.some(point=>sameCell(point,target))||sameCell(level.wreck,target)
+    ||level.walls.some(point=>sameCell(point,target))||wreckAt(level,target)
     ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))||level.tools?.some(t=>sameCell(t,target))
     ||[level.exit,level.shop].some(point=>sameCell(point,target))){
    return 'Sem espaço para o carrinho.';
@@ -460,7 +472,7 @@ function planCargoTransfer(s,cargo,dx,dy){
   const receiver=down?arrival.up:arrival.down;
   const targetState={...s,floor:destination};
   if(!receiver||blocked(targetState,receiver.x,receiver.y))return {error:'Portal de chegada ocupado.'};
-  const reserved=[arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,arrival.collector,
+  const reserved=[arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
     DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
   // Arrival preference is relative to the movement: forward, right, left, back.
   const directions=[[dx,dy],[-dy,dx],[dy,-dx],[-dx,-dy]];
@@ -509,8 +521,9 @@ function settleBattery(s){
 }
 function startCharging(s){
  const level=current(s);
- if(!sameCell(s,level.charger)||s.moves===0||level.charges<=0||canCharge(s))return false;
- level.charges--;
+ const reserve=chargerReserve(level,s);
+ if(!reserve||s.moves===0||reserve.charges<=0||canCharge(s))return false;
+ reserve.charges--;
  s.chargeSession={mine:s.mine,floor:s.floor};
  return true;
 }
@@ -550,8 +563,8 @@ function processStations(s,cargo,onToolBreak){
   delete cart.deliveryId;
   for(let floor=0;floor<s.floors.length-1;floor++)if(floorCleared(s,floor))s.unlocked=Math.max(s.unlocked,floor+1);
  }
- const wreck=level.wreck;
- if(wreck&&near(s,wreck)&&wreck.charge>0){
+ const wreck=availableWreck(level,s);
+ if(wreck){
   const gain=Math.min(s.moves,wreck.charge);
   s.moves-=gain;wreck.charge-=gain;
   if(gain)message+=` Recuperados ${gain} LEDs.`;
@@ -563,7 +576,7 @@ function processStations(s,cargo,onToolBreak){
  return message;
 }
 export function canCharge(s){
- return !s.over&&!pilotFinished(s)&&sameCell(s,current(s).charger)&&s.chargeSession?.mine===s.mine&&s.chargeSession?.floor===s.floor;
+ return !s.over&&!pilotFinished(s)&&Boolean(chargerReserve(current(s),s))&&s.chargeSession?.mine===s.mine&&s.chargeSession?.floor===s.floor;
 }
 export function charge(s,units=1){
  if(!canCharge(s)||!Number.isInteger(units)||units<1)return 0;
@@ -598,7 +611,7 @@ export function restartFloor(s,{onToolBreak}={}){
  const protectedIds=new Set(transferred.flatMap(cart=>cart.protectedDeliveryIds??[cart.id]));
  fresh.crates=fresh.crates.filter(cart=>!transferredIds.has(cart.id));
  const start=(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
- const reserved=[start,fresh.up,fresh.down,fresh.exit,fresh.shop,fresh.charger,fresh.collector,
+ const reserved=[start,fresh.up,fresh.down,fresh.exit,fresh.shop,fresh.charger,...(fresh.extraChargers??[]),fresh.collector,
    DOCK_FLOORS.includes(s.floor)&&dockPosition(s.floor),...fresh.hazards];
  for(const entry of previous.tools??[]){
   const candidates=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
@@ -680,7 +693,7 @@ export function travel(s,destination,{hatch=false,onToolBreak}={}){
  const arrival=s.floors[destination];
  const landing=!hatch?dockPosition(destination):destination>s.floor?arrival.up:arrival.down;
  const remaining=MAX_ENERGY-s.moves;
- if(cost>remaining||(cost===remaining&&(!sameCell(landing,arrival.charger)||arrival.charges<=0)))return 'Bateria insuficiente.';
+ if(cost>remaining||(cost===remaining&&!(chargerReserve(arrival,landing)?.charges>0)))return 'Bateria insuficiente.';
  if(blocked({...s,floor:destination},landing.x,landing.y))return 'Chegada ocupada.';
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
@@ -776,7 +789,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
   const arrival=s.floors[next];
   const landing=down?arrival.up:arrival.down;
   const remaining=MAX_ENERGY-s.moves;
-  if(remaining<moveCost+1||(remaining===moveCost+1&&(!sameCell(landing,arrival.charger)||arrival.charges<=0))){
+  if(remaining<moveCost+1||(remaining===moveCost+1&&!(chargerReserve(arrival,landing)?.charges>0))){
    return 'Bateria insuficiente para a travessia.';
   }
   if(blocked({...s,floor:next},landing.x,landing.y))return 'Chegada ocupada.';
@@ -815,7 +828,8 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
   if(--drill.uses===0)broken=breakTool(s,drillSlot,onToolBreak);
  }
  s.x=x;s.y=y;recordMove(s);spend(s,moveCost);
- if(!sameCell(s,level.charger))s.chargeSession=null;
+ // A successful step always leaves the previous platform, even for an adjacent one.
+ s.chargeSession=null;
  const charging=startCharging(s);
  settleBattery(s);
  if(s.over)return 'Último LED apagado.';

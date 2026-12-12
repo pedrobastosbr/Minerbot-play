@@ -1535,8 +1535,10 @@ function drawEnvironment(time,rockAt){
     level.extraChargers ? stationUsage.get(level.charger) ?? -Infinity : stationChargeUsedAt);
   for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
-  for (const p of level.hazards) drawHazard(p, time);
+  const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
+  for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){
+    if(p.pipe && hasPipeArt)continue;
     const x=boardX(p.x),y=boardY(p.y);
     if (rockImage.naturalWidth) {
       ctx.save();

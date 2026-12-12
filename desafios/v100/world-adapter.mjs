@@ -35,6 +35,7 @@ function apply(type,args,callbacks){
 }
 export const step=(s,dx,dy,callbacks)=>apply('step',[dx,dy],callbacks);
 export const rotate=(s,direction=1,callbacks)=>apply('rotate',[direction],callbacks);
+export const shock=units=>apply('shock',[units]);
 export const charge=(s,units=1)=>apply('charge',[units]);
 export const travel=(s,destination)=>apply('travel',[destination]);
 export const buyTool=(s,type)=>apply('buyTool',[type]);

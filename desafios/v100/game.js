@@ -1,5 +1,6 @@
+import {drawPipes,pipeClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
-import {initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
+import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
@@ -616,7 +617,22 @@ function updateTransition(time) {
   const rise = liftEase(elapsed, 90, 700);
   return {x:state.x,y:state.y,scale:.07 + .93 * rise,alpha:rise,fade:1 - liftEase(elapsed,0,220)};
 }
+const pipeTicks=pipeClock();
+function updatePipes(){
+  const room=current(state);
+  const piece=room.pipes && room.hazards.find(p=>p.pipe && sameCell(p,state));
+  const paused=!piece || authoredChallenge.options.preview || authoringPaused || state.over ||
+    state.completed || transition || orientationBlocked || document.hidden || document.querySelector('dialog[open]');
+  const now=performance.now();
+  const cost=Math.min(MAX_ENERGY-state.moves,pipeTicks(piece,now,paused));
+  if(cost>0 && shock(cost)===cost){
+    shockStarted=now;
+    playSound('surge');
+    refresh('Choque! Restam '+(MAX_ENERGY-state.moves)+' LEDs.');
+  }
+}
 function move(dx,dy){
+  updatePipes();
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
@@ -693,6 +709,7 @@ function move(dx,dy){
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
   const shocked=moved&&level.hazards.some(point=>sameCell(state,point));
+  if(moved)updatePipes();
   if(shocked){shockStarted=performance.now();playSound('surge');}
   if (moved && !state.over && (salvaged || canCharge(state))) {
     const consumed=level.hazards.some(p=>sameCell(p,state))?2:1;
@@ -1460,8 +1477,10 @@ function drawEnvironment(time,rockAt){
     level.extraChargers ? stationUsage.get(level.charger) ?? -Infinity : stationChargeUsedAt);
   for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
-  for (const p of level.hazards) drawHazard(p, time);
+  const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
+  for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){
+    if(p.pipe && hasPipeArt)continue;
     const x=boardX(p.x),y=boardY(p.y);
     if (rockImage.naturalWidth) {
       ctx.save();
@@ -2480,6 +2499,8 @@ function frame(time) {
   ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time);
+  const pipes=current(state).pipes;
+  if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes);
   drawWreck(time);
   for(const wreck of current(state).extraWrecks??[])drawWreck(time,wreck);
   const groundEntries=current(state).tools??[];
@@ -2571,6 +2592,7 @@ function activeAnimation(time){
 function renderLoop(time){
   frameRequest=null;
   if(document.hidden||authoringPaused)return;
+  updatePipes();
   const phone=phonePortrait();
   if(!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
@@ -2579,6 +2601,7 @@ function startRenderLoop(){
   if(frameRequest===null&&!document.hidden)frameRequest=requestAnimationFrame(renderLoop);
 }
 function stopRenderLoop(){
+  updatePipes();
   if(frameRequest!==null)cancelAnimationFrame(frameRequest);
   frameRequest=null;
   renderClock.invalidate();

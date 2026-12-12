@@ -1,9 +1,10 @@
+import {pipeTypes,orientations,addPipes} from './pipes.mjs';
 import {TOOLS,toolCapacity} from './runtime/equipment.mjs';
 import {CRATE_SOCKETS} from './runtime/battery.mjs';
 import {newGame} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
-export const V100_TYPES=['entry','exit','collector','crate','wall','charger','hazard','wreck','shop','dock','ore','fragile','tool'];
-export const V100_LABELS={entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',wreck:'Robô avariado',shop:'Oficina',dock:'Dock / elevador',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta'};
+export const V100_TYPES=['entry','exit','collector','crate','wall','charger','hazard',...pipeTypes,'wreck','shop','dock','ore','fragile','tool'];
+export const V100_LABELS={entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',pipe:'Cano reto',elbow:'Curva 90°',rupture:'Cano com choque',wreck:'Robô avariado',shop:'Oficina',dock:'Dock / elevador',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta'};
 export const WRECK_MODELS={original:'Original',crushed:'Amassado',burnt:'Queimado'};
 export const V100_TOOLS=Object.keys(TOOLS);
 export const V100_TOOL_LABELS=Object.fromEntries(Object.entries(TOOLS).map(([k,v])=>[k,v.name]));
@@ -12,7 +13,7 @@ export const officialBase=()=>({...structuredClone(baseline.floors[0]),dock:{x:1
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const FACING=['north','east','south','west'],ORE={bronze:'B',silver:'S',gold:'G'};
-export function defaultV100Props(type){return structuredClone({entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'official',cargo:null,sockets:[...CRATE_SOCKETS],magnets:[]},wall:{},charger:{sessions:1},hazard:{},wreck:{charge:22},shop:{facing:'east'},dock:{},ore:{ore:'silver',deliveryId:'unassigned'},fragile:{},tool:{tool:'magnet',uses:1}}[type]);}
+export function defaultV100Props(type){if(pipeTypes.includes(type))return {turns:0};return structuredClone({entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'official',cargo:null,sockets:[...CRATE_SOCKETS],magnets:[]},wall:{},charger:{sessions:1},hazard:{},wreck:{charge:22},shop:{facing:'east'},dock:{},ore:{ore:'silver',deliveryId:'unassigned'},fragile:{},tool:{tool:'magnet',uses:1}}[type]);}
 export function validateV100Campaign(source){
  const issues=[],add=(code,path,message,extra={})=>{if(issues.length<100)issues.push({code,severity:'error',path,message,...extra});},record=(v,keys,path,optional=[])=>{if(!plain(v)){add('OBJECT_REQUIRED',path,'Objeto de dados obrigatório.');return false;}for(const k of keys)if(!Object.hasOwn(v,k))add('FIELD_REQUIRED',path+'/'+k,'Campo obrigatório.');for(const k of Object.keys(v))if(!keys.includes(k)&&!optional.includes(k))add('FIELD_UNKNOWN',path+'/'+k,'Campo não permitido.');return true;},one=(v,a,path)=>{if(!a.includes(v))add('VALUE_UNSUPPORTED',path,'Valor não suportado.');},text=(v,min,max,path)=>{if(typeof v!=='string'||[...v].length<min||[...v].length>max)add('STRING_INVALID',path,'Texto fora dos limites.');},integer=(v,min,max,path)=>{if(!Number.isInteger(v)||v<min||v>max)add('VALUE_UNSUPPORTED',path,'Número fora dos limites.');};
  try{
@@ -30,12 +31,13 @@ export function validateV100Campaign(source){
   for(const [j,c]of p.components.entries()){
    const cp=path+'/components/'+j,here={...ctx,componentId:c?.id,cell:c?.at};if(!record(c,['id','type','at','props'],cp))continue;id(c.id,cp+'/id',here);one(c.type,V100_TYPES,cp+'/type');
    if(record(c.at,['x','y'],cp+'/at')){integer(c.at.x,0,5,cp+'/at/x');integer(c.at.y,0,10,cp+'/at/y');const key=c.at.x+','+c.at.y;if(cells.has(key))add('CELL_OCCUPIED',cp+'/at','Dois componentes na mesma célula.',here);cells.add(key);}
-   const fields={entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:[]))continue;
+   const fields=pipeTypes.includes(c.type)?['turns']:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:[]))continue;
    const props=c.props,ref=(value)=>{id(value,cp+'/props/deliveryId',here);deliveries.add(value);};
    if(c.type==='entry'||c.type==='shop'&&props.facing!==undefined)one(props.facing,FACING,cp+'/props/facing');
    if(c.type==='exit'){if(!Array.isArray(props.objectiveIds)||props.objectiveIds.length>66)add('EXIT_OBJECTIVES_INVALID',cp+'/props/objectiveIds','Objetivos inválidos.',here);if(!plain(props.destination))add('PHASE_DESTINATION_INVALID',cp+'/props/destination','Destino inválido.',here);else{const target=i+1<source.phases.length?source.phases[i+1]?.id:null;if(target?props.destination.kind!=='phase'||props.destination.phaseId!==target:props.destination.kind!=='complete')add('PHASE_DESTINATION_INVALID',cp+'/props/destination','A saída acompanha a ordem das fases.',here);}}
    if(c.type==='crate'){one(props.mobility,['official','push-only'],cp+'/props/mobility');if(props.cargo!==null&&record(props.cargo,['deliveryId','ore'],cp+'/props/cargo')){one(props.cargo.ore,Object.keys(ORE),cp+'/props/cargo/ore');ref(props.cargo.deliveryId);}if(!Array.isArray(props.sockets)||props.sockets.length!==4||props.sockets.some(x=>![null,'bar','ball','spike'].includes(x)))add('VALUE_UNSUPPORTED',cp+'/props/sockets','Configure os quatro encaixes.');if(!Array.isArray(props.magnets)||props.magnets.length>4||new Set(props.magnets).size!==props.magnets.length||props.magnets.some(x=>!Number.isInteger(x)||x<0||x>3))add('VALUE_UNSUPPORTED',cp+'/props/magnets','Lados magnéticos inválidos.');}
    if(c.type==='ore'){one(props.ore,Object.keys(ORE),cp+'/props/ore');ref(props.deliveryId);}
+   if(pipeTypes.includes(c.type))integer(props.turns,0,orientations(c.type)-1,cp+'/props/turns');
    if(c.type==='charger')integer(props.sessions,1,4,cp+'/props/sessions');
    if(c.type==='wreck'){
     integer(props.charge,0,53,cp+'/props/charge');
@@ -60,6 +62,7 @@ export function compileV100Campaign(source){
   const chargers=of('charger').slice(1),wrecks=of('wreck').slice(1);
   if(chargers.length)f.extraChargers=chargers.map(c=>({...c.at,charges:c.props.sessions}));
   if(wrecks.length)f.extraWrecks=wrecks.map(c=>({...c.at,...c.props}));
+  addPipes(f,p.components);
   if(i===source.phases.length-1)f.exit=exit;else f.down=exit;return f;})];
  const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};return {ok:true,issues:[],state};
 }

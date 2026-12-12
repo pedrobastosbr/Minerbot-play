@@ -118,6 +118,12 @@ export function mineOne() {
   return levels;
 }
 
+// A passagem fica depois da entrega.
+const drillPassages = {
+  43: {rows:[3], column:5},
+  47: {rows:[2], column:2},
+  49: {rows:[3,2], column:4},
+};
 // Ten additional rooms, with deliberately clear delivery lanes. The route
 // design is independent of the existing forty maps.
 function extensionFloor(index){
@@ -138,11 +144,18 @@ function extensionFloor(index){
   hazards:[{x:x(2),y:1},{x:x(3),y:8}],
   stationLayoutVersion:2
  });
+ const passage=drillPassages[index+1];
+ if(passage){
+  level.fragile=passage.rows.map(y=>({x:passage.column,y}));
+  for(const y of passage.rows){
+   for(let x=0;x<COLS;x++)level.walls.push({x,y});
+  }
+ }
  level.charges=level.charger?chargeLimit(index):0;
  return level;
 }
 
-// Workshops introduce their equipment at docks, before the next stage.
+// Early workshops and campaign features.
 function applyCampaignFeatures(level,index){
  const number=index+1;
  if(index===0)level.shop={...WORKSHOP};

@@ -1,6 +1,6 @@
 import * as world from './runtime/world.mjs?v=loaded-ore';
 import {MAX_ENERGY} from './runtime/battery.mjs';
-import {configureAuthoringLevels} from './runtime/campaign.mjs?v=17';
+import {configureAuthoringLevels} from './runtime/campaign.mjs?v=19';
 import {compileV100Campaign,V100_PROFILE,V100_TOOLS} from './authoring.mjs';
 export const V100_MAX_COMMANDS=50000;
 const contexts=new WeakMap(),clone=v=>structuredClone(v),canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);

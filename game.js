@@ -1,5 +1,5 @@
 import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=47';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -279,6 +279,9 @@ lampStationImage.src='assets/stations-v2.png';
 const rockImage = new Image();
 rockImage.onload = () => buildFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
+const fragileRockImage = new Image();
+fragileRockImage.onload = () => renderClock.invalidate();
+fragileRockImage.src = 'assets/fragile-rock-v1.png';
 const originalWreck = new Image();
 originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
@@ -679,7 +682,11 @@ function updateTransition(time) {
     const {message,before}=transition;
     transition = null;
     refresh(message);
-    if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
+    if(state.mine===1 && state.floor===39 && before.floor===38){
+      showBoardHint('Use o teletransporte para voltar à Base. Leve o perfurador com 4 cargas para as próximas barreiras.');
+    }else if(state.mine===1 && [42,46,48].includes(state.floor) && current(state).fragile?.length){
+      showBoardHint('Aponte o perfurador para a pedra rachada e avance. A fase 40 tem teletransporte para a Base.');
+    }else if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Una as caixas pelos LEDs verdes. O encaixe quadrado está à venda na oficina.':'Una as caixas pelos LEDs verdes e use o encaixe quadrado para mover o par.');
     }else if(state.mine===1&&state.floor===9&&before.floor===8){
       showBoardHint('Encaixe quadrado à venda na oficina, ao lado do dock.');
@@ -1198,7 +1205,7 @@ function renderLiftFloors() {
       button.type = 'button';
       button.dataset.floor = floor;
       const number = document.createElement('strong');
-      number.textContent = String(floor + 1).padStart(2, '0');
+      number.textContent = floor === 0 ? 'Base' : String(floor + 1).padStart(2, '0');
       button.append(number);
 
       const currentFloor = floor === state.floor;
@@ -1219,7 +1226,7 @@ function renderLiftFloors() {
         description = 'dock desativado';
 
       }
-      button.setAttribute('aria-label', `Andar ${floor + 1}, ${description}`);
+      button.setAttribute('aria-label', `${floor === 0 ? "Base" : "Andar " + (floor + 1)}, ${description}`);
       keys.append(button);
   }
   liftFloors.replaceChildren(keys);
@@ -1287,7 +1294,7 @@ function renderCampaignGuide(){
       `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
       'A partir da fase 11, as estações comuns oferecem uma recarga; docks oferecem duas.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
-      `Fases ${DOCK_FLOORS.map(number).join(', ')} — docks de teletransporte. Ative cada dock ao pisar na plataforma. A viagem custa até 10 LEDs.`,
+      `Fases ${DOCK_FLOORS.slice(1).map(number).join(', ')} — pise no dock e escolha Base. Para voltar, selecione a fase no dock da Base. A viagem custa até 10 LEDs.`,
       `Fases ${phases(level=>level.requiresMagneticDelivery)} — a entrega exige duas caixas unidas pelas faces com LEDs verdes. Use o encaixe quadrado para mover o par.`,
       'Fase 11 — use o encaixe quadrado para puxar a caixa vazia para fora da borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
@@ -1536,12 +1543,9 @@ function drawEnvironment(time,rockAt){
       ctx.translate(x + tile / 2, y + tile / 2);
       ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
-      ctx.drawImage(rockAt?.(p) ?? rockImage, -tile * .49, -tile * .49, tile * .98, tile * .98);
-      if(level.fragile?.some(q=>sameCell(p,q))){
-       ctx.strokeStyle='#daa55b';ctx.lineWidth=tile*.023;
-       ctx.beginPath();ctx.moveTo(-tile*.27,-tile*.23);ctx.lineTo(-tile*.04,0);
-       ctx.lineTo(-tile*.11,tile*.085);ctx.lineTo(tile*.25,tile*.24);ctx.stroke();
-      }
+      const fragile = level.fragile?.some(q=>sameCell(p,q));
+      const rock = fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
+      ctx.drawImage(rock, -tile * .49, -tile * .49, tile * .98, tile * .98);
       ctx.restore();
       continue;
     }

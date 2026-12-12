@@ -189,6 +189,9 @@ lampStationImage.src='assets/stations-v2.png';
 const rockImage = new Image();
 rockImage.onload = () => buildFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
+const fragileRockImage = new Image();
+fragileRockImage.onload = () => renderClock.invalidate();
+fragileRockImage.src = 'assets/fragile-rock-v1.png';
 const originalWreck = new Image();
 originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
@@ -1465,12 +1468,9 @@ function drawEnvironment(time,rockAt){
       ctx.translate(x + tile / 2, y + tile / 2);
       ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
-      ctx.drawImage(rockAt?.(p) ?? rockImage, -tile * .49, -tile * .49, tile * .98, tile * .98);
-      if(level.fragile?.some(q=>sameCell(p,q))){
-       ctx.strokeStyle='#daa55b';ctx.lineWidth=tile*.023;
-       ctx.beginPath();ctx.moveTo(-tile*.27,-tile*.23);ctx.lineTo(-tile*.04,0);
-       ctx.lineTo(-tile*.11,tile*.085);ctx.lineTo(tile*.25,tile*.24);ctx.stroke();
-      }
+      const fragile = level.fragile?.some(q=>sameCell(p,q));
+      const rock = fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
+      ctx.drawImage(rock, -tile * .49, -tile * .49, tile * .98, tile * .98);
       ctx.restore();
       continue;
     }

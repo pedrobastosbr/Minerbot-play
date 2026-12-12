@@ -1,4 +1,4 @@
-import { mineOne, STATIONS } from './campaign.mjs?v=17';
+import { mineOne, STATIONS } from './campaign.mjs?v=19';
 import { initialEquipment } from './equipment.mjs?v=8';
 import { defineCampaign } from './engine/session.mjs?v=1';
 

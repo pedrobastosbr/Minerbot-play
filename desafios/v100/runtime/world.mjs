@@ -1,9 +1,9 @@
 import {restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
 import {createSession} from './engine/session.mjs?v=1';
-import {officialCampaignDefinition} from './official-campaign.mjs?v=1';
+import {officialCampaignDefinition} from './official-campaign.mjs?v=3';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
-import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle,chargeLimit} from './campaign.mjs?v=17';
-export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=17';
+import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle,chargeLimit} from './campaign.mjs?v=19';
+export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS} from './campaign.mjs?v=19';
 
 export function newGame(){
  return createSession(officialCampaignDefinition()).state;
@@ -49,6 +49,20 @@ export function restoreGame(save){
   old.docks=Array.isArray(old.docks)?[...new Set(old.docks.filter(floor=>DOCK_FLOORS.includes(floor)))].sort((a,b)=>a-b):[];
   const campaign=old.mine===1&&old.floors.some(level=>level.stationLayoutVersion!==2)?mineOne():[];
   if(old.mine===1)for(const [index,level] of old.floors.entries()){
+   // Remove only the temporary workshops from the previous campaign layout.
+   if([42,46,48].includes(index) && level.fragile && level.shop &&
+      !officialCampaignDefinition().phases[index]?.initialState.shop) delete level.shop;
+   // Only untouched, locked rooms can receive a barrier in an existing save.
+   if(index>old.floor && index>old.unlocked && !level.shop && !level.actions &&
+      !level.tools?.length && !level.lastAttempt && !level.fragile){
+    const fresh=officialCampaignDefinition().phases[index]?.initialState;
+    if(fresh?.fragile?.length && level.crates.length===fresh.crates.length &&
+       level.crates.every((c,i)=>!c.empty&&!c.transferred&&!c.linked&&!old.paid.includes(c.id)&&
+         c.id===fresh.crates[i].id&&sameCell(c,fresh.crates[i]))){
+     level.walls=structuredClone(fresh.walls);
+     level.fragile=structuredClone(fresh.fragile);
+    }
+   }
    if(index===9){
     level.shop={...WORKSHOP_10};
     level.walls=level.walls.filter(p=>!sameCell(p,level.shop));

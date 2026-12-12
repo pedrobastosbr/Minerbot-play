@@ -3,8 +3,11 @@ import {TOOLS,toolCapacity} from './runtime/equipment.mjs';
 import {CRATE_SOCKETS} from './runtime/battery.mjs';
 import {newGame} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
-export const V100_TYPES=['entry','exit','collector','crate','wall','charger','hazard',...pipeTypes,'wreck','shop','dock','ore','fragile','tool'];
-export const V100_LABELS={entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',pipe:'Cano reto',elbow:'Curva 90°',rupture:'Cano com choque',wreck:'Robô avariado',shop:'Oficina',dock:'Dock / elevador',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta'};
+export const ROCK_TYPES=['wall','fragile'];
+export const PHASE_THEMES={classic:'Clássico',vegetation:'Vegetação'};
+export const VEGETATION_TYPES=['fern','sprout','ivy','moss'];
+export const V100_TYPES=['entry','exit','collector','crate','wall','charger','hazard',...pipeTypes,'wreck','shop','dock','ore','fragile','tool',...VEGETATION_TYPES];
+export const V100_LABELS={entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',pipe:'Cano reto',elbow:'Curva 90°',rupture:'Cano com choque',wreck:'Robô avariado',shop:'Oficina',dock:'Dock / elevador',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta',fern:'Samambaia',sprout:'Broto',ivy:'Hera',moss:'Musgo'};
 export const WRECK_MODELS={original:'Original',crushed:'Amassado',burnt:'Queimado'};
 export const V100_TOOLS=Object.keys(TOOLS);
 export const V100_TOOL_LABELS=Object.fromEntries(Object.entries(TOOLS).map(([k,v])=>[k,v.name]));
@@ -13,7 +16,7 @@ export const officialBase=()=>({...structuredClone(baseline.floors[0]),dock:{x:1
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const FACING=['north','east','south','west'],ORE={bronze:'B',silver:'S',gold:'G'};
-export function defaultV100Props(type){if(pipeTypes.includes(type))return {turns:0};return structuredClone({entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'official',cargo:null,sockets:[...CRATE_SOCKETS],magnets:[]},wall:{},charger:{sessions:1},hazard:{},wreck:{charge:22},shop:{facing:'east'},dock:{},ore:{ore:'silver',deliveryId:'unassigned'},fragile:{},tool:{tool:'magnet',uses:1}}[type]);}
+export function defaultV100Props(type){if(pipeTypes.includes(type))return {turns:0};if(VEGETATION_TYPES.includes(type))return {};return structuredClone({entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'official',cargo:null,sockets:[...CRATE_SOCKETS],magnets:[]},wall:{},charger:{sessions:1},hazard:{},wreck:{charge:22},shop:{facing:'east'},dock:{},ore:{ore:'silver',deliveryId:'unassigned'},fragile:{},tool:{tool:'magnet',uses:1}}[type]);}
 export function validateV100Campaign(source){
  const issues=[],add=(code,path,message,extra={})=>{if(issues.length<100)issues.push({code,severity:'error',path,message,...extra});},record=(v,keys,path,optional=[])=>{if(!plain(v)){add('OBJECT_REQUIRED',path,'Objeto de dados obrigatório.');return false;}for(const k of keys)if(!Object.hasOwn(v,k))add('FIELD_REQUIRED',path+'/'+k,'Campo obrigatório.');for(const k of Object.keys(v))if(!keys.includes(k)&&!optional.includes(k))add('FIELD_UNKNOWN',path+'/'+k,'Campo não permitido.');return true;},one=(v,a,path)=>{if(!a.includes(v))add('VALUE_UNSUPPORTED',path,'Valor não suportado.');},text=(v,min,max,path)=>{if(typeof v!=='string'||[...v].length<min||[...v].length>max)add('STRING_INVALID',path,'Texto fora dos limites.');},integer=(v,min,max,path)=>{if(!Number.isInteger(v)||v<min||v>max)add('VALUE_UNSUPPORTED',path,'Número fora dos limites.');};
  try{
@@ -25,13 +28,16 @@ export function validateV100Campaign(source){
  if(!Array.isArray(source.phases)||source.phases.length<1||source.phases.length>49){add('ARRAY_LIMIT','/phases','Use de 1 a 49 fases além da Base oficial.');return {ok:false,issues};}
  for(const [i,p]of source.phases.entries()){
   const path='/phases/'+i,ctx={phaseId:p?.id};if(!record(p,['id','name','grid','components','objectives'],path,['environment']))continue;id(p.id,path+'/id',ctx);text(p.name,1,80,path+'/name');if(record(p.grid,['columns','rows'],path+'/grid')){one(p.grid.columns,[6],path+'/grid/columns');one(p.grid.rows,[11],path+'/grid/rows');}
-  if(p.environment!==undefined&&record(p.environment,['dark','requiresMagneticDelivery'],path+'/environment'))for(const k of ['dark','requiresMagneticDelivery'])if(typeof p.environment[k]!=='boolean')add('VALUE_UNSUPPORTED',path+'/environment/'+k,'Use verdadeiro ou falso.');
+  if(p.environment!==undefined&&record(p.environment,['dark','requiresMagneticDelivery'],path+'/environment',['theme'])){
+   if(p.environment.theme!==undefined)one(p.environment.theme,Object.keys(PHASE_THEMES),path+'/environment/theme');
+   for(const k of ['dark','requiresMagneticDelivery'])if(typeof p.environment[k]!=='boolean')add('VALUE_UNSUPPORTED',path+'/environment/'+k,'Use verdadeiro ou falso.');
+  }
   if(!Array.isArray(p.components)||p.components.length>66||!Array.isArray(p.objectives)||p.objectives.length>66){add('ARRAY_LIMIT',path,'Limite de componentes ou objetivos.');continue;}
   const cells=new Set(),deliveries=new Set();
   for(const [j,c]of p.components.entries()){
    const cp=path+'/components/'+j,here={...ctx,componentId:c?.id,cell:c?.at};if(!record(c,['id','type','at','props'],cp))continue;id(c.id,cp+'/id',here);one(c.type,V100_TYPES,cp+'/type');
    if(record(c.at,['x','y'],cp+'/at')){integer(c.at.x,0,5,cp+'/at/x');integer(c.at.y,0,10,cp+'/at/y');const key=c.at.x+','+c.at.y;if(cells.has(key))add('CELL_OCCUPIED',cp+'/at','Dois componentes na mesma célula.',here);cells.add(key);}
-   const fields=pipeTypes.includes(c.type)?['turns']:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:[]))continue;
+   const fields=pipeTypes.includes(c.type)?['turns']:VEGETATION_TYPES.includes(c.type)?[]:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:ROCK_TYPES.includes(c.type)?['rotation']:[]))continue;
    const props=c.props,ref=(value)=>{id(value,cp+'/props/deliveryId',here);deliveries.add(value);};
    if(c.type==='entry'||c.type==='shop'&&props.facing!==undefined)one(props.facing,FACING,cp+'/props/facing');
    if(c.type==='exit'){if(!Array.isArray(props.objectiveIds)||props.objectiveIds.length>66)add('EXIT_OBJECTIVES_INVALID',cp+'/props/objectiveIds','Objetivos inválidos.',here);if(!plain(props.destination))add('PHASE_DESTINATION_INVALID',cp+'/props/destination','Destino inválido.',here);else{const target=i+1<source.phases.length?source.phases[i+1]?.id:null;if(target?props.destination.kind!=='phase'||props.destination.phaseId!==target:props.destination.kind!=='complete')add('PHASE_DESTINATION_INVALID',cp+'/props/destination','A saída acompanha a ordem das fases.',here);}}
@@ -44,6 +50,7 @@ export function validateV100Campaign(source){
     if(props.model!==undefined)one(props.model,Object.keys(WRECK_MODELS),cp+'/props/model');
     if(props.rotation!==undefined)one(props.rotation,[0,90,180,270],cp+'/props/rotation');
    }
+   if(ROCK_TYPES.includes(c.type)&&props.rotation!==undefined)one(props.rotation,[0,90,180,270],cp+'/props/rotation');
    if(c.type==='tool'){one(props.tool,V100_TOOLS,cp+'/props/tool');integer(props.uses,0,toolCapacity(props.tool),cp+'/props/uses');}
    if(c.type==='shop'){const [dx,dy]=({north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]})[props.facing??'east']??[1,0];if(c.at.x+dx<0||c.at.x+dx>5||c.at.y+dy<0||c.at.y+dy>10)add('CELL_OUT_OF_BOUNDS',cp+'/at','A entrada da oficina precisa ficar dentro da grade. Gire a oficina ou mude sua posição.',here);}
   }
@@ -57,12 +64,17 @@ export function validateV100Campaign(source){
 }
 export function compileV100Campaign(source){
  const validation=validateV100Campaign(source);if(!validation.ok)return validation;
- const floors=[officialBase(),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+2).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...(of('shop')[0].props.facing!==undefined?{facing:of('shop')[0].props.facing}:{})}:undefined,dock:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').map(c=>({...c.at,ore:ORE[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,ore:ORE[c.props.cargo?.ore??'bronze'],value:c.props.cargo?{bronze:15,silver:25,gold:40}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
+ const floors=[officialBase(),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+2).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...(of('shop')[0].props.facing!==undefined?{facing:of('shop')[0].props.facing}:{})}:undefined,dock:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').map(c=>({...c.at,ore:ORE[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,ore:ORE[c.props.cargo?.ore??'bronze'],value:c.props.cargo?{bronze:15,silver:25,gold:40}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
   // Preserve the original shape for single-device campaigns and their proofs.
   const chargers=of('charger').slice(1),wrecks=of('wreck').slice(1);
   if(chargers.length)f.extraChargers=chargers.map(c=>({...c.at,charges:c.props.sessions}));
   if(wrecks.length)f.extraWrecks=wrecks.map(c=>({...c.at,...c.props}));
   addPipes(f,p.components);
+  if(props.theme==='vegetation'){
+    f.theme=props.theme;
+    f.plants=p.components.filter(c=>VEGETATION_TYPES.includes(c.type))
+      .map(c=>({...c.at,sprite:VEGETATION_TYPES.indexOf(c.type)}));
+  }
   if(i===source.phases.length-1)f.exit=exit;else f.down=exit;return f;})];
  const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};return {ok:true,issues:[],state};
 }

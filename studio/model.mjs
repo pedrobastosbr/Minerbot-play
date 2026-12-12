@@ -1,5 +1,5 @@
 import {pipeTypes,bestRotation} from '../desafios/v100/pipes.mjs';
-import {V100_PROFILE,V100_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -94,7 +94,9 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   }else if(cmd.type==='rename-phase'){
    if(!p||typeof cmd.name!=='string'||[...cmd.name].length<1||[...cmd.name].length>80)return fail('Use um nome de 1 a 80 caracteres.');p.name=cmd.name;
   }else if(cmd.type==='place'){
+   if(VEGETATION_TYPES.includes(cmd.componentType)&&p?.environment?.theme!=='vegetation')return fail('Escolha o tema Vegetação para colocar esta peça.');
    if(!p||!(next.profile===V100_PROFILE?V100_TYPES:TYPES).includes(cmd.componentType))return fail('Componente indisponível.');
+   if(cmd.ore!==undefined&&(cmd.componentType!=='ore'||!['bronze','silver','gold'].includes(cmd.ore)))return fail('Minério indisponível.');
    if(cmd.toolType!==undefined&&(next.profile!==V100_PROFILE||cmd.componentType!=='tool'||!V100_TOOLS.includes(cmd.toolType)))return fail('Ferramenta indisponível.');
    const existing=['entry','exit','collector'].includes(cmd.componentType)?p.components.find(c=>c.type===cmd.componentType):null;
    if(!free(cmd.x,cmd.y,existing?.id))return fail('Escolha uma célula livre na grade.');
@@ -107,7 +109,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
     props.model=cmd.model;
    }
    if(type==='tool'&&cmd.toolType!==undefined)Object.assign(props,{tool:cmd.toolType,uses:cmd.toolType==='magnet'?1:5});
-    if(type==='crate')props.mobility='push-only';if(type==='ore')props.deliveryId=allocate(next,'delivery');const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);
+    if(type==='crate')props.mobility='push-only';if(type==='ore'){props.deliveryId=allocate(next,'delivery');if(cmd.ore!==undefined)props.ore=cmd.ore;}const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);
     if(type==='ore')ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
     if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
    }
@@ -148,12 +150,33 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(!(node?.type==='entry'||next.profile===V100_PROFILE&&node?.type==='shop')||!['north','east','south','west'].includes(cmd.facing))return fail('Orientação inválida.');node.props.facing=cmd.facing;
   }else if(cmd.type==='sessions'){
    if(node?.type!=='charger'||!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');node.props.sessions=cmd.sessions;
+  }else if(cmd.type==='property'&&ROCK_TYPES.includes(node?.type)&&cmd.key==='rotation'){
+   if(next.profile!==V100_PROFILE||![0,90,180,270].includes(cmd.value))return fail('Rotação inválida.');
+   if(cmd.value)node.props.rotation=cmd.value;
+   else delete node.props.rotation;
   }else if(cmd.type==='property'&&node?.type==='wreck'&&['model','rotation'].includes(cmd.key)){
    if(next.profile!==V100_PROFILE)return fail('Componente indisponível.');
    node.props[cmd.key]=cmd.value;
    if(!validDraft(next,validate))return fail('Modelo ou rotação inválidos.');
   }else if(cmd.type==='property'){
    if(next.profile!==V100_PROFILE||!node||!['mobility','sockets','magnets','charge','tool','uses','ore','turns'].includes(cmd.key)||!Object.hasOwn(node.props,cmd.key))return fail('Propriedade indisponível.');node.props[cmd.key]=clone(cmd.value);if(['magnets','sockets'].includes(cmd.key)&&!Array.isArray(cmd.value))return fail('Configure os lados do carrinho.');if(node.type==='crate'&&cmd.key==='magnets')for(const side of node.props.magnets)node.props.sockets[side]=null;if(node.type==='crate'&&cmd.key==='sockets')node.props.magnets=node.props.magnets.filter(side=>node.props.sockets[side]===null);if(node.type==='tool'&&cmd.key==='tool')node.props.uses=cmd.value==='magnet'?1:5;if(!validDraft(next,validate))return fail('Valor incompatível com a versão 100.');
+  }else if(cmd.type==='variant'){
+   if(next.profile!==V100_PROFILE||!node)return fail('Componente indisponível.');
+   const pipe=pipeTypes.includes(node.type)&&pipeTypes.includes(cmd.value);
+   const plant=p.environment?.theme==='vegetation'&&VEGETATION_TYPES.includes(node.type)&&VEGETATION_TYPES.includes(cmd.value);
+   const rock=ROCK_TYPES.includes(node.type)&&ROCK_TYPES.includes(cmd.value);
+   if(!pipe&&!plant&&!rock)return fail('Variante indisponível.');
+   if(node.type===cmd.value)return {ok:true};
+   const props=defaultV100Props(cmd.value);
+   if(rock&&node.props.rotation)props.rotation=node.props.rotation;
+   if(pipe)props.turns=bestRotation(p.components,cmd.value,node.at);
+   node.type=cmd.value;
+   node.props=props;
+  }else if(cmd.type==='theme'){
+   if(next.profile!==V100_PROFILE||!p||!Object.hasOwn(PHASE_THEMES,cmd.value))return fail('Tema indisponível.');
+   p.environment??={dark:false,requiresMagneticDelivery:false};
+   if(cmd.value==='classic')delete p.environment.theme;
+   else p.environment.theme=cmd.value;
   }else if(cmd.type==='environment'){
    if(next.profile!==V100_PROFILE||!p||!['dark','requiresMagneticDelivery'].includes(cmd.key)||typeof cmd.value!=='boolean')return fail('Ambiente inválido.');p.environment??={dark:false,requiresMagneticDelivery:false};p.environment[cmd.key]=cmd.value;
   }else return fail('Comando de edição desconhecido.');

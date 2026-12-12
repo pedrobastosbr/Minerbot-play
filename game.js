@@ -194,7 +194,8 @@ function updateBattery() {
   count.classList.toggle('on-reserve',level.onReserve);
   document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
   if (!batteryReady) return;
-  const artKey = [level.greenOff,level.amberOff,level.reserveOff,level.redOn,level.onReserve].join(':');
+  const dimCenter = !level.redOn || level.onReserve || reservePulseStarted!==null;
+  const artKey = [level.greenOff,level.amberOff,level.reserveOff,dimCenter].join(':');
   if (artKey===batteryArtKey) return;
   batteryArtKey=artKey;
   batteryCtx.clearRect(0, 0, 1024, 1024);
@@ -205,7 +206,7 @@ function updateBattery() {
   for (let i = 0; i < level.greenOff; i++) darkenLed(i, 277, 397);
   for (let i = 0; i < level.amberOff; i++) darkenLed(i, 191, 280);
   drawReserveLeds(level.reserveOff);
-  if (!level.redOn || level.onReserve) {
+  if (dimCenter) {
     batteryCtx.beginPath();batteryCtx.arc(512, 512, 119, 0, Math.PI * 2);
     batteryCtx.save();batteryCtx.clip();
     batteryCtx.drawImage(dimCenterArt,0,0);
@@ -1543,7 +1544,7 @@ function drawEnvironment(time,rockAt){
     if (rockImage.naturalWidth) {
       ctx.save();
       ctx.translate(x + tile / 2, y + tile / 2);
-      ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18);
+      ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18 + (p.rotation ?? 0) * Math.PI / 180);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
       const fragile = level.fragile?.some(q=>sameCell(p,q));
       const rock = fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
@@ -2532,8 +2533,10 @@ function frame(time) {
   updateGamepad(time);
   const audible=!document.hidden&&ready&&!state.over&&!transition&&!mineArrival;
   const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
+  const alertChanged=reserve!==(reservePulseStarted!==null);
   reservePulseStarted=reserve?(reservePulseStarted??time):null;
   const reservePulse=reserve ? reserveAlertPulse(time-reservePulseStarted):null;
+  if(alertChanged)updateBattery();
   updateSoundscape({
     powered:audible,
     reservePulse,
@@ -2635,7 +2638,7 @@ function frame(time) {
       // Replace the baked-in battery with its current LED state.
       ctx.fillStyle = '#25221b';ctx.beginPath();ctx.arc(0, -tile * .017, tile * .237, 0, Math.PI * 2);ctx.fill();
       ctx.drawImage(batterySurface, -tile * .275, -tile * .292, tile * .55, tile * .55);
-      if(reservePulse!==null&&batteryLevel(state.moves).onReserve)drawReservePulse(reservePulse);
+      if(reservePulse!==null)drawReservePulse(reservePulse);
       else if(!state.over&&batteryLevel(energyTransfer?.displayMoves??state.moves).onReserve)drawReservePulse(1);
     }
     ctx.restore();
@@ -2656,7 +2659,7 @@ function activeAnimation(time){
   const level=current(state);
   return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
     mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
-    (!state.over&&batteryLevel(state.moves).onReserve)||
+    reservePulseStarted!==null||
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||contactDust!==null||time-shockStarted<440||
     time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||

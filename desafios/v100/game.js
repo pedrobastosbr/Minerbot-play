@@ -1417,7 +1417,7 @@ function liftEase(elapsed, start, duration) {
   const progress = Math.max(0, Math.min(1, (elapsed - start) / duration));
   return progress * progress * (3 - 2 * progress);
 }
-function drawEnvironment(time){
+function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
   if (hasLift(state)) drawDock(time);
@@ -1455,7 +1455,7 @@ function drawEnvironment(time){
       ctx.translate(x + tile / 2, y + tile / 2);
       ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
-      ctx.drawImage(rockImage, -tile * .49, -tile * .49, tile * .98, tile * .98);
+      ctx.drawImage(rockAt?.(p) ?? rockImage, -tile * .49, -tile * .49, tile * .98, tile * .98);
       if(level.fragile?.some(q=>sameCell(p,q))){
        ctx.strokeStyle='#daa55b';ctx.lineWidth=tile*.023;
        ctx.beginPath();ctx.moveTo(-tile*.27,-tile*.23);ctx.lineTo(-tile*.04,0);

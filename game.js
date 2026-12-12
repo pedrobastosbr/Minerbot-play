@@ -15,6 +15,97 @@ const floorImage = new Image();
 let floorReady = false;
 floorImage.onload = () => {floorReady = true;buildFloor();};
 floorImage.src = 'assets/mine-floor-v2.png';
+const cavePlants = new Image();
+cavePlants.onload = () => buildFloor();
+const mossFloor = new Image();
+mossFloor.onload = () => buildFloor();
+const mossRock = new Image();
+// Fases da Mina 1, numeradas como no seletor. O atlas 2×2 usa centros e tamanhos em casas.
+const fern = 0, sprout = 1, ivy = 2, moss = 3;
+const natureFloors = {
+  8: {
+    rocks: [{x:0,y:1}, {x:2,y:2}, {x:4,y:5}, {x:2,y:10}],
+    plants: [
+      [fern, 1.16, .6, .76], [sprout, 1.48, .82, .4],
+      [ivy, .47, 2.27, .78], [moss, 1.96, 2.9, .63],
+      [fern, 5.48, .47, .72], [ivy, 5.67, 4.72, .77],
+      [fern, 4.01, 5.65, .66], [sprout, 3.78, 5.91, .38],
+      [moss, .38, 6.19, .63], [fern, .58, 6.4, .7],
+      [ivy, 1.8, 10.45, .79], [sprout, 3.14, 10.61, .46],
+      [moss, 5.31, 9.95, .73], [fern, 5.54, 10.21, .76],
+    ],
+  },
+  10: {
+    rocks: [{x:4,y:2}, {x:5,y:3}, {x:4,y:6}, {x:1,y:9}],
+    plants: [
+      [fern, .47, .6, .8], [moss, .81, .82, .57],
+      [ivy, .33, 1.36, .66], [sprout, 5.55, .48, .52],
+      [moss, 4.14, 1.92, .59], [fern, 4.48, 1.88, .71],
+      [ivy, 5.59, 2.72, .78], [sprout, 3.86, 6.31, .49],
+      [fern, 4.12, 8.08, .69], [moss, 4.47, 8.12, .49],
+      [ivy, .83, 9.91, .71], [fern, 1.9, 10.53, .62],
+      [moss, 5.41, 10.38, .72], [sprout, 5.12, 10.58, .45],
+    ],
+  },
+  12: {
+    rocks: [{x:1,y:2}, {x:3,y:4}, {x:0,y:5}],
+    plants: [
+      [ivy, .51, .71, .83], [sprout, .87, 1.05, .39],
+      [fern, 1.04, 2.91, .63], [moss, 1.36, 3.06, .43],
+      [moss, 5.19, .82, .61], [fern, 5.47, .62, .69],
+      [ivy, 5.67, 3.86, .69], [sprout, 4.08, 4.87, .46],
+      [moss, .57, 6.1, .76], [fern, .4, 6.28, .8],
+      [sprout, .82, 6.44, .35], [fern, 5.6, 7.74, .64],
+      [ivy, .46, 10.23, .76], [moss, 4.98, 10.56, .73],
+      [sprout, 5.33, 10.41, .57],
+    ],
+  },
+  14: {
+    rocks: [{x:5,y:0}, {x:1,y:2}, {x:5,y:3}, {x:0,y:5}, {x:2,y:7}, {x:3,y:8}],
+    plants: [
+      [ivy, .57, .54, .87], [sprout, .88, .97, .44],
+      [fern, 3.93, .43, .63], [moss, .94, 2.65, .57],
+      [fern, .72, 2.91, .77], [sprout, 1.21, 4.08, .45],
+      [ivy, 5.64, 2.49, .76], [fern, 5.12, 4.67, .69], [sprout, 5.42, 4.89, .39],
+      [moss, .46, 4.94, .7], [fern, .42, 7.16, .74],
+      [sprout, 2.09, 8.04, .47], [ivy, 4.23, 7.43, .76],
+      [moss, .81, 10.49, .69], [fern, .49, 10.33, .74],
+      [sprout, 5.59, 10.44, .53],
+    ],
+  },
+  16: {
+    rocks: [{x:0,y:0}, {x:4,y:0}, {x:2,y:3}, {x:5,y:5}, {x:3,y:9}, {x:0,y:10}],
+    plants: [
+      [moss, 1.12, .43, .64], [fern, 1.46, .62, .73],
+      [ivy, .44, 1.29, .71], [fern, 5.48, 1.15, .73],
+      [sprout, 5.16, 1.38, .43], [ivy, 1.85, 3.27, .66],
+      [moss, 5.47, 4.89, .69], [fern, 5.23, 4.67, .78],
+      [sprout, .46, 6.48, .52], [ivy, .72, 9.73, .79],
+      [fern, 3.91, 10.12, .68], [moss, 3.59, 10.17, .57],
+      [ivy, 5.54, 10.36, .75],
+    ],
+  },
+  17: {
+    bareFloor: true,
+    rocks: [{x:0,y:2}, {x:4,y:6}],
+    plants: [
+      [fern, .56, 1.94, .68], [moss, .91, 1.83, .46],
+      [ivy, 5.55, 2.99, .65], [sprout, 1.04, 5.92, .44],
+      [fern, 4.96, 6.93, .6], [ivy, .77, 10.15, .65],
+    ],
+  },
+  18: {
+    bareFloor: true,
+    rocks: [{x:3,y:4}],
+    plants: [
+      [ivy, .91, .82, .66], [fern, 5.48, 3.65, .62],
+      [sprout, 4.08, 4.83, .42], [moss, 1.95, 10.13, .56],
+    ],
+  },
+};
+function currentNature() {
+  return state.mine === 1 ? natureFloors[state.floor + 1] : undefined;
+}
 const baseFloorImage = new Image();
 baseFloorImage.onload = () => buildFloor();
 baseFloorImage.src = 'assets/base-warehouse-v2.png';
@@ -263,7 +354,15 @@ function buildFloor() {
   const base=state.mine===1&&state.floor===0;
   ground.fillStyle = base ? '#3f3c36' : '#38312b';
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
-  const terrain=base?baseFloorImage:floorImage;
+  const nature = currentNature();
+  const useMossFloor = nature && !nature.bareFloor;
+  if (useMossFloor && !mossFloor.src) mossFloor.src = 'assets/moss-floor.png';
+  if (nature && !cavePlants.src) {
+    mossRock.src = 'assets/moss-rock.png';
+    cavePlants.src = 'assets/cave-plants.png';
+  }
+  const terrain = base ? baseFloorImage :
+    (useMossFloor && mossFloor.naturalWidth ? mossFloor : floorImage);
   if (base && terrain.naturalWidth) {
     // Sample the concrete interior; the old paint layout is outside this crop.
     if(mainView.hasAttribute('data-phone-bleed')){
@@ -286,6 +385,13 @@ function buildFloor() {
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
 
   const level = current(state);
+  if (nature && cavePlants.naturalWidth) {
+    const side = cavePlants.naturalWidth / 2;
+    for (const [plant, x, y, size] of nature.plants) {
+      ground.drawImage(cavePlants, plant % 2 * side, Math.floor(plant / 2) * side, side, side,
+        (x - size / 2) * tile, (y - size / 2) * tile, size * tile, size * tile);
+    }
+  }
   if(base)drawBaseArchitecture(ground,level);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
@@ -1386,7 +1492,7 @@ function liftEase(elapsed, start, duration) {
   const progress = Math.max(0, Math.min(1, (elapsed - start) / duration));
   return progress * progress * (3 - 2 * progress);
 }
-function drawEnvironment(time){
+function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
   if (hasLift(state)) drawDock(time);
@@ -1424,7 +1530,7 @@ function drawEnvironment(time){
       ctx.translate(x + tile / 2, y + tile / 2);
       ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
-      ctx.drawImage(rockImage, -tile * .49, -tile * .49, tile * .98, tile * .98);
+      ctx.drawImage(rockAt?.(p) ?? rockImage, -tile * .49, -tile * .49, tile * .98, tile * .98);
       if(level.fragile?.some(q=>sameCell(p,q))){
        ctx.strokeStyle='#daa55b';ctx.lineWidth=tile*.023;
        ctx.beginPath();ctx.moveTo(-tile*.27,-tile*.23);ctx.lineTo(-tile*.04,0);
@@ -2438,7 +2544,10 @@ function frame(time) {
   }
   ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
-  drawEnvironment(time);
+  const nature = currentNature();
+  drawEnvironment(time, nature && mossRock.naturalWidth
+    ? p => nature.rocks.some(q => sameCell(p,q)) ? mossRock : rockImage
+    : undefined);
   drawWreck(time);
   const groundEntries=current(state).tools??[];
   for(const entry of groundVisuals.keys())if(!groundEntries.includes(entry))groundVisuals.delete(entry);

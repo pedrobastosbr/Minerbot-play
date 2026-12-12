@@ -1417,9 +1417,8 @@ function liftEase(elapsed, start, duration) {
   const progress = Math.max(0, Math.min(1, (elapsed - start) / duration));
   return progress * progress * (3 - 2 * progress);
 }
-function drawEnvironment(time){
+function drawEnvironment(time,level=current(state)){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
-  const level = current(state);
   if (hasLift(state)) drawDock(time);
   if (hasUpHatch(state)) drawHatch(level.up,true,1);
   if (hasDownHatch(state)) {

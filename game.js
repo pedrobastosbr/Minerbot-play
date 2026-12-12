@@ -5,6 +5,7 @@ import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
 import {RenderClock,renderPixelRatio} from './render-clock.mjs?v=1';
 
+const conduitTest = location.pathname==='/conduites.html' ? await import('./conduites.mjs') : null;
 const canvas = document.querySelector('#board');
 const ctx = canvas.getContext('2d');
 const arena = document.querySelector('#arena');
@@ -130,8 +131,11 @@ batteryImage.onload = () => {
 };
 batteryImage.onerror = () => {status.textContent = 'Não foi possível carregar a bateria. Recarregue a página.';};
 batteryImage.src = 'assets/battery.png';
-let state = newGame();
-try {
+let state = conduitTest ? conduitTest.createTest(newGame) : newGame();
+if(conduitTest){
+  document.title='Minerbot · Teste de conduítes';
+  for(const id of ['open-phases','open-progression'])document.getElementById(id).hidden=true;
+}else try {
   const saved = JSON.parse(localStorage.getItem('minerbot-operation-v1'));
   if (saved) state = restoreGame(saved);
 } catch { /* Storage may be unavailable in a private browser session. */ }
@@ -535,7 +539,8 @@ function refresh(message){
     }
   }
   updateLabel();updateBattery();
-  try {localStorage.setItem('minerbot-operation-v1',JSON.stringify({version:4,state}));} catch { /* Play continues without saved progress. */ }
+  if(!conduitTest)try {localStorage.setItem('minerbot-operation-v1',JSON.stringify({version:4,state}));} catch { /* Play continues without saved progress. */ }
+  if(conduitTest && state.completed)showBoardHint('Fase concluída! Use ↺ para jogar de novo.');
   if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
@@ -602,7 +607,19 @@ function updateTransition(time) {
   const rise = liftEase(elapsed, 90, 700);
   return {x:state.x,y:state.y,scale:.07 + .93 * rise,alpha:rise,fade:1 - liftEase(elapsed,0,220)};
 }
+const drainConduit=conduitTest?.createDrain();
+function updateConduit(){
+  if(!drainConduit)return;
+  const now=performance.now();
+  const paused=orientationBlocked || document.hidden || Boolean(document.querySelector('dialog[open]'));
+  const lost=drainConduit(state,now,paused);
+  if(!lost)return;
+  shockStarted=now;
+  playSound('surge');
+  refresh(state.over?'Bateria esgotada.':`Choque! −${lost} LED. Restam ${MAX_ENERGY-state.moves}.`);
+}
 function move(dx,dy){
+  updateConduit();
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
@@ -671,6 +688,7 @@ function move(dx,dy){
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
   const shocked=moved&&level.hazards.some(point=>sameCell(state,point));
+  if(moved)updateConduit();
   if(shocked){shockStarted=performance.now();playSound('surge');}
   if (moved && !state.over && (salvaged || canCharge(state))) {
     const consumed=level.hazards.some(p=>sameCell(p,state))?2:1;
@@ -1235,6 +1253,7 @@ const gameOverOverlay=document.querySelector('#game-over');
 document.querySelector('#reset-phase').addEventListener('click',()=>{
   transition=null;cancelLiftDelay();pointer=null;
   let brokenTool;
+  if(conduitTest)return restart();
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
   gameOverStarted=null;gameOverOverlay.hidden=true;
   phaseDialog.close();overDialog.close();dialog.close();
@@ -1258,7 +1277,7 @@ function restart(){
   setFloatingMenu(false);
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
   tracks.angle=tracks.heading=tracks.roll=0;
-  state=newGame();overDialog.close();dialog.close();syncVisuals();buildFloor();
+  state=conduitTest?conduitTest.createTest(newGame):newGame();overDialog.close();dialog.close();syncVisuals();buildFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
@@ -1386,9 +1405,8 @@ function liftEase(elapsed, start, duration) {
   const progress = Math.max(0, Math.min(1, (elapsed - start) / duration));
   return progress * progress * (3 - 2 * progress);
 }
-function drawEnvironment(time){
+function drawEnvironment(time,level=current(state)){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
-  const level = current(state);
   if (hasLift(state)) drawDock(time);
   if (hasUpHatch(state)) drawHatch(level.up,true,1);
   if (hasDownHatch(state)) {
@@ -2438,7 +2456,10 @@ function frame(time) {
   }
   ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
-  drawEnvironment(time);
+  if(conduitTest && pipeStraight.naturalWidth && pipeElbow.naturalWidth){
+    drawEnvironment(time,{...current(state),walls:[],hazards:[]});
+    conduitTest.draw(ctx,pipeStraight,pipeElbow,tile,time);
+  }else drawEnvironment(time);
   drawWreck(time);
   const groundEntries=current(state).tools??[];
   for(const entry of groundVisuals.keys())if(!groundEntries.includes(entry))groundVisuals.delete(entry);
@@ -2530,6 +2551,7 @@ function activeAnimation(time){
 function renderLoop(time){
   frameRequest=null;
   if(document.hidden)return;
+  updateConduit();
   const phone=phonePortrait();
   if(!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
@@ -2538,6 +2560,7 @@ function startRenderLoop(){
   if(frameRequest===null&&!document.hidden)frameRequest=requestAnimationFrame(renderLoop);
 }
 function stopRenderLoop(){
+  drainConduit?.(state,performance.now(),true);
   if(frameRequest!==null)cancelAnimationFrame(frameRequest);
   frameRequest=null;
   renderClock.invalidate();

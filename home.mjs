@@ -2,10 +2,20 @@ import {communityRequest,readPlayed,hasCommunitySave,missionURL,orderCommunityMi
 const $=id=>document.getElementById(id),base=new URL('./',location.href),node=(tag,text,className)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(className)e.className=className;return e;};
 try{const saved=JSON.parse(localStorage.getItem('minerbot-operation-v1')??'null');if(saved?.version===4&&saved.state){$('classic-play').textContent='Continuar missão clássica →';$('classic-save').textContent='Sua expedição está salva. Continue de onde parou.';}}catch{}
 function card(mission){
- const card=node('article',null,'mission');if(mission.preview){const map=node('div',null,'mini-map');map.setAttribute('aria-label','Mapa da primeira fase');for(let y=0;y<11;y++)for(let x=0;x<6;x++){const cell=node('i');const component=mission.preview.find(c=>c.x===x&&c.y===y);if(component)cell.dataset.type=component.type;map.append(cell);}card.append(map);}
- card.append(node('h3',mission.title));if(mission.author)card.append(node('p',mission.author+' · '+mission.phases+' fase(s)','muted'));if(mission.description)card.append(node('p',mission.description,'description'));
- if(mission.publishedAt)card.append(node('p',new Date(mission.publishedAt).toLocaleDateString('pt-BR'),'muted'));
- const play=node('a',hasCommunitySave(mission)?'Continuar →':'Jogar missão →','button');play.href=missionURL(mission,base);card.append(play);return card;
+ const card=node('article',null,'mission');
+ if(mission.preview){const map=node('div',null,'mini-map');map.setAttribute('role','img');map.setAttribute('aria-label','Mapa da primeira fase');for(let y=0;y<11;y++)for(let x=0;x<6;x++){const cell=node('i');const component=mission.preview.find(c=>c.x===x&&c.y===y);if(component)cell.dataset.type=component.type;map.append(cell);}card.append(map);}
+ else{const placeholder=node('img',null,'mission-placeholder');placeholder.src='assets/minerbot-icon.png';placeholder.alt='';card.append(placeholder);}
+ const body=node('div',null,'mission-body'),title=node('h3'),titleLink=node('a',mission.title,'mission-title');
+ titleLink.href=missionURL(mission,base);title.append(titleLink);body.append(title);
+ const metadata=node('p',null,'mission-meta');
+ if(mission.author)metadata.append(node('span',mission.author,'mission-author'));
+ if(Number.isInteger(mission.phases))metadata.append(node('span',mission.phases+' '+(mission.phases===1?'fase':'fases')));
+ if(mission.publishedAt){const date=node('time',new Date(mission.publishedAt).toLocaleDateString('pt-BR'));date.dateTime=new Date(mission.publishedAt).toISOString();metadata.append(date);}
+ if(metadata.childNodes.length)body.append(metadata);
+ if(mission.description)body.append(node('p',mission.description,'description'));
+ card.append(body);
+ const action=hasCommunitySave(mission)?'Continuar':'Jogar missão';
+ const play=node('a',null,'button quiet mission-play'),icon=node('span','▶');icon.setAttribute('aria-hidden','true');play.append(icon);play.href=titleLink.href;play.setAttribute('aria-label',action+': '+mission.title);play.title=action;card.append(play);return card;
 }
 let cursor=null,busy=false,generation=0;
 const catalog=new Map();

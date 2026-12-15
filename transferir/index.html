@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Minerbot · Transferir progresso</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141a18;color:#f7f3e8;font:16px/1.5 system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(440px,94vw);padding:28px;border-radius:20px;background:#25302b;border:1px solid #46574c}
+strong{letter-spacing:.18em;color:#ffd284;font-size:12px}h1{font-size:26px;line-height:1.2;margin:10px 0}
+p{color:#d4ded7}input,button{width:100%;font:inherit;border:1px solid #647568;border-radius:10px;padding:12px;margin:6px 0}
+input{color:inherit;background:#141a18;font:18px monospace}button{background:#ffcf78;font-weight:700;cursor:pointer;color:#201e19}
+button:disabled{opacity:.55}output{display:block;margin-top:12px;overflow-wrap:anywhere}
+</style></head><body><main>
+<strong>MINERBOT · PAGES</strong>
+<h1>Transferir progresso</h1>
+<p>Na nova versão, abra Minha conta e escolha “Trazer progresso do Pages”. Cole aqui o código dessa conta.</p>
+<p id="summary"></p>
+<form><label>Código de transferência<input autocomplete="off" required maxlength="24" spellcheck="false"></label>
+<button>Conferir destino</button></form>
+<output role="status"></output>
+<p>A cópia original fica neste navegador. A transferência só termina depois da sua confirmação no destino.</p>
+</main><script type="module" src="./source.mjs"></script></body></html>

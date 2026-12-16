@@ -12,14 +12,14 @@ const stage = document.querySelector('.mine-stage');
 const mainView = document.querySelector('main');
 const floorSurface = document.createElement('canvas');
 const floorImage = new Image();
-let floorReady = false;
-floorImage.onload = () => {floorReady = true;buildFloor();};
+floorImage.onload = () => {if (state.mine !== 1 || state.floor !== 0) buildFloor();};
 floorImage.src = 'assets/mine-floor-v2.png';
 const cavePlants = new Image();
-cavePlants.onload = () => buildFloor();
 const mossFloor = new Image();
-mossFloor.onload = () => buildFloor();
 const mossRock = new Image();
+cavePlants.onload = mossFloor.onload = () => {
+  if (currentNature()) buildFloor();
+};
 // Fases da Mina 1, numeradas como no seletor. O atlas 2×2 usa centros e tamanhos em casas.
 const fern = 0, sprout = 1, ivy = 2, moss = 3;
 const natureFloors = {
@@ -107,11 +107,12 @@ function currentNature() {
   return state.mine === 1 ? natureFloors[state.floor + 1] : undefined;
 }
 const baseFloorImage = new Image();
-baseFloorImage.onload = () => buildFloor();
+baseFloorImage.onload = () => {if (state.mine === 1 && state.floor === 0) buildFloor();};
 baseFloorImage.src = 'assets/base-warehouse-v2.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
+image.fetchPriority = 'high';
 image.src = 'assets/robot-spritesheet.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
@@ -287,6 +288,31 @@ const originalWreck = new Image();
 originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
 const burntWreck = new Image();
+const scenery = new Map([
+  [crushedWreck, 'assets/wreck-crushed.png'],
+  [burntWreck, 'assets/wreck-burnt.png'],
+  [mossFloor, 'assets/moss-floor.png'],
+  [mossRock, 'assets/moss-rock.png'],
+  [cavePlants, 'assets/cave-plants.png'],
+]);
+function prepareArt(art, priority) {
+  // Retry a failed background request only when the scene needs it.
+  if (art.src && !(priority === 'high' && art.complete && !art.naturalWidth)) return;
+  art.fetchPriority = priority;
+  art.src = scenery.get(art);
+  art.decode?.().catch(()=>{}); // The normal image drawing path remains available.
+}
+function prepareFloorArt(destination) {
+  if (destination.mine !== 1) return;
+  const phase = destination.floor + 1;
+  if (phase === 2) prepareArt(crushedWreck,'high');
+  if (phase === 3) prepareArt(burntWreck,'high');
+  const nature = natureFloors[phase];
+  if (!nature) return;
+  if (!nature.bareFloor) prepareArt(mossFloor,'high');
+  prepareArt(mossRock,'high');
+  prepareArt(cavePlants,'high');
+}
 const rampImage = new Image();
 // Sprite coordinates of the glass inside the center collar.
 const chargingLens={x:.5,y:.481,radius:.046};
@@ -363,11 +389,7 @@ function buildFloor() {
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   const nature = currentNature();
   const useMossFloor = nature && !nature.bareFloor;
-  if (useMossFloor && !mossFloor.src) mossFloor.src = 'assets/moss-floor.png';
-  if (nature && !cavePlants.src) {
-    mossRock.src = 'assets/moss-rock.png';
-    cavePlants.src = 'assets/cave-plants.png';
-  }
+  prepareFloorArt(state);
   const terrain = base ? baseFloorImage :
     (useMossFloor && mossFloor.naturalWidth ? mossFloor : floorImage);
   if (base && terrain.naturalWidth) {
@@ -662,6 +684,7 @@ function beginCargoTransfer({cart,origin,portal}){
 function beginTransition(before, after, message, portal) {
   cancelLiftDelay();
   state = before;
+  prepareFloorArt(after);
   transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine||sameCell(portal,current(before).exit)};
   status.textContent = transition.teleport ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
@@ -1698,7 +1721,6 @@ function wreckArtwork(wreck) {
   const model = state.mine === 1 ? ({2:'crushed',3:'burnt'})[state.floor+1] : undefined;
   if (model !== 'crushed' && model !== 'burnt') return originalWreck;
   const art = model === 'crushed' ? crushedWreck : burntWreck;
-  if (!art.src) art.src = 'assets/wreck-'+model+'.png';
   return art.naturalWidth ? art : originalWreck;
 }
 function drawWreck(time, wreck=current(state).wreck) {
@@ -3073,7 +3095,14 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target === canvas && canUseLift(state)) {event.preventDefault();openLift();}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
-image.onload = () => {ready = true;document.querySelector('#loading').hidden = true;document.querySelector('#loading').style.display = 'none';};
+image.onload = () => {
+  ready = true;
+  document.querySelector('#loading').hidden = true;
+  document.querySelector('#loading').style.display = 'none';
+  if (!navigator.connection?.saveData) {
+    for (const art of scenery.keys()) prepareArt(art,'low');
+  }
+};
 if(image.complete&&image.naturalWidth)image.onload();
 image.onerror = () => {document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';};
 const layoutObserver=new ResizeObserver(resize);

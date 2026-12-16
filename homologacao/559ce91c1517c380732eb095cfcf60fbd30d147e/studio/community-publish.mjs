@@ -1,0 +1,5 @@
+import {communityRequest,readAuthor,saveAuthor} from '../community-client.mjs';
+export {readAuthor};
+export async function publishCommunity(pkg,author){const result=await communityRequest('/v1/missions',{method:'POST',data:{package:JSON.parse(pkg.text),author}});try{saveAuthor(author);}catch{}return result.mission;}
+export async function ownPublications(){const items=[];let next=null;do{const page=await communityRequest('/v1/missions?mine=1'+(next?'&before='+encodeURIComponent(next):''),{mine:true});items.push(...page.items);next=page.next;}while(next);return {items};}
+export async function withdrawPublication(id){return communityRequest('/v1/missions/'+id,{method:'DELETE'});}

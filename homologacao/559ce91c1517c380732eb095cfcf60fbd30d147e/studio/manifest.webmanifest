@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Minerbot Studio",
+  "short_name": "Studio",
+  "description": "Crie fases, teste e compartilhe desafios do Minerbot. Versão de teste.",
+  "lang": "pt-BR",
+  "start_url": "./#campaigns",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#192124",
+  "background_color": "#111719",
+  "icons": [
+    {"src":"./icons/studio-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"./icons/studio-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

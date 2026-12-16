@@ -1,0 +1,37 @@
+// The artwork has two 22-light rings, an eight-light reserve and one center light.
+export const RING_LEDS = 22;
+export const RESERVE_LEDS = 8;
+export const MAX_ENERGY = RING_LEDS * 2 + RESERVE_LEDS + 1;
+// Clockwise from the top, as seen in the unrotated robot sprite.
+export const ROBOT_TOOLS = ['none', 'bar', 'ball', 'spike'];
+export const CRATE_SOCKETS = ['ball', 'spike', 'bar', 'bar'];
+export const TOOL_NAMES = {none:'sem ferramenta', bar:'barra', ball:'bola', spike:'finco',light:'lanterna',magnet:'ímã',drill:'perfurador'};
+
+export function toolAtSide(turns, side) {
+  return ROBOT_TOOLS[((side - turns) % 4 + 4) % 4];
+}
+
+export function contactFit(state) {
+  if (!state.crate || state.crate.pushOnly) return null;
+  const dx = state.crate.x - state.x, dy = state.crate.y - state.y;
+  if (Math.abs(dx) + Math.abs(dy) !== 1) return null;
+  const side = dx === 1 ? 1 : dx === -1 ? 3 : dy === 1 ? 2 : 0;
+  const slot = ((side - (state.turns || 0)) % 4 + 4) % 4 - 1;
+  const installed = state.equipment?.slots[slot];
+  const tool = state.equipment ? (installed?.uses > 0 ? installed.type : 'none') : toolAtSide(state.turns || 0, side);
+  const socket = (state.crate.sockets || CRATE_SOCKETS)[(side + 2) % 4];
+  return {tool, socket, fits: tool !== 'none' && tool === socket};
+}
+
+export function batteryLevel(moves) {
+  const spent = Math.max(0, Math.min(MAX_ENERGY, moves));
+  return {
+    remaining: MAX_ENERGY - spent,
+    greenOff: Math.min(RING_LEDS, spent),
+    amberOff: Math.max(0, Math.min(RING_LEDS, spent - RING_LEDS)),
+    reserveOff: Math.max(0, Math.min(RESERVE_LEDS, spent - RING_LEDS * 2)),
+    onReserve: spent >= RING_LEDS * 2 && spent < MAX_ENERGY,
+    redOn: spent < MAX_ENERGY,
+  };
+}
+

@@ -1,0 +1,11 @@
+{
+  "name": "Minerbot",
+  "short_name": "Minerbot",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#171c1c",
+  "background_color": "#171c1c",
+  "icons": [{"src":"assets/minerbot-icon.png","sizes":"180x180","type":"image/png"}]
+}

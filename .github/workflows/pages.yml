@@ -35,6 +35,7 @@ jobs:
           cp -R desafios _site/desafios
           cp -R engine _site/engine
           cp -R studio _site/studio
+          if [ -d homologacao ]; then cp -R homologacao _site/; fi
       - name: Configurar Pages
         uses: actions/configure-pages@v5
       - name: Enviar site

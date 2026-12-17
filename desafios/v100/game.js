@@ -1309,6 +1309,21 @@ phaseButtons.addEventListener('click',event=>{
 const gameOverOverlay=document.querySelector('#game-over');
 const completionRestart=document.querySelector('#completion-restart');
 const completionMenu=document.querySelector('#completion-menu');
+const studioTest=authoredChallenge.options.nonce&&!authoredChallenge.options.preview&&!authoredChallenge.options.practice;
+if(studioTest){
+  const isolated=authoredChallenge.options.mode==='phase-sequence';
+  if(isolated){
+    const title=document.querySelector('#completion-title');
+    title.textContent='FASE CONCLUÍDA';
+    title.style.cssText='width:95%;font-size:clamp(12px,5vw,26px);text-align:center;white-space:normal';
+  }
+  completionMenu.textContent=isolated?'Testar desafio completo':'Compartilhar desafio';
+  completionMenu.style.font='bold clamp(14px,4vw,20px)/1.25 monospace';
+  completionMenu.addEventListener('click',event=>{
+    event.preventDefault();
+    if(state.completed)parent.postMessage({kind:'minerbot-v100-finish-action',nonce:authoredChallenge.options.nonce},location.origin);
+  });
+}
 document.querySelector('#reset-phase').addEventListener('click',()=>{
   transition=null;cancelLiftDelay();pointer=null;
   let brokenTool;
@@ -1342,7 +1357,7 @@ function showChallengeCompletion(){
   gameOverOverlay.dataset.result='completed';
   gameOverOverlay.setAttribute('aria-labelledby','completion-title');
   gameOverOverlay.hidden=false;
-  status.textContent=`Missão concluída. ${time}.`;
+  status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Fase concluída. ':'Missão concluída. ')+time+'.';
   completionRestart.focus({preventScroll:true});
 }
 function showGameOver(){

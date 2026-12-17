@@ -1,5 +1,5 @@
-import {readPackageOrigin} from './campaign-package.mjs?build=6e59e093d915';
-import {campaignDifferences} from './conflicts.mjs?build=6e59e093d915';
+import {readPackageOrigin} from './campaign-package.mjs?build=58abb302b123';
+import {campaignDifferences} from './conflicts.mjs?build=58abb302b123';
 const snapshots=new WeakMap();
 const fail=message=>({ok:false,message});
 function fingerprint(storage,id){

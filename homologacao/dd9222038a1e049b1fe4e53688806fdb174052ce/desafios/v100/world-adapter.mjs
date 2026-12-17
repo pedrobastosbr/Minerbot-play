@@ -1,7 +1,7 @@
 import {storage as localStorage} from './../../preview-storage.mjs';
 import {compileV100Campaign} from './authoring.mjs';
 import * as original from './runtime/world.mjs?v=loaded-ore';
-import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session} from './session.mjs?v=loaded-ore';
+import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=loaded-ore';
 export * from './runtime/world.mjs?v=loaded-ore';
 let runtime=null,source=null,options=null,nonce='',lastNotice=0;
 let timing=null,timingKey=null;
@@ -22,7 +22,15 @@ export function initializeV100Game(input,config){source=input;options=config;non
 export function newGame(){const result=compileV100Campaign(source);if(!result.ok)throw Error('Desafio inválido.');return result.state;}
 export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;timing=null;saveTiming();if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
 export function saveAuthoringProgress(force=false){if(runtime&&!options.preview&&!options.practice){saveV100Progress(localStorage,runtime);notifyAuthoring(force);}}
-export function notifyAuthoring(force=false){if(parent===window||!runtime||options?.preview)return;const now=performance.now(),s=runtime.state;if(!force&&!s.completed&&now-lastNotice<400)return;lastNotice=now;parent.postMessage({kind:'minerbot-v100-progress',nonce,completed:s.completed,over:s.over,commands:runtime.commandCount},location.origin);}
+export function notifyAuthoring(force=false){
+ if(parent===window||!runtime||options?.preview)return;
+ const now=performance.now(),s=runtime.state;
+ if(!force&&!s.completed&&now-lastNotice<400)return;
+ lastNotice=now;
+ // The final move may be missing from storage. Send the replay for independent verification.
+ const completion=s.completed&&nonce&&!options.practice?serializeV100Session(runtime).text:undefined;
+ parent.postMessage({kind:'minerbot-v100-progress',nonce,completed:s.completed,over:s.over,commands:runtime.commandCount,completion},location.origin);
+}
 export function setAuthoringPaused(paused){if(runtime)pauseV100Session(runtime,paused);}
 function apply(type,args,callbacks){
  if(!runtime)return '';

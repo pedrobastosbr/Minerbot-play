@@ -2482,6 +2482,8 @@ function updateEnergyTransfer(time) {
 }
 
 function frame(time) {
+  // Closing a Studio test can collapse the iframe before its pause message arrives.
+  if(!floorSurface.width||!floorSurface.height) return;
   for(const [id,pickup] of pickups){
     if(time-pickup.started<PICKUP.end)continue;
     pickups.delete(id);

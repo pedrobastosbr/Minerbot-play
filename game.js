@@ -914,7 +914,7 @@ function updateEquipmentReadout(){
   const button=toolButtons[slot];
   button.textContent=`${slot+1} · ${toolLabel(tool)}`;
   button.append(makeToolLeds(tool));
-  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.uses} de ${toolCapacity(tool.type)} LEDs`:`${slot+1} · Vazio`);
+  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.type==='magnet'?'permanente, 5 LEDs por passo com carga':`${tool.uses} de ${toolCapacity(tool.type)} LEDs`}`:`${slot+1} · Vazio`);
   button.disabled=!isSpecial(tool);
  });
 }
@@ -922,6 +922,7 @@ function makeToolLeds(tool){
  const leds=document.createElement('span');
  leds.className='tool-leds';
  leds.setAttribute('aria-hidden','true');
+ if(tool?.type==='magnet'){leds.textContent='∞';return leds;}
  if(tool)for(let i=0;i<toolCapacity(tool.type);i++){
   const led=document.createElement('i');
   led.classList.toggle('lit',i<tool.uses);
@@ -987,7 +988,7 @@ function renderWorkshop(focusGroup,focusIndex){
   const buttons=items.map((tool,index)=>{
    const position=group==='slots'?slotSides[index]:group==='carry'?`Reserva portátil ${index+1}`:`Estoque local ${index+1}`;
    const pending=group==='slots'&&index===lastToolSlot;
-   const label=tool?`${position}, ${TOOLS[tool.type].name}, ${pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${toolCapacity(tool.type)} LEDs`:'quebrada'}`:`${position}, vazio`;
+   const label=tool?`${position}, ${TOOLS[tool.type].name}, ${tool.type==='magnet'?'permanente, 5 LEDs por passo com carga':pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${toolCapacity(tool.type)} LEDs`:'quebrada'}`:`${position}, vazio`;
    const button=makeEquipmentButton('',()=>selectWorkshopCell(group,index),Boolean(breakNotice));
    button.setAttribute('aria-label',label);
    button.title=label;
@@ -1018,10 +1019,10 @@ function renderWorkshop(focusGroup,focusIndex){
  const tool=selectedTool&&(selectedTool.group==='slots'?slots:selectedTool.group==='carry'?carry:inventory)[selectedTool.index];
  const pending=selectedTool?.group==='slots'&&selectedTool.index===lastToolSlot;
  const cost=tool&&!pending?repairPrice(tool):0;
- const condition=pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
+ const condition=tool?.type==='magnet'?' · 5 LEDs por passo com carga':pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
  workshopSelection.textContent=tool?`${TOOLS[tool.type].name}${condition}`:'Selecione uma ferramenta e depois outro espaço para movê-la.';
  workshopRepair.textContent=cost?`Reparar · ${cost} CR`:'Reparar';
- workshopRepair.hidden=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
+ workshopRepair.hidden=tool?.type==='magnet'||Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
  workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!cost||cost>state.credits;
  document.querySelector('#drop-controls').hidden=!robotInventoryOpen||!tool;
 
@@ -1310,7 +1311,7 @@ function renderCampaignGuide(){
       ball:'Acopla e puxa caixas com encaixe redondo.',
       spike:'Acopla e puxa caixas com encaixe triangular.',
       light:'Ilumina uma fase escura.',
-      magnet:'Acopla automaticamente à caixa ou ferramenta adjacente. Gire para soltar; repare na oficina após um uso.',
+      magnet:'Acopla automaticamente a caixas e ferramentas. Não quebra. Cada passo com a carga custa 5 LEDs da bateria. Gire para soltar.',
       drill:'Avance contra uma rocha frágil com a broca apontada para ela.',
     }).map(([type,description])=>`${TOOLS[type].name} · ${TOOLS[type].price} CR. ${description}`)],
     ['Mudanças de regra e de desafio', [

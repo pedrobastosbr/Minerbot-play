@@ -1,4 +1,4 @@
-import {readServiceRecord} from './service-record.mjs?build=2bb435236e63';
+import {readServiceRecord} from './service-record.mjs?build=1aea958671fe';
 const fail=message=>({ok:false,message});
 export function describeReplayCommand(command){
  if(!command)return 'Início na base';
@@ -20,7 +20,7 @@ export function createServiceReplayController({createSession,commandSession,prev
   try{
    const created=createSession(current.record.source,{mode:'campaign',contentVersion:current.record.contentVersion});if(!created.ok)return fail('Não foi possível reconstruir esta versão.');
    let message='Início na base';
-   for(let i=0;i<position;i++){const result=commandSession(created.runtime,current.commands[i]);if(!result.ok)return fail('A reprodução divergiu do registro conferido.');message=result.message;}
+   for(let i=0;i<position;i++){const result=commandSession(created.runtime,current.commands[i],{replay:true});if(!result.ok)return fail('A reprodução divergiu do registro conferido.');message=result.message;}
    current.runtime=created.runtime;current.position=position;current.message=message;return {ok:true};
   }catch{return fail('Não foi possível reconstruir este trecho.');}
  }
@@ -37,7 +37,7 @@ export function createServiceReplayController({createSession,commandSession,prev
    if(!current)return fail('Carregue um registro conferido.');
    if(direction===-1)return seek(current.position-1);
    if(direction!==1||current.position>=current.commands.length)return fail('Fim ou direção inválida do registro.');
-   try{const result=commandSession(current.runtime,current.commands[current.position]);if(!result.ok)return fail('A reprodução divergiu do registro conferido.');current.position++;current.message=result.message;return {ok:true};}
+   try{const result=commandSession(current.runtime,current.commands[current.position],{replay:true});if(!result.ok)return fail('A reprodução divergiu do registro conferido.');current.position++;current.message=result.message;return {ok:true};}
    catch{seek(current.position);return fail('Não foi possível avançar este comando.');}
   },
   get view(){

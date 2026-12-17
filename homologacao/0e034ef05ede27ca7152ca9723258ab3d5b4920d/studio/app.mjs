@@ -1,28 +1,28 @@
 import {storage as localStorage} from './../preview-storage.mjs';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=2bb435236e63';
-import {nativePreview,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=2bb435236e63';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=1aea958671fe';
+import {nativePreview,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=1aea958671fe';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=2bb435236e63';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=1aea958671fe';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=2bb435236e63';
-import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=2bb435236e63';
-import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=2bb435236e63';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=2bb435236e63';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=1aea958671fe';
+import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=1aea958671fe';
+import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=1aea958671fe';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=1aea958671fe';
 import {PHASE_THEMES,VEGETATION_TYPES,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=2bb435236e63';
+import {createV100Embed} from './v100-embed.mjs?build=1aea958671fe';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=2bb435236e63';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=2bb435236e63';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=2bb435236e63';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=2bb435236e63';
-import {createServicePreviewController} from './service-preview.mjs?build=2bb435236e63';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=2bb435236e63';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=2bb435236e63';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=2bb435236e63';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=2bb435236e63';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=2bb435236e63';
+import {verifyWithLocalService} from './service-client.mjs?build=1aea958671fe';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=1aea958671fe';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=1aea958671fe';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=1aea958671fe';
+import {createServicePreviewController} from './service-preview.mjs?build=1aea958671fe';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=1aea958671fe';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=1aea958671fe';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=1aea958671fe';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=1aea958671fe';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=1aea958671fe';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -413,7 +413,7 @@ function renderProperties(){
    renderVariants(container,'Tipo de planta',groupFor(node.type).variants,node.type,choice=>
     edit({type:'variant',phaseId,componentId:node.id,value:choice.type}));
   }
-  if(node.type==='tool'){field(container,'Ferramenta',select(node.props.tool,V100_TOOLS.map(k=>[k,V100_TOOL_LABELS[k]]),value=>property('tool',value)));field(container,'Usos restantes',input(node.props.uses,value=>property('uses',Number(value)),{type:'number',min:0,max:node.props.tool==='magnet'?1:5}));}
+  if(node.type==='tool'){field(container,'Ferramenta',select(node.props.tool,V100_TOOLS.map(k=>[k,V100_TOOL_LABELS[k]]),value=>property('tool',value)));if(node.props.tool==='magnet')container.append(element('p',{class:'muted'},'Ímã permanente · 5 LEDs da bateria por passo com carga.'));else field(container,'Usos restantes',input(node.props.uses,value=>property('uses',Number(value)),{type:'number',min:0,max:5}));}
   if(['shop','dock','hazard','fragile'].includes(node.type))container.append(element('p',{class:'help-card'},{shop:'Compra, instalação e reparo. Entrada exclusiva pelo lado escolhido acima.',dock:'Dock original: ative para viajar entre as fases liberadas.',hazard:'Conduíte original: entrar custa ao menos dois LEDs.',fragile:'Rocha original removível com o perfurador.'}[node.type]));
  }
  container.append(element('p',{class:'details-id advanced-only'},'ID: '+node.id));actions.hidden=false;actions.append(button('Mover',()=>{tool='move';render();}),button('Remover',()=>edit({type:'remove',phaseId,componentId:node.id})));

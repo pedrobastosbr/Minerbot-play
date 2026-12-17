@@ -6,7 +6,7 @@ import * as v100 from '../desafios/v100/session.mjs';
 export const isV100=source=>source?.profile===V100_PROFILE;
 export const validatePilotCampaign=source=>isV100(source)?validateV100Campaign(source):validateLegacy(source);
 export const createCommunitySession=(source,options)=>isV100(source)?v100.createV100Session(source,options):legacy.createCommunitySession(source,options);
-export const commandCommunitySession=(runtime,command)=>v100.isV100Runtime(runtime)?v100.commandV100Session(runtime,command):legacy.commandCommunitySession(runtime,command);
+export const commandCommunitySession=(runtime,command,options)=>v100.isV100Runtime(runtime)?v100.commandV100Session(runtime,command,options):legacy.commandCommunitySession(runtime,command);
 export const pauseCommunitySession=(runtime,paused)=>v100.isV100Runtime(runtime)?v100.pauseV100Session(runtime,paused):legacy.pauseCommunitySession(runtime,paused);
 export const saveCommunityProgress=(storage,runtime)=>v100.isV100Runtime(runtime)?v100.saveV100Progress(storage,runtime):legacy.saveCommunityProgress(storage,runtime);
 export const loadCommunityProgress=(storage,source,options)=>isV100(source)?v100.loadV100Progress(storage,source,options):legacy.loadCommunityProgress(storage,source,options);

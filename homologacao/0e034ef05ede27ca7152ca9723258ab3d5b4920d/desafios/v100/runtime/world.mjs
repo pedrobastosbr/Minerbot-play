@@ -192,6 +192,14 @@ function limitCharges(s){
  if(s.mine!==1)return;
  for(const [index,level] of s.floors.entries())level.charges=level.charger?Math.min(level.charges,chargeLimit(index)):0;
 }
+// Old saves use zero for a spent magnet. Keep the one-bit inventory
+// representation so existing saves and authored components remain readable.
+export function restoreMagnets(s){
+ const recharge=tool=>{if(tool?.type==='magnet')tool.uses=1;};
+ for(const tool of [...s.equipment.slots,...s.equipment.carry])recharge(tool);
+ for(const level of s.floors)for(const item of level.tools??[])recharge(item.tool);
+}
+
 // Transfer old workshop stocks without deleting equipment. Overflow is placed
 // on free cells in the original workshop's room for later physical collection.
 function migrateWorkshopTools(s){
@@ -208,6 +216,7 @@ function migrateWorkshopTools(s){
   }
  }
  equipment.workshops={};
+ restoreMagnets(s);
 }
 function freeToolCell(s,level,p,ignore,allowRobot=false){
  return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
@@ -259,7 +268,7 @@ export function buyTool(s,type){
  return '';
 }
 
-export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}){
+export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak,legacyMagnet=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over||(!atWorkshop(s)&&(fromGroup==='bag'||toGroup==='bag')))return 'Suba na plataforma da oficina.';
  const from=equipmentGroup(s,fromGroup,fromIndex);
@@ -270,7 +279,7 @@ export function swapTools(s,fromGroup,fromIndex,toGroup,toIndex,{onToolBreak}={}
  }
  if(fromGroup==='slots'||toGroup==='slots')releaseGround(s,onToolBreak);
  [from[fromIndex],to[toIndex]]=[to[toIndex],from[fromIndex]];
- attachMagnet(s);
+ attachMagnet(s,undefined,legacyMagnet);
  return '';
 }
 
@@ -321,23 +330,28 @@ function releaseGround(s,onToolBreak){
 }
 
 // A magnet latches by proximity, even if the cart has no matching socket.
-// The single charge is spent at contact; the linked cart stays attached until release.
-function attachMagnet(s,crateBusy){
+// Only historical replay commands consume the magnet at contact.
+function attachMagnet(s,crateBusy,legacyMagnet){
  if(s.over||linkedCrate(s)||linkedGround(s)||atWorkshop(s))return false;
  const level=current(s);
  for(const [dx,dy] of crateDirections){
   const slot=sideSlot(s,dx,dy);
   const tool=s.equipment.slots[slot];
-  if(tool?.type!=='magnet'||!tool.uses)continue;
+  if(tool?.type!=='magnet'||(legacyMagnet&&!tool.uses))continue;
   const cart=level.crates.find(c=>sameCell(c,{x:s.x+dx,y:s.y+dy}));
   if(!cart){
    const ground=level.tools?.find(t=>sameCell(t,{x:s.x+dx,y:s.y+dy}));
-   if(ground){tool.uses=0;ground.magnetSlot=slot;return true;}
+   if(ground){
+    const uses=tool.uses;
+    tool.uses=legacyMagnet?0:1;
+    ground.magnetSlot=slot;
+    return ()=>{delete ground.magnetSlot;tool.uses=uses;};
+   }
    continue;
   }
   if(crateBusy?.(cart))continue;
   const previousUses=tool.uses,previousLink=cart.linked,previousSlot=cart.lastToolSlot;
-  tool.uses=0;cart.linked=true;cart.lastToolSlot=slot;
+  tool.uses=legacyMagnet?0:1;cart.linked=true;cart.lastToolSlot=slot;
   return ()=>{
    tool.uses=previousUses;
    if(previousLink===undefined)delete cart.linked;else cart.linked=previousLink;
@@ -541,7 +555,7 @@ function startCharging(s){
  s.chargeSession={mine:s.mine,floor:s.floor};
  return true;
 }
-export function rotate(s,direction=1,{onToolBreak,crateBusy}={}){
+export function rotate(s,direction=1,{onToolBreak,crateBusy,legacyMagnet=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
@@ -551,7 +565,7 @@ export function rotate(s,direction=1,{onToolBreak,crateBusy}={}){
  recordMove(s);
  spend(s);
  settleBattery(s);
- const magnetic=attachMagnet(s,crateBusy);
+ const magnetic=attachMagnet(s,crateBusy,legacyMagnet);
  return s.over?'Último LED apagado.':magnetic?'Ímã acoplado. −1 LED.':'Robô girado. −1 LED.';
 }
 function processStations(s,cargo,onToolBreak){
@@ -741,12 +755,12 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true}={}){
+export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true,pipeOff=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
- const undoMagnet=attachMagnet(s,crateBusy);
+ const undoMagnet=attachMagnet(s,crateBusy,legacyMagnet);
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
  const drillSlot=sideSlot(s,dx,dy),drill=s.equipment.slots[drillSlot];
  const rock=autoDrill&&drill?.type==='drill'&&drill.uses>0?level.fragile?.find(p=>sameCell(p,point)):null;
@@ -786,7 +800,13 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
  const attaching=hit&&!attached&&contactFit({...s,crate:hit})?.fits;
  const pushing=hit&&!attached&&hookupSlot<0;
  const cargo=moving?(pushing?new Set([moving]):connectedCrates(level,moving)):null;
- const moveCost=Math.max(cargo?.size??1,level.hazards.some(p=>sameCell(point,p))?2:1);
+ const magneticMove=!legacyMagnet&&(magneticGround||
+  (attached&&cargo?.has(attached)&&s.equipment.slots[attached.lastToolSlot]?.type==='magnet'));
+ const moveCost=magneticMove?5:Math.max(cargo?.size??1,level.hazards.some(p=>sameCell(point,p)&&!(pipeOff&&p.pipe&&p.interval))?2:1);
+ if(magneticMove&&moveCost>MAX_ENERGY-s.moves){
+  if(typeof undoMagnet==='function')undoMagnet();
+  return 'Bateria insuficiente para mover a carga com o ímã.';
+ }
  if(atExit&&pilot(s)){
   const destination=level.exitDestination;
   if(!destination||!['phase','complete'].includes(destination.kind))return 'Destino da saída inválido.';
@@ -841,7 +861,7 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
   level.walls=level.walls.filter(p=>!sameCell(p,rock));
   if(--drill.uses===0)broken=breakTool(s,drillSlot,onToolBreak);
  }
- s.x=x;s.y=y;recordMove(s);spend(s,moveCost);
+ s.x=x;s.y=y;recordMove(s);spend(s,moveCost);if(magneticMove)onStepCost?.(moveCost);
  // A successful step always leaves the previous platform, even for an adjacent one.
  s.chargeSession=null;
  const charging=startCharging(s);
@@ -850,7 +870,8 @@ export function step(s,dx,dy,{crateBusy,onToolBreak,onCargoTransfer,autoDrill=tr
  if(atExit)return crossMineExit(s,onToolBreak);
  const message=processStations(s,cargo,onToolBreak);
  if(down||up)return travel(s,s.floor+(down?1:-1),{hatch:true,onToolBreak});
- const magnetic=attachMagnet(s,crateBusy);
+ // Delivery releases the cart even though the magnet is still usable.
+ const magnetic=(legacyMagnet||!linked||linked.linked)&&attachMagnet(s,crateBusy,legacyMagnet);
  return [rock?'Rocha removida.':'',shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
   || `${MAX_ENERGY-s.moves} LEDs.`;
 }

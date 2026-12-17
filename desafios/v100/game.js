@@ -864,6 +864,13 @@ function makeToolLeds(tool){
  }
  return leds;
 }
+function groundToolIcon({type,uses}){
+ // Os encaixes usam recortes da imagem do robô. Um canvas criado antes da carga ficaria vazio no cache.
+ if(!ready&&originalRobotTools.includes(type))return null;
+ const key=type+':'+Boolean(uses);
+ if(!groundArt.has(key))groundArt.set(key,makeWorkshopIcon(type,!uses));
+ return groundArt.get(key);
+}
 function makeWorkshopIcon(type,broken=false){
  const icon=document.createElement('canvas');
  icon.width=icon.height=96;
@@ -2556,11 +2563,11 @@ function frame(time) {
     const pose=groundVisuals.get(entry)??{x:entry.x,y:entry.y};
     pose.x+=(entry.x-pose.x)*ease;pose.y+=(entry.y-pose.y)*ease;
     groundVisuals.set(entry,pose);
-    const key=entry.tool.type+':'+Boolean(entry.tool.uses);
-    if(!groundArt.has(key))groundArt.set(key,makeWorkshopIcon(entry.tool.type,!entry.tool.uses));
+    const icon=groundToolIcon(entry.tool);
+    if(!icon)continue;
     ctx.save();
     ctx.translate(boardX(pose.x)+tile*.27,boardY(pose.y)+tile*.27);
-    ctx.drawImage(groundArt.get(key),0,0,tile*.46,tile*.46);
+    ctx.drawImage(icon,0,0,tile*.46,tile*.46);
     ctx.restore();
   }
   const attached=linkedCrate(state);
@@ -2993,7 +3000,12 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target === canvas && canUseLift(state)) {event.preventDefault();openLift();}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
-image.onload = () => {ready = true;document.querySelector('#loading').hidden = true;document.querySelector('#loading').style.display = 'none';};
+image.onload = () => {
+  ready = true;
+  renderClock.invalidate();
+  document.querySelector('#loading').hidden = true;
+  document.querySelector('#loading').style.display = 'none';
+};
 if(image.complete&&image.naturalWidth)image.onload();
 image.onerror = () => {document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';};
 const layoutObserver=new ResizeObserver(resize);

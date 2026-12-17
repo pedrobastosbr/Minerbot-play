@@ -1,5 +1,5 @@
-import {readVerifiedRecord,saveVerifiedRecord} from './catalog.mjs?build=79081171d814';
-import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=79081171d814';
+import {readVerifiedRecord,saveVerifiedRecord} from './catalog.mjs?build=6e59e093d915';
+import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=6e59e093d915';
 const fail=message=>({ok:false,state:'error',message});
 
 // Only an exact revision that has been completed can produce a sharing file.

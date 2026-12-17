@@ -1,28 +1,28 @@
 import {storage as localStorage} from './../preview-storage.mjs';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=58abb302b123';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=58abb302b123';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=ad411068e370';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=ad411068e370';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=58abb302b123';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=ad411068e370';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=58abb302b123';
-import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=58abb302b123';
-import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=58abb302b123';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=58abb302b123';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=ad411068e370';
+import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=ad411068e370';
+import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=ad411068e370';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=ad411068e370';
 import {PHASE_THEMES,VEGETATION_TYPES,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=58abb302b123';
+import {createV100Embed} from './v100-embed.mjs?build=ad411068e370';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=58abb302b123';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=58abb302b123';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=58abb302b123';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=58abb302b123';
-import {createServicePreviewController} from './service-preview.mjs?build=58abb302b123';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=58abb302b123';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=58abb302b123';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=58abb302b123';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=58abb302b123';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=58abb302b123';
+import {verifyWithLocalService} from './service-client.mjs?build=ad411068e370';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=ad411068e370';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=ad411068e370';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=ad411068e370';
+import {createServicePreviewController} from './service-preview.mjs?build=ad411068e370';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=ad411068e370';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=ad411068e370';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=ad411068e370';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=ad411068e370';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=ad411068e370';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -720,9 +720,23 @@ async function checkAutomaticCompletion(){
  $('test-completion-status').textContent=result.message??'A edição mudou. Teste a versão atual.';if(!result.ok)$('test-share').disabled=false;updateWorkflowStatus();
 }
 async function openShare(){
+ const backup=$('share-backup');
+ backup.hidden=true;
+ backup.onclick=null;
  v100Test?.pause(true);const captured=doc,snapshot=captured.serialize(),token=++shareGeneration;shareResult=null;$('share-publish').textContent='Publicar na comunidade';$('share-publish').hidden=$('share-author-label').hidden=$('share-publish-help').hidden=$('share-withdraw').hidden=true;$('share-publish').disabled=false;$('share-public-status').textContent='';$('share-author').value=readAuthor();$('share-campaign').textContent=captured.source.title;$('share-status').textContent='Preparando seu desafio…';$('share-download').disabled=true;$('share-download').hidden=true;$('share-copy').hidden=$('share-link-label').hidden=true;$('share-link').value='';$('share-channel').hidden=true;$('share-help').textContent='';$('share-fix').hidden=$('share-test').hidden=$('share-retry').hidden=true;showFlowDialog('share-dialog');
  const cache=readyShares.get(captured),result=cache?.snapshot===snapshot?cache.result:await prepareChallengeShare(captured,{...shareOptions(),runtime:captured===doc&&testConfig?.revision===captured.revision?testSession:undefined,stillCurrent:()=>token===shareGeneration&&captured===doc&&$('share-dialog').open});
  if(token!==shareGeneration||captured!==doc||!$('share-dialog').open)return;$('share-status').textContent=result.message??'A edição mudou. Abra Compartilhar novamente.';$('share-help').textContent=result.ok?'Baixe o desafio e envie o arquivo para outra pessoa. Para abrir, ela escolhe Abrir desafio no Studio.':result.state==='test'?'Jogue até o final. O Studio confere a solução e prepara o arquivo.':result.state==='fixes'?'Volte ao editor para ajustar os itens indicados.':'Sua edição foi mantida. Tente preparar o arquivo novamente.';
+ if(!result.ok&&isV100(captured.source)){
+  const completed=completedTestFor(captured);
+  if(completed){
+   backup.hidden=false;
+   backup.onclick=()=>{
+    const text=nativePreview(completed)?.sessionText;
+    if(text)download(text,captured.source.campaignId+'-teste.json');
+   };
+   $('share-help').textContent='O teste concluído foi preservado. A cópia contém esta campanha e os movimentos gravados para análise.';
+  }
+ }
  if(result.ok){const link=await encodeChallengeLink(result.pkg.text,isV100(captured.source)?{baseURL:'https://pedrobastosbr.github.io/Minerbot-play/desafios/v100/'}:{});if(token!==shareGeneration||captured!==doc||snapshot!==doc.serialize()||!$('share-dialog').open)return;shareResult={...result,document:captured,snapshot,link:link.ok?link.url:null};if(isV100(captured.source)){$('share-publish').hidden=$('share-author-label').hidden=$('share-publish-help').hidden=false;void ownPublications().then(list=>{if(token!==shareGeneration||captured!==doc||!$('share-dialog').open)return;const publication=list.items.find(m=>m.campaignId===captured.source.campaignId);if(publication){shareResult.publication=publication;$('share-withdraw').hidden=publication.status!=='published';$('share-public-status').textContent=publication.status==='published'?'Esta missão já está na comunidade. Publicar esta edição preserva as versões anteriores.':'Esta missão foi retirada do catálogo. Você pode publicar novamente.';}}).catch(()=>{});}readyShares.set(captured,{snapshot,result});updateWorkflowStatus();$('share-download').disabled=false;$('share-download').hidden=false;$('share-channel').hidden=false;$('share-copy').hidden=$('share-link-label').hidden=!link.ok;$('share-link').value=link.ok?link.url:'';$('share-help').textContent=link.ok?'Copie o link e envie. A outra pessoa abre para jogar, sem instalar o Studio.':link.message;$('share-channel').textContent=link.ok?'O link leva à versão testada. As próximas edições não mudam esse desafio.':'Você também pode enviar o arquivo e abri-lo pelo Studio.';$('share-download').classList.toggle('primary',!link.ok);}else{$('share-fix').hidden=result.state!=='fixes';$('share-test').hidden=result.state!=='test';$('share-retry').hidden=result.state!=='error';}
 }
 function closeShare({restoreFocus=true}={}){if($('test-dialog').open)v100Test?.pause(false);shareGeneration++;shareResult=null;if(!restoreFocus)dialogFocus.delete($('share-dialog'));$('share-dialog').close();}

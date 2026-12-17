@@ -90,7 +90,12 @@ export function serializeV100Session(runtime){const c=context(runtime),text=JSON
 export function restoreV100Session(text,expected={}){
  try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||d.version!==1||Object.keys(d).sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
  if(expected.source&&canonical(expected.source)!==canonical(d.source)||expected.contentVersion&&expected.contentVersion!==d.contentVersion||expected.mode&&expected.mode!==d.mode)return fail('SAVE_CONTENT_MISMATCH','Partida de outro conteúdo preservada.');
- const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}world.restoreMagnets(mutableV100State(result.runtime));pauseV100Session(result.runtime,d.paused);return result;
+ const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}
+ // A completed replay must keep the historical final state used to verify its proof.
+ const state=mutableV100State(result.runtime);
+ if(!state.completed)world.restoreMagnets(state);
+ pauseV100Session(result.runtime,d.paused);
+ return result;
  }catch{return fail('SAVE_INVALID','Não foi possível reconstruir esta partida.');}
 }
 export function listV100Checkpoints(runtime){

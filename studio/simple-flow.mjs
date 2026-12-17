@@ -1,5 +1,5 @@
-import {readVerifiedRecord,saveVerifiedRecord} from './catalog.mjs?build=58abb302b123';
-import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=58abb302b123';
+import {readVerifiedRecord,saveVerifiedRecord,completedTestFor} from './catalog.mjs?build=ad411068e370';
+import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=ad411068e370';
 const fail=message=>({ok:false,state:'error',message});
 
 // Only an exact revision that has been completed can produce a sharing file.
@@ -12,13 +12,20 @@ export async function prepareChallengeShare(document,{storage,runtime,createProo
   let record=await readVerifiedRecord(storage,document,options.verifyProof),saved=record.ok;
   if(!current())return {ok:false,cancelled:true};
   if(!record.ok){
-   // An isolated phase has its own save and cannot establish campaign completion.
-   if(runtime?.mode!=='campaign'&&loadProgress){const restored=loadProgress(storage,source,{mode:'campaign',contentVersion});if(restored.ok)runtime=restored.runtime;}
+   // A phase or stale in-memory test must not mask a completed save for this revision.
+   if(runtime?.mode!=='campaign'||!runtime.state.completed){
+    runtime=completedTestFor(document);
+    if(!runtime&&loadProgress){
+     const restored=loadProgress(storage,source,{mode:'campaign',contentVersion});
+     if(restored.ok)runtime=restored.runtime;
+     else if(restored.issues?.[0]?.code&&restored.issues[0].code!=='SAVE_NOT_FOUND')return fail(restored.issues[0].message);
+    }
+   }
    if(!runtime?.state.completed||runtime.mode!=='campaign')return {ok:false,state:'test',message:'Conclua o desafio completo desde a Base para compartilhar. O teste de uma fase isolada não libera o compartilhamento.'};
    const count=runtime.commandCount,proof=await createProof(runtime);if(!current()||count!==runtime.commandCount)return {ok:false,cancelled:true};
-   if(!proof.ok)return fail('Não foi possível conferir o teste. Tente novamente.');
+   if(!proof.ok)return fail(proof.issues?.[0]?.message??'Não foi possível conferir o teste. Tente novamente.');
    const text=JSON.stringify(proof.proof),pkg=await createCampaignPackage(source,contentVersion,text,{...options,stillCurrent:current});
-   if(!current())return {ok:false,cancelled:true};if(!pkg.ok)return fail('O teste não corresponde a esta edição. Teste o desafio atualizado.');
+   if(!current())return {ok:false,cancelled:true};if(!pkg.ok)return fail(pkg.message??'Não foi possível confirmar a solução desta edição.');
    const persisted=await saveVerifiedRecord(storage,document,text,options.verifyProof,current);if(!current())return {ok:false,cancelled:true};
    return {ok:true,state:'ready',pkg,saved:persisted.ok,proofText:text,message:persisted.ok?'Teste concluído e conferido. Seu desafio está pronto.':'Desafio conferido. Baixe o arquivo para guardar uma cópia; a confirmação não pôde ser salva neste navegador.'};
   }

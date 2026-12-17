@@ -23,6 +23,14 @@ export async function readVerifiedRecord(storage,document,verifyProof){
  if(before!==document.serialize())return fail('A revisão mudou durante a leitura.');
  return result.ok&&result.verifiedLocally===true?{...result,text,publishable:false}:{ok:false,message:'O registro salvo não confere com esta revisão.'};
 }
+// Keep the exact replay behind a completed card, scoped to the document and revision.
+// A paused test in another view may still point at an earlier turn.
+const completedTests=new WeakMap();
+export function completedTestFor(document){
+ const entry=completedTests.get(document);
+ return entry?.version===document.contentVersion?entry.runtime:undefined;
+}
+
 export async function inspectCampaign(storage,document,{readProgress,verifyProof}){
  const source=document.source,revision=document.revision,contentVersion=document.contentVersion,validation=document.validate();
  const card={id:source.campaignId,title:source.title,description:source.description,phases:source.phases.length,revision,contentVersion,state:validation.ok?'ready':'fixes',issues:validation.issues.length,notice:'',progress:null,proof:null,publishable:false};
@@ -35,6 +43,7 @@ export async function inspectCampaign(storage,document,{readProgress,verifyProof
   const runtime=result.runtime,s=runtime.state;
   if(runtime.commandCount>0)card.progress={floor:s.floor,phaseId:s.phaseIds[s.floor],phaseName:s.floors[s.floor].name,tick:runtime.tick,paused:runtime.paused,completed:s.completed,over:s.over};
   if(card.state!=='verified')card.state=s.completed?'completed':runtime.commandCount>0?'testing':'ready';
+  if(card.state==='completed'&&contentVersion===document.contentVersion)completedTests.set(document,{version:contentVersion,runtime});
  }else if(result.issues?.[0]?.code!=='SAVE_NOT_FOUND')card.notice||=result.issues?.[0]?.message??'Progresso local indisponível.';
  if(revision!==document.revision||contentVersion!==document.contentVersion)return {...card,stale:true};
  return card;

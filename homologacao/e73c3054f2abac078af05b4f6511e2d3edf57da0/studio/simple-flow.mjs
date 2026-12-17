@@ -1,5 +1,5 @@
-import {readVerifiedRecord,saveVerifiedRecord} from './catalog.mjs?build=1aea958671fe';
-import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=1aea958671fe';
+import {readVerifiedRecord,saveVerifiedRecord} from './catalog.mjs?build=79081171d814';
+import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=79081171d814';
 const fail=message=>({ok:false,state:'error',message});
 
 // Only an exact revision that has been completed can produce a sharing file.
@@ -12,8 +12,9 @@ export async function prepareChallengeShare(document,{storage,runtime,createProo
   let record=await readVerifiedRecord(storage,document,options.verifyProof),saved=record.ok;
   if(!current())return {ok:false,cancelled:true};
   if(!record.ok){
-   if(!runtime&&loadProgress){const restored=loadProgress(storage,source,{mode:'campaign',contentVersion});if(restored.ok)runtime=restored.runtime;}
-   if(!runtime?.state.completed||runtime.mode!=='campaign')return {ok:false,state:'test',message:'Conclua o desafio no teste. A conferência acontece automaticamente.'};
+   // An isolated phase has its own save and cannot establish campaign completion.
+   if(runtime?.mode!=='campaign'&&loadProgress){const restored=loadProgress(storage,source,{mode:'campaign',contentVersion});if(restored.ok)runtime=restored.runtime;}
+   if(!runtime?.state.completed||runtime.mode!=='campaign')return {ok:false,state:'test',message:'Conclua o desafio completo desde a Base para compartilhar. O teste de uma fase isolada não libera o compartilhamento.'};
    const count=runtime.commandCount,proof=await createProof(runtime);if(!current()||count!==runtime.commandCount)return {ok:false,cancelled:true};
    if(!proof.ok)return fail('Não foi possível conferir o teste. Tente novamente.');
    const text=JSON.stringify(proof.proof),pkg=await createCampaignPackage(source,contentVersion,text,{...options,stillCurrent:current});

@@ -1,9 +1,10 @@
+import {makeDrive,steer,advanceDrive,paintMB01,paintTool} from '../../mb01.mjs?v=1';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
-import { batteryLevel, MAX_ENERGY, RESERVE_LEDS, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
+import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
 import {chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=loaded-ore';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
@@ -34,7 +35,7 @@ baseFloorImage.src = 'assets/base-warehouse-v2.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
-image.src = 'assets/robot-spritesheet.png';
+image.src = 'assets/mb01-v1.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
@@ -50,100 +51,13 @@ const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
 crateImage.src = 'assets/ore-crate-v2.png';
-const batteryImage = new Image();
-const batterySurface = document.createElement('canvas');
-batterySurface.width = 1024; batterySurface.height = 1024;
-const batteryCtx = batterySurface.getContext('2d');
-let dimBatteryArt, dimCenterArt;
-let batteryReady = false;
-let batteryArtKey = null;
-// Boundaries follow the slightly irregular segments in the supplied artwork.
-const ledAngles = [0,16,33,50,67,84,101,118,134,151,167,181,195,210,226,242,259,276,293,311,329,345,360];
-
-// Pre-render dark variants once. Canvas filters are disabled in Safari/WebKit.
-function createDimBatteryArt(brightness, saturation) {
-  const surface = document.createElement('canvas');
-  surface.width = surface.height = 1024;
-  const art = surface.getContext('2d');
-  art.drawImage(batteryImage, 0, 0, 1024, 1024);
-  const pixels = art.getImageData(0, 0, 1024, 1024);
-  const data = pixels.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = .213 * data[i] + .715 * data[i+1] + .072 * data[i+2];
-    for (let channel = 0; channel < 3; channel++) {
-      data[i+channel] = brightness * (gray + saturation * (data[i+channel] - gray));
-    }
-  }
-  art.putImageData(pixels, 0, 0);
-  return surface;
-}
-
-function darkenLed(index, inner, outer) {
-  const start = (ledAngles[index] - 90) * Math.PI / 180;
-  const end = (ledAngles[index + 1] - 90) * Math.PI / 180;
-  batteryCtx.beginPath();
-  batteryCtx.arc(512, 512, outer, start, end);
-  batteryCtx.arc(512, 512, inner, end, start, true);
-  batteryCtx.closePath();
-  batteryCtx.save();
-  batteryCtx.clip();
-  batteryCtx.drawImage(dimBatteryArt,0,0);
-  batteryCtx.restore();
-}
-function drawReserveLeds(off) {
-  const segment = 2 * Math.PI / RESERVE_LEDS;
-  const glow = batteryCtx.createRadialGradient(512,512,121,512,512,188);
-  glow.addColorStop(0,'#7f2118');
-  glow.addColorStop(.49,'#ef3e24');
-  glow.addColorStop(.68,'#ff8a53');
-  glow.addColorStop(1,'#91271b');
-  batteryCtx.fillStyle=glow;
-  for(let index=off;index<RESERVE_LEDS;index++){
-    const start=index*segment-Math.PI/2+.044;
-    const end=start+segment-.088;
-    batteryCtx.beginPath();
-    batteryCtx.arc(512,512,185,start,end);
-    batteryCtx.arc(512,512,125,end,start,true);
-    batteryCtx.closePath();
-    batteryCtx.fill();
-  }
-}
-
 function updateBattery() {
   const level = batteryLevel(state.over ? MAX_ENERGY : energyTransfer?.displayMoves ?? state.moves);
   const count=document.querySelector('#energy-count');
   count.textContent=`${level.remaining} / ${MAX_ENERGY}`;
   count.classList.toggle('on-reserve',level.onReserve);
   document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
-  if (!batteryReady) return;
-  const dimCenter = !level.redOn || level.onReserve || reservePulseStarted!==null;
-  const artKey = [level.greenOff,level.amberOff,level.reserveOff,dimCenter].join(':');
-  if (artKey===batteryArtKey) return;
-  batteryArtKey=artKey;
-  batteryCtx.clearRect(0, 0, 1024, 1024);
-  batteryCtx.save();
-  // The standalone art has a white backdrop; clip to the metal casing.
-  batteryCtx.beginPath();batteryCtx.arc(512, 512, 436, 0, Math.PI * 2);batteryCtx.clip();
-  batteryCtx.drawImage(batteryImage, 0, 0, 1024, 1024);
-  for (let i = 0; i < level.greenOff; i++) darkenLed(i, 277, 397);
-  for (let i = 0; i < level.amberOff; i++) darkenLed(i, 191, 280);
-  drawReserveLeds(level.reserveOff);
-  if (dimCenter) {
-    batteryCtx.beginPath();batteryCtx.arc(512, 512, 119, 0, Math.PI * 2);
-    batteryCtx.save();batteryCtx.clip();
-    batteryCtx.drawImage(dimCenterArt,0,0);
-    batteryCtx.restore();
-  }
-  batteryCtx.restore();
 }
-batteryImage.onload = () => {
-  dimBatteryArt = createDimBatteryArt(.30, .35);
-  dimCenterArt = createDimBatteryArt(.18, .45);
-  batteryReady = true;
-  updateBattery();
-};
-batteryImage.onerror = () => {status.textContent = 'Não foi possível carregar a bateria. Recarregue a página.';};
-batteryImage.src = 'assets/battery.png';
 let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
 document.title=authoredChallenge.source.title+' · Minerbot v100';
 let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
@@ -158,7 +72,12 @@ function lockPhonePortrait(){if(phonePortrait()){try{screen.orientation?.lock?.(
 const boardX = column => column * cellWidth + (cellWidth - tile) / 2;
 const boardY = row => row * cellHeight + (cellHeight - tile) / 2;
 let visual = {x:state.x,y:state.y,turns:state.turns}, lastTime = 0, pointer = null;
-const tracks={angle:0,heading:0,roll:0,x:state.x,y:state.y};
+const tracks={...makeDrive(),x:state.x,y:state.y};
+let drillStarted=-Infinity,drillSlot;
+function spinDrill(slot){
+  drillStarted=performance.now();
+  drillSlot=slot;
+}
 const crateVisuals = new Map();
 const groundVisuals = new Map();
 const groundArt = new Map();
@@ -547,7 +466,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
+function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -700,10 +619,12 @@ function move(dx,dy){
   const message = step(state, dx, dy, {pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
   if(level.fragile?.length < previousRocks){
     buildFloor();
+    const side=dx===1?1:dx===-1?3:dy===1?2:0;
+    spinDrill((side-state.turns+4)%4-1);
     playSound('drill');
   }
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
-    tracks.heading=Math.atan2(dx,-dy);
+    steer(tracks,dx,dy);
   }
   if(state.completed){
     beginTransition(before,state,'Saindo pelo portal EXIT…',destination);
@@ -800,6 +721,7 @@ function rotate(direction=1){
     // Keep each quarter turn in the requested direction across the 0° wrap.
     visual.turns+=state.turns-previous-direction;
     if(energyTransfer?.kind==='station')energyTransfer=null;
+    tracks.heading+=direction*Math.PI/2;
     playSound('turn');
     if(linkedCrate(state)&&linkedCrate(state)!==previousLink)playSound('connect');
   }
@@ -865,8 +787,8 @@ function makeToolLeds(tool){
  return leds;
 }
 function groundToolIcon({type,uses}){
- // Os encaixes usam recortes da imagem do robô. Um canvas criado antes da carga ficaria vazio no cache.
- if(!ready&&originalRobotTools.includes(type))return null;
+ // Todas as ferramentas vêm do atlas do robô. Um canvas criado antes da carga ficaria vazio no cache.
+ if(!ready)return null;
  const key=type+':'+Boolean(uses);
  if(!groundArt.has(key))groundArt.set(key,makeWorkshopIcon(type,!uses));
  return groundArt.get(key);
@@ -876,7 +798,7 @@ function makeWorkshopIcon(type,broken=false){
  icon.width=icon.height=96;
  icon.setAttribute('aria-hidden','true');
  const surface=icon.getContext('2d');
- drawToolIcon(surface,type,96);
+ paintTool(surface,image,type,96);
  if(broken)drawToolCrack(surface,96);
  return icon;
 }
@@ -973,8 +895,7 @@ function renderWorkshop(focusGroup,focusIndex){
  blueprint.save();
  blueprint.translate(size/2,size/2);
  if(image.naturalWidth){
-  drawRobotSprite(blueprint,size*.82);
-  drawEquipmentOnRobot(blueprint,size*.82);
+  drawMiner(blueprint,size*.82,0,null,true);
  }
  blueprint.restore();
 }
@@ -1114,7 +1035,7 @@ function activateTool(slot){
  const message=useTool(state,slot,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
  if(level.charges<previousCharges)stationChargeUsedAt=performance.now();
  if(!sameCell(state,position)){
-  tracks.heading=Math.atan2(state.x-position.x,position.y-state.y);
+  steer(tracks,state.x-position.x,state.y-position.y);
   if(energyTransfer?.kind==='station')energyTransfer=null;
   if(level.hazards.some(p=>sameCell(p,state)&&poweredHazard(p))){shockStarted=performance.now();playSound('surge');}
  }
@@ -1128,6 +1049,7 @@ function activateTool(slot){
   hatchUnlockSoundPending=true;
  }
  if(level.actions!==previousActions){
+  if(tool.type==='drill')spinDrill(slot);
   playSound(tool.type);
   recordMagneticContacts(carts);
  }else{if(/^(Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message))showBoardHint(message);playSound('pushDenied');}
@@ -1302,7 +1224,7 @@ phaseButtons.addEventListener('click',event=>{
   const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
   if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
-  tracks.angle=tracks.heading=tracks.roll=0;syncVisuals();buildFloor();refresh(message);
+  Object.assign(tracks,makeDrive());syncVisuals();buildFloor();refresh(message);
   phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 });
@@ -1330,7 +1252,7 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
   gameOverStarted=null;gameOverOverlay.hidden=true;
   phaseDialog.close();overDialog.close();dialog.close();
-  tracks.angle=tracks.heading=tracks.roll=0;
+  Object.assign(tracks,makeDrive());
   syncVisuals();hatchOpenedAt=-Infinity;buildFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
@@ -1374,7 +1296,7 @@ function showGameOver(){
 }
 function restart(){
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
-  tracks.angle=tracks.heading=tracks.roll=0;
+  Object.assign(tracks,makeDrive());
   state=restartAuthoringOperation();overDialog.close();dialog.close();syncVisuals();buildFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
@@ -1385,19 +1307,6 @@ completionRestart.addEventListener('click',restart);
 document.querySelector('#confirm-restart').addEventListener('click',restart);
 document.querySelector('#continue').addEventListener('click',()=>overDialog.close());
 
-function drawReservePulse(pulse){
-  if(pulse===null||state.over)return;
-  const centerY=-tile*.017,radius=tile*.064;
-  ctx.save();
-  const halo=ctx.createRadialGradient(0,centerY,0,0,centerY,radius*2.3);
-  halo.addColorStop(0,`rgba(255,48,28,${pulse*.65})`);
-  halo.addColorStop(1,'rgba(255,24,12,0)');
-  ctx.fillStyle=halo;ctx.fillRect(-radius*2.3,centerY-radius*2.3,radius*4.6,radius*4.6);
-  ctx.beginPath();ctx.arc(0,centerY,radius,0,Math.PI*2);ctx.clip();
-  ctx.globalAlpha=pulse;
-  ctx.drawImage(batteryImage,393,393,238,238,-radius,centerY-radius,radius*2,radius*2);
-  ctx.restore();
-}
 function drawRobotShadow() {
   const x = boardX(visual.x) + .52 * tile;
   const y = boardY(visual.y) + .54 * tile;
@@ -1412,39 +1321,12 @@ function drawRobotShadow() {
 
 function updateRobotTracks(robotTransit,dt){
   const x=robotTransit?.x??visual.x,y=robotTransit?.y??visual.y;
-  const distance=Math.hypot(x-tracks.x,y-tracks.y);
-  // Animate tread links from real visible travel, never from the idle clock.
-  if(!state.over&&distance>.0005&&distance<1.5)tracks.roll=(tracks.roll+distance)%.072;
+  if(!state.over&&!robotTransit)advanceDrive(tracks,x-tracks.x,y-tracks.y,dt);
   tracks.x=x;tracks.y=y;
-  if(!state.over){
-    const turn=Math.atan2(Math.sin(tracks.heading-tracks.angle),Math.cos(tracks.heading-tracks.angle));
-    tracks.angle+=turn*(1-Math.exp(-20*dt));
-  }
 }
 
-const trackSurface=document.createElement('canvas');
-let trackArtKey='';
-function drawRobotTracks(){
-  ctx.save();ctx.rotate(tracks.angle);
-  if(phonePortrait()){
-    // Rasterize the tread detail only when it actually changes, not for every ambient frame.
-    const pixels=Math.max(1,Math.ceil(tile*1.2*sceneDpr));
-    const key=[pixels,tracks.roll,state.over].join(':');
-    if(trackArtKey!==key){
-      trackArtKey=key;
-      if(trackSurface.width!==pixels||trackSurface.height!==pixels)trackSurface.width=trackSurface.height=pixels;
-      const paint=trackSurface.getContext('2d');
-      paint.setTransform(1,0,0,1,0,0);paint.clearRect(0,0,pixels,pixels);
-      paint.setTransform(pixels/1.2,0,0,pixels/1.2,pixels/2,pixels/2);
-      paintRobotTracks(paint);
-    }
-    ctx.drawImage(trackSurface,-tile*.6,-tile*.6,tile*1.2,tile*1.2);
-  }else{
-    ctx.scale(tile,tile);paintRobotTracks(ctx);
-  }
-  ctx.restore();
-}
-function paintRobotTracks(ctx,roll=tracks.roll){
+// Wrecks retain their static undercarriage.
+function paintRobotTracks(ctx,roll){
   ctx.save();
   if(state.over)ctx.filter='brightness(.65) saturate(.45)';
   // An independent lower chassis lets the tool turret retain its puzzle orientation.
@@ -1746,7 +1628,7 @@ function drawWreck(time, wreck=current(state).wreck) {
     ctx.drawImage(wreckImage, x - tile * .48, y - tile * .46, tile * .96, tile * .92);
   } else if (ready) {
     if(state.over)ctx.filter='brightness(.65) saturate(.45)';
-    ctx.drawImage(image, 140, 205, 680, 650, x - tile * .48, y - tile * .46, tile * .96, tile * .92);
+    ctx.drawImage(image,0,0,512,512,x-tile*.5,y-tile*.5,tile,tile);
   }
 
   const reserve=energyTransfer?.wreck===wreck
@@ -2516,10 +2398,8 @@ function frame(time) {
   updateGamepad(time);
   const audible=!document.hidden&&ready&&!state.over&&!state.completed&&!transition;
   const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
-  const alertChanged=reserve!==(reservePulseStarted!==null);
   reservePulseStarted=reserve?(reservePulseStarted??time):null;
   const reservePulse=reserve ? reserveAlertPulse(time-reservePulseStarted):null;
-  if(alertChanged)updateBattery();
   updateSoundscape({
     powered:audible,
     reservePulse,
@@ -2617,19 +2497,8 @@ function frame(time) {
       ctx.globalAlpha=robotTransit.alpha;
     }
     if(robotTransit?.dissolve!==undefined)clipTransportBody(robotTransit.dissolve);
-    drawRobotTracks();
-    ctx.rotate(visual.turns * Math.PI / 2);
     if(state.over)ctx.filter='brightness(.65) saturate(.45)';
-    drawRobotSprite(ctx,tile);
-    ctx.filter='none';
-    drawEquipmentOnRobot(ctx,tile);
-    if (batteryReady) {
-      // Replace the baked-in battery with its current LED state.
-      ctx.fillStyle = '#25221b';ctx.beginPath();ctx.arc(0, -tile * .017, tile * .237, 0, Math.PI * 2);ctx.fill();
-      ctx.drawImage(batterySurface, -tile * .275, -tile * .292, tile * .55, tile * .55);
-      if(reservePulse!==null)drawReservePulse(reservePulse);
-      else if(!state.over&&batteryLevel(energyTransfer?.displayMoves??state.moves).onReserve)drawReservePulse(1);
-    }
+    drawMiner(ctx,tile,time,reservePulse);
     ctx.restore();
     drawTransportEnergy(robotTransit,time,true);
   }
@@ -2652,7 +2521,7 @@ function activeAnimation(time){
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||contactDust!==null||time-shockStarted<440||
     time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||
-    time<chargeTransferUntil||Math.abs(state.turns-visual.turns)>.001||
+    time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
     level.crates.some(crate=>{
       const pose=crateVisuals.get(crate.id);
@@ -2676,60 +2545,18 @@ function stopRenderLoop(){
   frameRequest=null;
   renderClock.invalidate();
 }
-const originalRobotTools=['bar','ball','spike'];
-// The original sprite includes protruding tools. Clip them at the hull when
-// the corresponding equipment has been removed or replaced.
-const robotToolCutouts=[
- [558,244,122,115],
- [258,520,166,130],
- [0,241,124,118]
-];
-function drawRobotSprite(surface,size){
- const x=-size*.48,y=-size*.46,w=size*.96,h=size*.92;
- const lastToolSlot=linkedCrate(state)?.lastToolSlot;
- surface.save();
- surface.beginPath();
- surface.rect(x,y,w,h);
- state.equipment.slots.forEach((tool,slot)=>{
-  if(tool?.type===originalRobotTools[slot]&&(tool.uses>0||slot===lastToolSlot))return;
-  const [left,top,width,height]=robotToolCutouts[slot];
-  surface.rect(x+left*w/680,y+top*h/650,width*w/680,height*h/650);
- });
- surface.clip('evenodd');
- surface.drawImage(image,140,205,680,650,x,y,w,h);
- surface.restore();
-}
-function drawToolIcon(surface,type,size){
- const original=originalRobotTools.indexOf(type);
- if(original!==-1&&image.naturalWidth){
-  const [x,y,w,h]=robotToolCutouts[original];
-  const scale=size*.72/Math.max(w,h);
-  surface.save();
-  surface.translate(size/2,size/2);
-  surface.rotate(-(original+1)*Math.PI/2);
-  surface.drawImage(image,140+x,205+y,w,h,-w*scale/2,-h*scale/2,w*scale,h*scale);
-  surface.restore();
-  return;
- }
- surface.save();
- surface.scale(size,size);
- const metal=surface.createLinearGradient(.26,.18,.72,.81);
- metal.addColorStop(0,'#d3ba80');
- metal.addColorStop(.45,'#756044');
- metal.addColorStop(1,'#302b24');
- surface.fillStyle=metal;
- surface.strokeStyle='#171613';
- surface.lineWidth=.045;
- surface.beginPath();
- surface.roundRect(.23,.18,.54,.64,.12);
- surface.fill();
- surface.stroke();
- surface.fillStyle=type==='light'?'#fff2a8':type==='magnet'?'#ec825f':'#c0d7d2';
- surface.textAlign='center';
- surface.textBaseline='middle';
- surface.font='bold .49px system-ui';
- surface.fillText(TOOLS[type].symbol,.5,.49);
- surface.restore();
+function drawMiner(surface,size,time,pulse,inventory=false){
+  const elapsed=time-drillStarted;
+  paintMB01(surface,image,size,{
+    drive:inventory?makeDrive():tracks,
+    rotation:inventory?0:visual.turns*Math.PI/2,
+    slots:state.equipment.slots,
+    spent:state.over?MAX_ENERGY:energyTransfer?.displayMoves??state.moves,
+    linkedSlot:linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot,
+    lit:current(state).lit&&!state.over,
+    pulse,drillSlot,drillMs:!inventory&&elapsed>=0&&elapsed<432?elapsed:0,
+    brokenArt:type=>groundToolIcon({type,uses:0}),
+  });
 }
 function drawToolCrack(surface,width,height=width){
  surface.save();
@@ -2754,46 +2581,6 @@ function drawToolCrack(surface,width,height=width){
  surface.lineWidth=.036;
  surface.stroke();
  surface.restore();
-}
-const crackedToolArt=new Map();
-function getCrackedToolArt(type,originalSlot){
- const key=originalSlot??type;
- if(crackedToolArt.has(key))return crackedToolArt.get(key);
- const piece=document.createElement('canvas');
- const paint=piece.getContext('2d');
- if(originalSlot!=null){
-  const [left,top,width,height]=robotToolCutouts[originalSlot];
-  piece.width=width;
-  piece.height=height;
-  paint.drawImage(image,140+left,205+top,width,height,0,0,width,height);
- }else{
-  piece.width=piece.height=96;
-  drawToolIcon(paint,type,96);
- }
- drawToolCrack(paint,piece.width,piece.height);
- crackedToolArt.set(key,piece);
- return piece;
-}
-function drawEquipmentOnRobot(surface,size){
- const lastToolSlot=linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot;
- state.equipment.slots.forEach((tool,slot)=>{
-  if(!tool)return;
-  const broken=tool.uses===0&&slot!==lastToolSlot;
-  if(tool.type===originalRobotTools[slot]){
-   if(broken){
-    const [left,top,width,height]=robotToolCutouts[slot];
-    const sx=size*.96/680,sy=size*.92/650;
-    surface.drawImage(getCrackedToolArt(tool.type,slot),-size*.48+left*sx,-size*.46+top*sy,width*sx,height*sy);
-   }
-   return;
-  }
-  surface.save();
-  surface.rotate((slot+1)*Math.PI/2);
-  surface.translate(-size*.13,-size*.52);
-  if(broken)surface.drawImage(getCrackedToolArt(tool.type),0,0,size*.26,size*.26);
-  else drawToolIcon(surface,tool.type,size*.26);
-  surface.restore();
- });
 }
 function point(event) {
   const rect = arena.getBoundingClientRect();

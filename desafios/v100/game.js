@@ -525,7 +525,7 @@ function updateTransition(time) {
     transition = null;
     refresh(message);
     if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
-      showBoardHint(state.floor===9?'Una as caixas pelos LEDs verdes. O encaixe quadrado está à venda na oficina.':'Una as caixas pelos LEDs verdes e use o encaixe quadrado para mover o par.');
+      showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
     }else if(state.mine===1&&state.floor===9&&before.floor===8){
       showBoardHint('Encaixe quadrado à venda na oficina, ao lado do dock.');
     }else if(state.mine===1&&state.floor===10&&before.floor===9){
@@ -1175,7 +1175,7 @@ function renderCampaignGuide(){
       'As luzes de cada estação indicam as recargas disponíveis nesta fase.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
       `Fases ${DOCK_FLOORS.map(number).join(', ')} — docks de teletransporte. Ative cada dock ao pisar na plataforma. A viagem custa até 10 LEDs.`,
-      `Fases ${phases(level=>level.requiresMagneticDelivery)} — a entrega exige duas caixas unidas pelas faces com LEDs verdes. Use o encaixe quadrado para mover o par.`,
+      `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
       'Use o encaixe quadrado para puxar uma caixa presa na borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
       `Fases ${phases(level=>level.hazards.length)} — entrar em pisos eletrificados custa pelo menos 2 LEDs.`,
@@ -2029,7 +2029,7 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
       const active=crate.magnets?.includes(side);
       ctx.fillStyle='#292d28';
       ctx.beginPath();ctx.arc(0,-.052,.031,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=locked?'#ff4c41':active?'#9aff71':'#525952';
+      ctx.fillStyle=locked?'#9aff71':active?'#ff4c41':'#525952';
       if(locked||active){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=tile*.055;}
       ctx.beginPath();ctx.arc(0,-.052,.019,0,Math.PI*2);ctx.fill();
       ctx.restore();

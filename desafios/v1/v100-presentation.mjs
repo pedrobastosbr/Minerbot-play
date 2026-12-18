@@ -478,7 +478,7 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
       const active=crate.magnets?.includes(side);
       ctx.fillStyle='#292d28';
       ctx.beginPath();ctx.arc(0,-.052,.031,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=locked?'#ff4c41':active?'#9aff71':'#525952';
+      ctx.fillStyle=locked?'#9aff71':active?'#ff4c41':'#525952';
       if(locked||active){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=tile*.055;}
       ctx.beginPath();ctx.arc(0,-.052,.019,0,Math.PI*2);ctx.fill();
       ctx.restore();

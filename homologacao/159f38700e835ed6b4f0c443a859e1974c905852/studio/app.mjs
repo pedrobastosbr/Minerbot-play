@@ -1,28 +1,28 @@
 import {storage as localStorage} from './../preview-storage.mjs';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=d8501687f80a';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=d8501687f80a';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=0c91d8446247';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=0c91d8446247';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=d8501687f80a';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=0c91d8446247';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=d8501687f80a';
-import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=d8501687f80a';
-import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=d8501687f80a';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=d8501687f80a';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=0c91d8446247';
+import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=0c91d8446247';
+import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=0c91d8446247';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=0c91d8446247';
 import {PHASE_THEMES,VEGETATION_TYPES,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=d8501687f80a';
+import {createV100Embed} from './v100-embed.mjs?build=0c91d8446247';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=d8501687f80a';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=d8501687f80a';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=d8501687f80a';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=d8501687f80a';
-import {createServicePreviewController} from './service-preview.mjs?build=d8501687f80a';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=d8501687f80a';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=d8501687f80a';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=d8501687f80a';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=d8501687f80a';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=d8501687f80a';
+import {verifyWithLocalService} from './service-client.mjs?build=0c91d8446247';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=0c91d8446247';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=0c91d8446247';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=0c91d8446247';
+import {createServicePreviewController} from './service-preview.mjs?build=0c91d8446247';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=0c91d8446247';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=0c91d8446247';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=0c91d8446247';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=0c91d8446247';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=0c91d8446247';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -104,7 +104,7 @@ function drawWorkflowStatus(validation,card){
  if(validation.ok){$('validation-count').textContent='✓ Estrutura válida';const success=$('issues').querySelector('.success');if(success)success.textContent=state==='verified'?'Estrutura válida e solução desta edição conferida.':state==='testing'?'A estrutura está pronta. Retome o teste para conferir o caminho.':'A estrutura está pronta. Jogue até o final para conferir o caminho e compartilhar.';$('validation-help').textContent=state==='verified'?'Clique em Compartilhar para copiar o link desta edição.':state==='testing'?'Seu teste pode ser retomado pelo botão no cabeçalho.':'Salvamento e verificações automáticos. Conclua o teste para compartilhar.';}
 }
 function showFlowDialog(id){const dialog=$(id);if(dialog.open)return;dialogFocus.set(dialog,document.activeElement);dialog.showModal();}
-for(const id of ['metadata-dialog','test-dialog','share-dialog'])$(id).addEventListener('close',()=>{updateWorkflowStatus();if(document.querySelector('dialog[open]')||!dialogFocus.has($(id)))return;const origin=dialogFocus.get($(id));dialogFocus.delete($(id));if(origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});else if(!$('manager-view').hidden)$('manager-return').focus();else focusEditor();});
+for(const id of ['metadata-dialog','test-dialog','share-dialog'])$(id).addEventListener('close',()=>{updateWorkflowStatus();if(document.querySelector('dialog[open]')||!dialogFocus.has($(id)))return;const origin=dialogFocus.get($(id));dialogFocus.delete($(id));if(origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});else if(!$('manager-view').hidden)$('manager-heading').focus();else focusEditor();});
 function closeTest(){if(v100Test){v100Test.pause(true);const saved=loadCommunityProgress(localStorage,testConfig.source,testConfig.options);if(saved.ok&&!testSession.state.completed)testSession=saved.runtime;}if(!$('test-dialog').open)return;testPresentation?.finish();if(testSession){pauseCommunitySession(testSession,true);persistTest();}workflowCards.delete(doc);$('test-dialog').close();updateWorkflowStatus();}
 function clearTest(){v100Test?.dispose();v100Test=null;v100EmbedKey='';testPresentation?.reset();testPresentationRuntime=null;if(testSession)pauseCommunitySession(testSession,true);testSession=null;testConfig=null;proofGeneration++;$('test-proof').value='';$('test-proof-status').textContent='Concluir desde a base permite gerar um registro local. Publicação bloqueada.';}
 function rememberEditor(){if(doc)editorContexts.set(doc,{phaseId,selectedId,selectedCell:selectedCell?{...selectedCell}:null,tool,expanded:document.querySelector('.phase-panel').classList.contains('expanded'),scroll:document.querySelector('.workspace').scrollTop});}
@@ -173,7 +173,17 @@ function render(){$('test-phase').disabled=phaseId===BASE_SELECTION;
  $('phase-add').disabled=$('rail-add').disabled=source.phases.length>=(isV100(source)?49:50);$('phase-duplicate').disabled=!p||source.phases.length>=(isV100(source)?49:50);$('phase-remove').disabled=!p||source.phases.length===1;
  const index=source.phases.findIndex(p=>p.id===phaseId);$('phase-up').disabled=index<=0;$('phase-down').disabled=index<0||index===source.phases.length-1;
  $('rail-phase').textContent=index<0?'B':String(index+1).padStart(2,'0');$('base').classList.toggle('active',phaseId===BASE_SELECTION);$('base').querySelector('strong').textContent=isV100(source)?'Base oficial · v100':'Base padrão';
- const validation=doc.validate();$('phase-list').replaceChildren();source.phases.forEach((item,i)=>{const issues=validation.issues.filter(issue=>issue.phaseId===item.id||issue.path.startsWith('/phases/'+i+'/'));const b=button('',()=>selectPhase(item.id),{class:'phase-item'+(item.id===phaseId?' active':''),'aria-label':'Fase '+(i+1)+': '+item.name,'aria-current':item.id===phaseId?'true':'false'});b.append(element('span',{class:'thumb'}));const text=element('span');text.append(element('strong',{},String(i+1).padStart(2,'0')+' '+item.name),element('small',{},issues.length?issues.length+' pendência(s)':'Estrutura válida'));b.append(text);$('phase-list').append(b);});
+ const validation=doc.validate();
+ $('phase-list').replaceChildren();
+ source.phases.forEach((item,i)=>{
+  const issues=validation.issues.filter(issue=>issue.phaseId===item.id||issue.path.startsWith('/phases/'+i+'/'));
+  const warning=issues.length?' · '+issues.length+' pendência(s)':'';
+  const label='Fase '+(i+1)+': '+item.name+warning;
+  const b=button('',()=>selectPhase(item.id),{class:'phase-item'+(item.id===phaseId?' active':''),'aria-label':label,'aria-current':String(item.id===phaseId),title:label});
+  b.append(element('span',{class:'phase-index'},String(i+1).padStart(2,'0')),element('strong',{},item.name));
+  if(issues.length)b.append(element('span',{class:'phase-warning','aria-hidden':'true'},'!'));
+  $('phase-list').append(b);
+ });
  $('phase-number').textContent=p?'FASE '+String(index+1).padStart(2,'0'):'BASE';$('phase-title').textContent=p?.name??'Base padrão';$('phase-help').textContent=p?(browsingGroup()?'Escolha uma variante na biblioteca para inserir.':plantPlacement()?'Clique em qualquer ponto do tabuleiro para colocar a planta.':tool==='select'?'Arraste uma peça para mover. Option/Alt + arrastar duplica.':tool==='move'?(isPlant(p.components.find(c=>c.id===selectedId))?'Clique no ponto para mover a planta.':'Clique na célula livre para mover o componente selecionado.'):tool==='erase'?'Clique no componente para remover.':'Clique em uma célula livre para colocar '+(placementChoice(tool)?.label??labels[tool]).toLowerCase()+'.'):'Modelo fixo de preparação, fora das fases editáveis.';
  for(const type of ['select','move','erase'])$('tool-'+type).classList.toggle('active',tool===type);
  const activeGroup=placementGroup();
@@ -462,7 +472,7 @@ function isTrashed(id){try{return isStudioDocumentTrashed(managerStorage(),id);}
 function moveToTrash(target){
  const saved=saveStudioDocument(managerStorage(),target,{activate:false});if(!saved.ok){announce(saved.message,true);return;}
  const result=trashStudioDocument(managerStorage(),target);if(!result.ok){announce(result.message,true);return;}
- if(target===doc){clearTest();const next=[...documents.values()].find(d=>!isTrashed(d.source.campaignId));if(next)selectDocument(next);}
+ if(target===doc){clearTest();editorOpened=false;}
  announce('Desafio movido para a lixeira. Você pode restaurá-lo.');showCampaigns();
 }
 function drawTrash(){
@@ -472,8 +482,30 @@ function drawTrash(){
  if(!items.length)$('campaign-grid').append(element('p',{class:'empty-campaigns'},'Nenhum desafio na lixeira'+($('manager-query').value?' com esta busca.':'.')));
 }
 function managerStorage(){try{return localStorage;}catch{return {getItem(){throw Error('unavailable');},setItem(){throw Error('unavailable');}};}}
-function hideManager(){managerGeneration++;managerServiceAbort?.abort();managerServiceLoading=false;document.body.classList.remove('manager-open');$('manager-view').hidden=true;$('campaigns').setAttribute('aria-current','false');if(location.hash==='#campaigns')history.replaceState(null,'',location.pathname);}
-function showCampaigns(){rememberEditor();document.body.classList.add('manager-open');$('manager-view').hidden=false;$('campaigns').setAttribute('aria-current','page');history.replaceState(null,'','#campaigns');$('manager-current-title').textContent=doc.source.title;const p=phase();$('manager-current-context').textContent=(p?'Fase '+(doc.source.phases.findIndex(item=>item.id===p.id)+1)+' · '+p.name:'Base padrão')+' · '+$('selection-label').textContent;$('manager-heading').focus();refreshManager();}
+let editorOpened=false;
+function hideManager(){
+ editorOpened=true;
+ managerGeneration++;managerServiceAbort?.abort();managerServiceLoading=false;
+ document.body.classList.remove('manager-open');
+ $('manager-view').hidden=true;
+ $('campaigns').removeAttribute('aria-current');
+ if(location.hash==='#campaigns')history.replaceState(null,'',location.pathname+location.search);
+}
+function showCampaigns({initial=false}={}){
+ if(editorOpened){
+  rememberEditor();
+  $('manager-current-title').textContent=doc.source.title;
+  const p=phase();
+  $('manager-current-context').textContent=(p?'Fase '+(doc.source.phases.findIndex(item=>item.id===p.id)+1)+' · '+p.name:'Base padrão')+' · '+$('selection-label').textContent;
+ }
+ document.body.classList.remove('components-open');
+ document.body.classList.add('manager-open');
+ $('manager-view').hidden=false;
+ $('campaigns').setAttribute('aria-current','page');
+ history.replaceState(null,'','#campaigns');
+ if(!initial)$('manager-heading').focus();
+ refreshManager();
+}
 async function refreshManager(){
  const token=++managerGeneration;managerServiceAbort?.abort();const controller=new AbortController();managerServiceAbort=controller;managerServiceLoading=true;
  $('manager-status').textContent='Conferindo revisões e progresso no navegador…';
@@ -491,7 +523,7 @@ function drawManager(){
  const trashCount=[...documents.keys()].filter(isTrashed).length;
  $('manager-trash').textContent=trashMode?'Voltar aos desafios':'Lixeira'+(trashCount?' ('+trashCount+')':'');$('manager-trash').setAttribute('aria-pressed',String(trashMode));
  $('manager-heading').textContent=trashMode?'Lixeira':'Meus desafios';
- document.querySelector('.manager-current').hidden=isTrashed(doc.source.campaignId);$('campaign-settings').disabled=isTrashed(doc.source.campaignId);
+ document.querySelector('.manager-current').hidden=!editorOpened||trashMode||isTrashed(doc.source.campaignId);$('campaign-settings').disabled=isTrashed(doc.source.campaignId);
  if(trashMode){drawTrash();return;}
  managerCards=managerCards.filter(c=>!isTrashed(c.id));
  const shown=filterServiceCampaigns(filterCampaigns(managerCards,{query:$('manager-query').value,state:advancedMode?$('manager-filter').value:'all',sort:advancedMode?$('manager-sort').value:'title'}),advancedMode?$('manager-service-filter').value:'all');
@@ -608,6 +640,13 @@ const nativeBoards=new Map();
 function clearNativeBoard(board){board.parentElement.classList.remove('native-board-wrap');nativeBoards.get(board)?.dispose();nativeBoards.delete(board);board.classList.remove('native-runtime-board');}
 function renderRuntimeBoard(board,runtime,attempt){const native=runtime.nativePreview??nativePreview(runtime);if(native){clearNativeBoard(board);board.replaceChildren();board.classList.add('native-runtime-board');board.parentElement.classList.add('native-board-wrap');nativeBoards.set(board,createV100Embed(board,{...native,preview:true}));return;}clearNativeBoard(board);const s=runtime.state,level=s.floors[s.floor];board.style.backgroundImage=level.studioBase?"url('../assets/base-warehouse-v2.png')":"url('../assets/mine-floor-v2.png')";board.querySelectorAll(':scope > .cell').forEach(c=>c.remove());for(let y=0;y<11;y++)for(let x=0;x<6;x++){const cell=element('div',{class:'cell',role:'gridcell','aria-label':String.fromCharCode(65+x)+(y+1)}),at=p=>p&&p.x===x&&p.y===y;if(board.id!=='test-board'){for(const type of ['entry','exit','collector','charger'])if(at(level[type]))putArt(cell,type);if(level.walls.some(at))putArt(cell,'wall');}const crate=level.crates.find(at);if(crate){if(board.id==='test-board')cell.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' · '+(crate.empty?'Caixa vazia':'Caixa '+({B:'bronze',S:'prata',G:'ouro'}[crate.ore])));else putArt(cell,'crate',crate.empty?null:{ore:{B:'bronze',S:'silver',G:'gold'}[crate.ore]});}if(at(level.exit)){const open=mineExitOpen(s);cell.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' · Saída '+(open?'aberta':'fechada'));if(board.id!=='test-board'&&open)cell.style.boxShadow='inset 0 0 0 2px #8bd3a3';}board.append(cell);}if(board.id==='test-board'){if(!testPresentation)testPresentation=createRobotPresenter(board,{asset:name=>'../assets/'+name,onBusy:syncTestMotion});if(testPresentationRuntime!==runtime){testPresentation.reset();testPresentationRuntime=runtime;}testPresentation.render(s,{attempt,paused:runtime.paused});syncTestMotion();return;}const previous=board.querySelector('.robot');if(previous){previous.style.left=s.x*100/6+'%';previous.style.top=s.y*100/11+'%';previous.style.transform='rotate('+(s.turns*90)+'deg)';}else board.append(robot(s));}
 
+// The dashboard and the closed phone inspector give preview canvases zero size.
+// Schedule a fresh frame when a palette button becomes visible.
+const paletteResize=new ResizeObserver(entries=>{
+ for(const {target,contentRect} of entries){
+  if(contentRect.width&&contentRect.height)componentPreviews.get(target.firstElementChild)?.finish?.();
+ }
+});
 for(const choice of componentPalette){
  const group=groupFor(choice.type);
  if(group&&(choice.type!==group.icon||choice.model))continue;
@@ -619,7 +658,7 @@ for(const choice of componentPalette){
   if(grouped){selectedId=null;selectedCell=null;}
   render();
   if(grouped&&!active)$('properties').querySelector('[data-variant]')?.focus({preventScroll:true});
- },{'data-type':choice.key,'data-component-type':choice.type,'aria-label':group?label:'Colocar '+label.toLowerCase(),title:label});b.append(artwork(choice.type,choice.model?{model:choice.model}:choice.toolType?{tool:choice.toolType}:choice.type==='exit'?{final:true,open:true}:{}),element('span',{},label));$('library').append(b);}
+ },{'data-type':choice.key,'data-component-type':choice.type,'aria-label':group?label:'Colocar '+label.toLowerCase(),title:label});b.append(artwork(choice.type,choice.model?{model:choice.model}:choice.toolType?{tool:choice.toolType}:choice.type==='exit'?{final:true,open:true}:{}),element('span',{},label));$('library').append(b);paletteResize.observe(b);}
 for(let x=0;x<6;x++)$('column-labels').append(element('span',{},String.fromCharCode(65+x)));for(let y=0;y<11;y++)$('row-labels').append(element('span',{},String(y+1).padStart(2,'0')));
 $('undo').onclick=()=>applyEdit(doc.undo());$('redo').onclick=()=>applyEdit(doc.redo());$('base').onclick=()=>selectPhase(BASE_SELECTION);$('phase-add').onclick=$('rail-add').onclick=()=>{const result=edit({type:'add-phase'});if(result.ok)selectPhase(doc.source.phases.at(-1).id);};
 $('phase-duplicate').onclick=()=>{const index=doc.source.phases.findIndex(p=>p.id===phaseId);const result=edit({type:'duplicate-phase',phaseId});if(result.ok){selectPhase(doc.source.phases[index+1].id);}};$('phase-remove').onclick=()=>edit({type:'remove-phase',phaseId});$('phase-up').onclick=()=>edit({type:'reorder-phase',phaseId,direction:-1});$('phase-down').onclick=()=>edit({type:'reorder-phase',phaseId,direction:1});
@@ -627,7 +666,7 @@ $('toggle-phases').onclick=()=>{const open=document.querySelector('.phase-panel'
 for(const type of ['select','move','erase'])$('tool-'+type).onclick=()=>{tool=type;render();};$('clear-tool').onclick=()=>{tool='select';render();};$('validate').onclick=()=>{const v=doc.validate();if(!v.ok)focusIssue(v.issues[0]);announce(v.ok?'Estrutura válida. Teste a campanha para verificar a solução.':v.issues.length+' pendência(s) encontradas.',!v.ok);};
 $('export').onclick=()=>showJSON(true);$('import').onclick=()=>showJSON(false);$('json-file').onchange=async()=>{const file=$('json-file').files[0];if(!file)return;if(file.size>1024*1024){$('json-error').textContent='O arquivo excede 1 MiB.';return;}$('json-text').value=await file.text();};
 $('json-apply').onclick=()=>{const temp=createStudioDocument(createBlankCampaign('import-probe'),{validate});const result=temp.importJSON($('json-text').value);if(!result.ok){$('json-error').textContent=result.message+' '+(result.issues?.[0]?.message??'');return;}const source=temp.source;let target=documents.get(source.campaignId);if(target){const imported=target.importJSON($('json-text').value);if(!imported.ok){$('json-error').textContent=imported.message;return;}}else{target=createStudioDocument(source,{validate});documents.set(source.campaignId,target);}$('json-dialog').close();selectDocument(target);announce('Campanha importada. Outros rascunhos foram mantidos.');};
-$('json-download').onclick=()=>download($('json-text').value,doc.source.campaignId+'.json');$('campaigns').onclick=showCampaigns;$('manager-return').onclick=()=>selectDocument(doc);document.querySelector('.brand').onclick=event=>{event.preventDefault();showCampaigns();};$('new-campaign').onclick=()=>{const id='campaign-'+crypto.randomUUID();const source=createBlankCampaign(id,{v100:true});source.title='Novo desafio';const next=createStudioDocument(source,{validate});documents.set(id,next);selectDocument(next);announce('Desafio criado. Monte a fase e clique em Testar.');};
+$('json-download').onclick=()=>download($('json-text').value,doc.source.campaignId+'.json');$('campaigns').onclick=()=>{trashMode=false;showCampaigns();};$('manager-return').onclick=()=>selectDocument(doc);$('new-campaign').onclick=()=>{const id='campaign-'+crypto.randomUUID();const source=createBlankCampaign(id,{v100:true});source.title='Novo desafio';const next=createStudioDocument(source,{validate});documents.set(id,next);selectDocument(next);announce('Desafio criado. Monte a fase e clique em Testar.');};
 const migrationButton=button('Usar Base e componentes v100',()=>{const source=upgradeToV100(doc.source,'campaign-'+crypto.randomUUID());const checked=validate(source);if(!checked.ok){announce(checked.issues[0].message,true);return;}const copy=createStudioDocument(source,{validate});documents.set(source.campaignId,copy);selectDocument(copy);announce('Cópia v100 criada. O desafio anterior e seu progresso foram preservados. Teste esta nova versão.');},{id:'migrate-v100',class:'quiet'});$('campaign-settings').after(migrationButton);
 // Preserve existing controls/listeners while giving each game view a full-height stage.
 function gameDialogShell(dialog){
@@ -800,6 +839,13 @@ $('share-download').onclick=()=>{if(!shareResult||shareResult.document!==doc||sh
 $('share-test').onclick=()=>{closeShare({restoreFocus:false});testFullChallenge();};$('share-fix').onclick=()=>{closeShare({restoreFocus:false});closeTest();const issue=doc.validate().issues[0];if(issue)focusIssue(issue);};$('test-share').onclick=()=>openShare();
 $('challenge-open').onclick=()=>$('challenge-file').click();let challengeImportGeneration=0;
 $('challenge-file').onchange=async()=>{const file=$('challenge-file').files[0];if(!file)return;const token=++challengeImportGeneration;$('challenge-open').disabled=true;try{if(file.size>MAX_PACKAGE_BYTES){announce('Este arquivo é grande demais. Abra um desafio de até 6 MiB.',true);return;}const result=await openChallengeFile(await file.text(),{...packageOptions,storage:managerStorage(),exists:id=>documents.has(id),copyId:'import-'+crypto.randomUUID(),stillCurrent:()=>token===challengeImportGeneration});if(result.document)documents.set(result.document.source.campaignId,result.document);if(token!==challengeImportGeneration)return;if(result.ok){selectDocument(result.document);announce('Desafio aberto como sua cópia. Os outros desafios foram mantidos.');}else announce(result.message??'Não foi possível abrir este desafio.',true);}catch{announce('Não foi possível abrir o arquivo. Seus desafios foram mantidos.',true);}finally{if(token===challengeImportGeneration){$('challenge-open').disabled=false;$('challenge-file').value='';}}};
+const more=$('studio-more');
+document.addEventListener('click',event=>{
+ if(!more.contains(event.target)||event.target.closest('button'))more.open=false;
+});
+more.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){more.open=false;more.querySelector('summary').focus();}
+});
 $('advanced-toggle').onclick=()=>{advancedMode=!advancedMode;document.body.classList.toggle('advanced-mode',advancedMode);$('advanced-toggle').setAttribute('aria-pressed',String(advancedMode));$('advanced-toggle').textContent=advancedMode?'Fechar avançado':'Avançado';if(!advancedMode){$('manager-service-filter').value=$('manager-filter').value='all';$('manager-sort').value='title';}if(!$('manager-view').hidden)refreshManager();render();};
 const packageOptions={validate,verifyProof:verifyCompletionProof,hashProof:hashProofData,canonicalJSON:canonicalProofJSON};
 let packageGeneration=0,packageMode='import',packageChecked=null,packageBusy=false;
@@ -961,11 +1007,12 @@ document.addEventListener('keydown',e=>{if($('share-dialog').open||$('metadata-d
 
 let recovered;try{recovered=readStudioDocuments(localStorage,validate);}catch{recovered={documents:[],issues:['Armazenamento indisponível; edição em memória.']};}
 for(const item of [...recovered.documents,...(recovered.trashedDocuments??[])])documents.set(item.source.campaignId,item);
-if(!documents.size){
- const source=createBlankCampaign('campaign-'+crypto.randomUUID(),{v100:true});
- documents.set(source.campaignId,createStudioDocument(source,{validate}));
-}
-doc=documents.get(recovered.activeId)??[...documents.values()].find(d=>!isTrashed(d.source.campaignId))??documents.values().next().value;try{phaseId=readEditorView(localStorage,doc);}catch{phaseId=doc.source.phases[0].id;}render();if(recovered.issues?.length)announce(recovered.issues[0],true);else if(!isTrashed(doc.source.campaignId))persist();
+// The editor needs a document in memory, but visiting the dashboard must not create a draft.
+doc=documents.get(recovered.activeId)??[...documents.values()].find(d=>!isTrashed(d.source.campaignId))??documents.values().next().value;
+if(!doc)doc=createStudioDocument(createBlankCampaign('campaign-'+crypto.randomUUID(),{v100:true}),{validate});
+try{phaseId=readEditorView(localStorage,doc);}catch{phaseId=doc.source.phases[0].id;}
+render();
+if(recovered.issues?.length)announce(recovered.issues[0],true);
 
 $('manager-trash').onclick=()=>{trashMode=!trashMode;refreshManager();};
 $('manager-service-filter').onchange=drawManager;$('manager-service-refresh').onclick=refreshManager;
@@ -975,7 +1022,7 @@ $('library').addEventListener('click',event=>{if(matchMedia('(max-width:700px)')
 $('manager-query').oninput=drawManager;$('manager-filter').onchange=drawManager;$('manager-sort').onchange=drawManager;
 for(const item of document.querySelectorAll('[data-manager-state]'))item.onclick=()=>{$('manager-filter').value=item.dataset.managerState;drawManager();};
 window.addEventListener('storage',event=>{if(event.key?.startsWith('minerbot-studio:')){workflowCards.delete(doc);readyShares.delete(doc);updateWorkflowStatus();if(isTrashed(doc.source.campaignId)){clearTest();showCampaigns();}else if(!$('manager-view').hidden)refreshManager();announce('Uma alteração local chegou de outra aba. Sua edição atual foi mantida.',true);}});
-if(location.hash==='#campaigns'||isTrashed(doc.source.campaignId))showCampaigns();
+showCampaigns({initial:true});
 
 // Pointer capture belongs to the stable board, never a cell replaced by render().
 let pieceDrag=null,suppressDropClick=false;

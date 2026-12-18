@@ -13,13 +13,13 @@ const stage = document.querySelector('.mine-stage');
 const mainView = document.querySelector('main');
 const floorSurface = document.createElement('canvas');
 const floorImage = new Image();
-floorImage.onload = () => {if (state.mine !== 1 || state.floor !== 0) buildFloor();};
-floorImage.src = 'assets/mine-floor-v2.png';
+floorImage.onload = () => {if (state.mine !== 1 || state.floor !== 0) invalidateFloor();};
+
 const cavePlants = new Image();
 const mossFloor = new Image();
 const mossRock = new Image();
 cavePlants.onload = mossFloor.onload = () => {
-  if (currentNature()) buildFloor();
+  if (currentNature()) invalidateFloor();
 };
 // Fases da Mina 1, numeradas como no seletor. O atlas 2×2 usa centros e tamanhos em casas.
 const fern = 0, sprout = 1, ivy = 2, moss = 3;
@@ -108,18 +108,18 @@ function currentNature() {
   return state.mine === 1 ? natureFloors[state.floor + 1] : undefined;
 }
 const baseFloorImage = new Image();
-baseFloorImage.onload = () => {if (state.mine === 1 && state.floor === 0) buildFloor();};
-baseFloorImage.src = 'assets/base-warehouse-v2.png';
+baseFloorImage.onload = () => {if (state.mine === 1 && state.floor === 0) invalidateFloor();};
+
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
 image.fetchPriority = 'high';
-image.src = 'assets/mb-family-v6.png';
+image.src = 'assets/mb-family-v6-compact.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
 const pipeElbow = new Image();
-pipeStraight.onload = pipeElbow.onload = () => buildFloor();
+pipeStraight.onload = pipeElbow.onload = () => invalidateFloor();
 pipeStraight.src = 'assets/pipe-straight-v1.png';
 pipeElbow.src = 'assets/pipe-elbow-v1.png';
 const hazardImage = new Image();
@@ -129,7 +129,7 @@ networkDockImage.src = 'assets/network-dock-v1.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
-crateImage.src = 'assets/ore-crate-v2.png';
+crateImage.src = 'assets/ore-crate-v2-compact.png';
 function updateBattery() {
   const level = batteryLevel(state.over ? MAX_ENERGY : energyTransfer?.displayMoves ?? state.moves);
   const count=document.querySelector('#energy-count');
@@ -192,13 +192,13 @@ let dockActivationFloor = -1;
 let hatchOpenedAt = -Infinity;
 let hatchUnlockSoundPending = false;
 const stationImage = new Image();let stationReady=false;
-stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1.png';
+stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1-compact.png';
 const lampGlassStates=new WeakMap();
 const lampStationImage=new Image();
 lampStationImage.onload=()=>makeLampGlass(lampStationImage);
-lampStationImage.src='assets/stations-v2.png';
+lampStationImage.src='assets/stations-v2-compact.png';
 const rockImage = new Image();
-rockImage.onload = () => buildFloor();
+rockImage.onload = () => invalidateFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
 const fragileRockImage = new Image();
 fragileRockImage.onload = () => renderClock.invalidate();
@@ -208,9 +208,11 @@ originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
 const burntWreck = new Image();
 const scenery = new Map([
+  [floorImage, 'assets/mine-floor-v2-compact.png'],
+  [baseFloorImage, 'assets/base-warehouse-v2-compact.png'],
   [crushedWreck, 'assets/wreck-crushed.png'],
   [burntWreck, 'assets/wreck-burnt.png'],
-  [mossFloor, 'assets/moss-floor.png'],
+  [mossFloor, 'assets/moss-floor-compact.png'],
   [mossRock, 'assets/moss-rock.png'],
   [cavePlants, 'assets/cave-plants.png'],
 ]);
@@ -222,6 +224,8 @@ function prepareArt(art, priority) {
   art.decode?.().catch(()=>{}); // The normal image drawing path remains available.
 }
 function prepareFloorArt(destination) {
+  const base = destination.mine === 1 && destination.floor === 0;
+  prepareArt(base ? baseFloorImage : floorImage, 'high');
   if (destination.mine !== 1) return;
   const phase = destination.floor + 1;
   if (phase === 2) prepareArt(crushedWreck,'high');
@@ -240,7 +244,7 @@ rampImage.onload=()=>{
   makeLampGlass(rampImage);
   chargingLensOff=makeChargingLensOff();
 };
-rampImage.src = 'assets/charging-ramp-v5.png';
+rampImage.src = 'assets/charging-ramp-v5-compact.png';
 let mineArrival = null;
 let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
@@ -292,10 +296,18 @@ function resize() {
   sceneDpr=dpr;
   canvas.width=Math.round(sceneWidth*dpr);canvas.height=Math.round(sceneHeight*dpr);
   ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
-  buildFloor();updateLabel();
+  invalidateFloor();updateLabel();
 }
 
+// Combine image arrivals and layout changes into one floor redraw per frame.
+let floorDirty = true;
+function invalidateFloor() {
+  prepareFloorArt(state);
+  floorDirty = true;
+  renderClock.invalidate();
+}
 function buildFloor() {
+  floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
   floorSurface.width = canvas.width;
   floorSurface.height = canvas.height;
@@ -308,7 +320,6 @@ function buildFloor() {
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   const nature = currentNature();
   const useMossFloor = nature && !nature.bareFloor;
-  prepareFloorArt(state);
   const terrain = base ? baseFloorImage :
     (useMossFloor && mossFloor.naturalWidth ? mossFloor : floorImage);
   if (base && terrain.naturalWidth) {
@@ -616,7 +627,7 @@ function updateTransition(time) {
     transition.phase = 'arrive';
     transition.started = time;
     syncVisuals();
-    buildFloor();
+    invalidateFloor();
     refresh(transition.teleport ? 'Sinal recebido. Reconstituindo o robô…' : transition.message);
     playSound(transition.teleport ? 'teleportIn' : 'liftReady');
     elapsed = 0;
@@ -692,7 +703,7 @@ function move(dx,dy){
   let brokenTool;
   const message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
   if(level.fragile?.length < previousRocks){
-    buildFloor();
+    invalidateFloor();
     const side=dx===1?1:dx===-1?3:dy===1?2:0;
     spinDrill((side-state.turns+4)%4-1);
     playSound('drill');
@@ -1302,7 +1313,7 @@ phaseButtons.addEventListener('click',event=>{
   const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
   if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
-  Object.assign(tracks,makeDrive());syncVisuals();buildFloor();refresh(message);
+  Object.assign(tracks,makeDrive());syncVisuals();invalidateFloor();refresh(message);
   phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 });
@@ -1314,7 +1325,7 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
   gameOverStarted=null;gameOverOverlay.hidden=true;
   phaseDialog.close();overDialog.close();dialog.close();
   Object.assign(tracks,makeDrive());
-  syncVisuals();hatchOpenedAt=-Infinity;buildFloor();refresh(message);
+  syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 });
@@ -1333,7 +1344,7 @@ function restart(){
   setFloatingMenu(false);
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
-  state=newGame();overDialog.close();dialog.close();syncVisuals();buildFloor();
+  state=newGame();overDialog.close();dialog.close();syncVisuals();invalidateFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
@@ -2486,6 +2497,7 @@ function frame(time) {
     }
   }
   ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  if (floorDirty) buildFloor();
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   const nature = currentNature();
   drawEnvironment(time, nature && mossRock.naturalWidth
@@ -2570,7 +2582,7 @@ function renderLoop(time){
   frameRequest=null;
   if(document.hidden)return;
   const phone=phonePortrait();
-  if(!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
+  if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
 }
 function startRenderLoop(){
@@ -2889,17 +2901,18 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target === canvas && canUseLift(state)) {event.preventDefault();openLift();}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
-image.onload = () => {
+function showBoard(){
   ready = true;
   renderClock.invalidate();
   document.querySelector('#loading').hidden = true;
   document.querySelector('#loading').style.display = 'none';
-  if (!navigator.connection?.saveData) {
-    for (const art of scenery.keys()) prepareArt(art,'low');
-  }
-};
-if(image.complete&&image.naturalWidth)image.onload();
-image.onerror = () => {document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';};
+}
+function artError(){
+  document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';
+}
+image.onload = showBoard;
+image.onerror = artError;
+if(image.complete)(image.naturalWidth ? showBoard : artError)();
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
 let orientationTimers=[];

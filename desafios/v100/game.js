@@ -21,26 +21,26 @@ const floorImage = new Image();
 const mossFloor = new Image();
 const mossRock = new Image();
 const cavePlants = new Image();
-mossFloor.onload = cavePlants.onload = () => buildFloor();
+mossFloor.onload = cavePlants.onload = () => invalidateFloor();
 mossRock.onload = () => renderClock.invalidate();
-mossFloor.src = 'assets/moss-floor.png';
+mossFloor.src = 'assets/moss-floor-compact.png';
 mossRock.src = 'assets/moss-rock.png';
 cavePlants.src = 'assets/cave-plants.png';
 let floorReady = false;
-floorImage.onload = () => {floorReady = true;buildFloor();};
-floorImage.src = 'assets/mine-floor-v2.png';
+floorImage.onload = () => {floorReady = true;invalidateFloor();};
+floorImage.src = 'assets/mine-floor-v2-compact.png';
 const baseFloorImage = new Image();
-baseFloorImage.onload = () => buildFloor();
-baseFloorImage.src = 'assets/base-warehouse-v2.png';
+baseFloorImage.onload = () => invalidateFloor();
+baseFloorImage.src = 'assets/base-warehouse-v2-compact.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
-image.src = 'assets/mb-family-v6.png';
+image.src = 'assets/mb-family-v6-compact.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
 const pipeElbow = new Image();
-pipeStraight.onload = pipeElbow.onload = () => buildFloor();
+pipeStraight.onload = pipeElbow.onload = () => invalidateFloor();
 pipeStraight.src = 'assets/pipe-straight-v1.png';
 pipeElbow.src = 'assets/pipe-elbow-v1.png';
 const hazardImage = new Image();
@@ -50,7 +50,7 @@ networkDockImage.src = 'assets/network-dock-v1.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;};
-crateImage.src = 'assets/ore-crate-v2.png';
+crateImage.src = 'assets/ore-crate-v2-compact.png';
 function updateBattery() {
   const level = batteryLevel(state.over ? MAX_ENERGY : energyTransfer?.displayMoves ?? state.moves);
   const count=document.querySelector('#energy-count');
@@ -110,13 +110,13 @@ let dockActivationFloor = -1;
 let hatchOpenedAt = -Infinity;
 let hatchUnlockSoundPending = false;
 const stationImage = new Image();let stationReady=false;
-stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1.png';
+stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1-compact.png';
 const lampGlassStates=new WeakMap();
 const lampStationImage=new Image();
 lampStationImage.onload=()=>makeLampGlass(lampStationImage);
-lampStationImage.src='assets/stations-v2.png';
+lampStationImage.src='assets/stations-v2-compact.png';
 const rockImage = new Image();
-rockImage.onload = () => buildFloor();
+rockImage.onload = () => invalidateFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
 const fragileRockImage = new Image();
 fragileRockImage.onload = () => renderClock.invalidate();
@@ -133,7 +133,7 @@ rampImage.onload=()=>{
   makeLampGlass(rampImage);
   chargingLensOff=makeChargingLensOff();
 };
-rampImage.src = 'assets/charging-ramp-v5.png';
+rampImage.src = 'assets/charging-ramp-v5-compact.png';
 let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let liftTimer = null;
@@ -184,10 +184,17 @@ function resize() {
   sceneDpr=dpr;
   canvas.width=Math.round(sceneWidth*dpr);canvas.height=Math.round(sceneHeight*dpr);
   ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
-  buildFloor();updateLabel();
+  invalidateFloor();updateLabel();
 }
 
+// Combine image arrivals and layout changes into one floor redraw per frame.
+let floorDirty = true;
+function invalidateFloor() {
+  floorDirty = true;
+  renderClock.invalidate();
+}
 function buildFloor() {
+  floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
   floorSurface.width = canvas.width;
   floorSurface.height = canvas.height;
@@ -515,7 +522,7 @@ function updateTransition(time) {
     transition.phase = 'arrive';
     transition.started = time;
     syncVisuals();
-    buildFloor();
+    invalidateFloor();
     refresh(transition.teleport ? 'Sinal recebido. Reconstituindo o robô…' : transition.message);
     playSound(transition.teleport ? 'teleportIn' : 'liftReady');
     elapsed = 0;
@@ -618,7 +625,7 @@ function move(dx,dy){
   const pipeOff=Boolean(hazard?.interval&&!poweredHazard(hazard));
   const message = step(state, dx, dy, {pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
   if(level.fragile?.length < previousRocks){
-    buildFloor();
+    invalidateFloor();
     const side=dx===1?1:dx===-1?3:dy===1?2:0;
     spinDrill((side-state.turns+4)%4-1);
     playSound('drill');
@@ -1228,7 +1235,7 @@ phaseButtons.addEventListener('click',event=>{
   const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
   if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
-  Object.assign(tracks,makeDrive());syncVisuals();buildFloor();refresh(message);
+  Object.assign(tracks,makeDrive());syncVisuals();invalidateFloor();refresh(message);
   phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 });
@@ -1257,7 +1264,7 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
   gameOverStarted=null;gameOverOverlay.hidden=true;
   phaseDialog.close();overDialog.close();dialog.close();
   Object.assign(tracks,makeDrive());
-  syncVisuals();hatchOpenedAt=-Infinity;buildFloor();refresh(message);
+  syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 });
@@ -1301,7 +1308,7 @@ function showGameOver(){
 function restart(){
   transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
-  state=restartAuthoringOperation();overDialog.close();dialog.close();syncVisuals();buildFloor();
+  state=restartAuthoringOperation();overDialog.close();dialog.close();syncVisuals();invalidateFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
@@ -2439,6 +2446,7 @@ function frame(time) {
     }
   }
   ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  if (floorDirty) buildFloor();
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time, current(state).theme === 'vegetation' && mossRock.naturalWidth ? () => mossRock : undefined);
   const room=current(state);
@@ -2530,7 +2538,7 @@ function renderLoop(time){
   if(document.hidden||authoringPaused)return;
   updatePipes();
   const phone=phonePortrait();
-  if(!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
+  if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
 }
 function startRenderLoop(){
@@ -2801,14 +2809,18 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target === canvas && canUseLift(state)) {event.preventDefault();openLift();}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
-image.onload = () => {
+function showBoard(){
   ready = true;
   renderClock.invalidate();
   document.querySelector('#loading').hidden = true;
   document.querySelector('#loading').style.display = 'none';
-};
-if(image.complete&&image.naturalWidth)image.onload();
-image.onerror = () => {document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';};
+}
+function artError(){
+  document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';
+}
+image.onload = showBoard;
+image.onerror = artError;
+if(image.complete)(image.naturalWidth ? showBoard : artError)();
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
 let orientationTimers=[];

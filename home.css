@@ -90,9 +90,9 @@ a.compact-card:focus-visible,.speedrun select:focus-visible{outline:2px solid va
 .cover-board,.mission-placeholder{
   width:100px;flex:none;aspect-ratio:6/11;object-fit:contain;
   border:1px solid #46544a;border-radius:7px;overflow:hidden;position:relative;
-  background:center/100% 100% url('assets/mine-floor-v2.png')
+  background:center/100% 100% url('assets/mine-floor-v2-compact.png')
 }
-.cover-board.mossy{background-image:url('assets/moss-floor.png')}
+.cover-board.mossy{background-image:url('assets/moss-floor-compact.png')}
 .cover-piece{
   position:absolute;width:calc(100% / 6);height:calc(100% / 11);
   background:url('assets/community-tiles.png') no-repeat;background-size:600% 400%

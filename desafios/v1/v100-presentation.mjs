@@ -44,16 +44,16 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  function load(name,ready=()=>{}){
   const img=new win.Image();
   if(component){
-   if((name==='mb-family-v6.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2.png'||name==='base-warehouse-v2.png')return img;
-   if(name==='stations-v2.png'&&!['entry','exit'].includes(component))return img;
-   if(name==='charging-ramp-v5.png'&&component!=='charger')return img;
+   if((name==='mb-family-v6-compact.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2-compact.png'||name==='base-warehouse-v2-compact.png')return img;
+   if(name==='stations-v2-compact.png'&&!['entry','exit'].includes(component))return img;
+   if(name==='charging-ramp-v5-compact.png'&&component!=='charger')return img;
   }
   img.onload=()=>{if(!disposed){ready(img);schedule();}};
   img.src=asset(name);
   return img;
  }
  const hazardImage=load('electric-conduit-v1.png'),wreckImage=load('minerbot-wreck-v1.png'),workshopImage=load('workshop-garage-v2.png'),networkDockImage=load('network-dock-v1.png');
- const floorImage=load('mine-floor-v2.png'),baseFloorImage=load('base-warehouse-v2.png'),image=load('mb-family-v6.png'),stationImage=load('stations-v1.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2.png',makeLampGlass),crateImage=load('ore-crate-v2.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();});
+ const floorImage=load('mine-floor-v2-compact.png'),baseFloorImage=load('base-warehouse-v2-compact.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('ore-crate-v2-compact.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5-compact.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();});
  const current=s=>s.floors[s.floor];
 function drawStationStones(ground, station, stones) {
   for (const [dx, dy, size] of stones) {

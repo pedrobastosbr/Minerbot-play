@@ -40,7 +40,19 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  const oreFilters={B:'grayscale(1) sepia(1) saturate(2.7) hue-rotate(-24deg) brightness(.90)',S:'grayscale(.82) brightness(1.28)',G:'grayscale(1) sepia(1) saturate(3.4) hue-rotate(8deg) brightness(1.23)'};
  const pileColors={B:['#463026','#81543a','#be8256','#dfaa78'],S:['#44494b','#767f82','#adb7b8','#dae0dc'],G:['#554020','#956e32','#cc9e45','#edd17a']};
  let contactDust=null;const ready=true,chargeTransferUntil=0,dockActivationFloor=-1,dockActivatedAt=-Infinity,liftTimer=null;
- function load(name,ready=()=>{}){const img=new win.Image();img.onload=()=>{ready(img);schedule();};img.src=asset(name);return img;}
+ // A Studio thumbnail renders just one component. Avoid allocating full-size
+ // battery and lamp surfaces for every cell in the dashboard.
+ function load(name,ready=()=>{}){
+  const img=new win.Image();
+  if(component){
+   if(name==='battery.png'||name==='mine-floor-v2.png'||name==='base-warehouse-v2.png')return img;
+   if(name==='stations-v2.png'&&!['entry','exit'].includes(component))return img;
+   if(name==='charging-ramp-v5.png'&&component!=='charger')return img;
+  }
+  img.onload=()=>{if(!disposed){ready(img);schedule();}};
+  img.src=asset(name);
+  return img;
+ }
  const hazardImage=load('electric-conduit-v1.png'),wreckImage=load('minerbot-wreck-v1.png'),workshopImage=load('workshop-garage-v2.png'),networkDockImage=load('network-dock-v1.png');
  const floorImage=load('mine-floor-v2.png'),baseFloorImage=load('base-warehouse-v2.png'),image=load('robot-spritesheet.png'),stationImage=load('stations-v1.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2.png',makeLampGlass),crateImage=load('ore-crate-v2.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();}),batteryImage=load('battery.png',()=>{dimBatteryArt=createDimBatteryArt(.30,.35);dimCenterArt=createDimBatteryArt(.18,.45);batteryReady=true;});
  const current=s=>s.floors[s.floor];

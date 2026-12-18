@@ -69,3 +69,21 @@ export function duplicateCampaignDocument(document,id,createDocument,validate){
  const source=document.source;source.campaignId=id;source.title=[...source.title].slice(0,91).join('')+' · cópia';
  return createDocument(source,{validate,allowInvalid:true});
 }
+
+// Dashboard metadata is independent of the playable revision and test proofs.
+const cardKey=source=>'minerbot-studio:card:v1:'+encodeURIComponent(source.campaignId);
+export function readCard(storage,source){
+ let data;
+ try{data=JSON.parse(storage.getItem(cardKey(source)));}catch{}
+ const index=data?.version===1?source.phases.findIndex(p=>p.id===data.phaseId):-1;
+ return {index:Math.max(0,index),shared:data?.version===1&&Number.isSafeInteger(data.shared)?data.shared:null};
+}
+export function updateCard(storage,source,changes){
+ const current=readCard(storage,source);
+ const phaseId=changes.phaseId??source.phases[current.index].id;
+ if(!source.phases.some(p=>p.id===phaseId))return false;
+ try{
+  storage.setItem(cardKey(source),JSON.stringify({version:1,phaseId,shared:changes.shared??current.shared}));
+  return true;
+ }catch{return false;}
+}

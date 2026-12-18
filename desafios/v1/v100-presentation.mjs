@@ -1,4 +1,4 @@
-import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool} from './mb01.mjs?v=2';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=3';
 // Drawing routines extracted verbatim from prototype/game.js (v100).
 // Session control and time-to-command conversion remain outside this renderer.
 import {batteryLevel,MAX_ENERGY,CRATE_SOCKETS} from './runtime/battery.mjs';
@@ -44,7 +44,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  function load(name,ready=()=>{}){
   const img=new win.Image();
   if(component){
-   if((name==='mb01-v2.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2.png'||name==='base-warehouse-v2.png')return img;
+   if((name==='mb01-v3.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2.png'||name==='base-warehouse-v2.png')return img;
    if(name==='stations-v2.png'&&!['entry','exit'].includes(component))return img;
    if(name==='charging-ramp-v5.png'&&component!=='charger')return img;
   }
@@ -53,7 +53,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
   return img;
  }
  const hazardImage=load('electric-conduit-v1.png'),wreckImage=load('minerbot-wreck-v1.png'),workshopImage=load('workshop-garage-v2.png'),networkDockImage=load('network-dock-v1.png');
- const floorImage=load('mine-floor-v2.png'),baseFloorImage=load('base-warehouse-v2.png'),image=load('mb01-v2.png'),stationImage=load('stations-v1.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2.png',makeLampGlass),crateImage=load('ore-crate-v2.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();});
+ const floorImage=load('mine-floor-v2.png'),baseFloorImage=load('base-warehouse-v2.png'),image=load('mb01-v3.png'),stationImage=load('stations-v1.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2.png',makeLampGlass),crateImage=load('ore-crate-v2.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();});
  const current=s=>s.floors[s.floor];
 function drawStationStones(ground, station, stones) {
   for (const [dx, dy, size] of stones) {
@@ -78,15 +78,10 @@ function drawStationStones(ground, station, stones) {
 }
 
 function drawRobotShadow() {
-  const x = boardX(visual.x) + .52 * tile;
-  const y = boardY(visual.y) + .54 * tile;
-  const reach = .49 * tile;
-  const shadow = ctx.createRadialGradient(x, y, reach * .25, x, y, reach);
-  shadow.addColorStop(0, '#130e0b60');
-  shadow.addColorStop(.7, '#130e0b34');
-  shadow.addColorStop(1, '#130e0b00');
-  ctx.fillStyle = shadow;
-  ctx.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+  ctx.save();
+  ctx.translate(boardX(visual.x)+.5*tile,boardY(visual.y)+.5*tile);
+  paintShadow(ctx,image,tile,tracks,visual.turns*Math.PI/2);
+  ctx.restore();
 }
 
 function updateRobotTracks(robotTransit,dt){

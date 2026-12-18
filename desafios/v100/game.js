@@ -1,4 +1,4 @@
-import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool} from '../../mb01.mjs?v=2';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=3';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
@@ -35,7 +35,7 @@ baseFloorImage.src = 'assets/base-warehouse-v2.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
-image.src = 'assets/mb01-v2.png';
+image.src = 'assets/mb01-v3.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
@@ -1308,15 +1308,10 @@ document.querySelector('#confirm-restart').addEventListener('click',restart);
 document.querySelector('#continue').addEventListener('click',()=>overDialog.close());
 
 function drawRobotShadow() {
-  const x = boardX(visual.x) + .52 * tile;
-  const y = boardY(visual.y) + .54 * tile;
-  const reach = .49 * tile;
-  const shadow = ctx.createRadialGradient(x, y, reach * .25, x, y, reach);
-  shadow.addColorStop(0, '#130e0b60');
-  shadow.addColorStop(.7, '#130e0b34');
-  shadow.addColorStop(1, '#130e0b00');
-  ctx.fillStyle = shadow;
-  ctx.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+  ctx.save();
+  ctx.translate(boardX(visual.x)+.5*tile,boardY(visual.y)+.5*tile);
+  paintShadow(ctx,image,tile,tracks,visual.turns*Math.PI/2);
+  ctx.restore();
 }
 
 function updateRobotTracks(robotTransit,dt){

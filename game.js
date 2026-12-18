@@ -1,4 +1,4 @@
-import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool} from './mb01.mjs?v=2';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=3';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
@@ -114,7 +114,7 @@ const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
 image.fetchPriority = 'high';
-image.src = 'assets/mb01-v2.png';
+image.src = 'assets/mb01-v3.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
@@ -1339,15 +1339,10 @@ document.querySelector('#confirm-restart').addEventListener('click',restart);
 document.querySelector('#continue').addEventListener('click',()=>overDialog.close());
 
 function drawRobotShadow() {
-  const x = boardX(visual.x) + .52 * tile;
-  const y = boardY(visual.y) + .54 * tile;
-  const reach = .49 * tile;
-  const shadow = ctx.createRadialGradient(x, y, reach * .25, x, y, reach);
-  shadow.addColorStop(0, '#130e0b60');
-  shadow.addColorStop(.7, '#130e0b34');
-  shadow.addColorStop(1, '#130e0b00');
-  ctx.fillStyle = shadow;
-  ctx.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+  ctx.save();
+  ctx.translate(boardX(visual.x)+.5*tile,boardY(visual.y)+.5*tile);
+  paintShadow(ctx,image,tile,tracks,visual.turns*Math.PI/2);
+  ctx.restore();
 }
 
 function updateRobotTracks(robotTransit,dt){

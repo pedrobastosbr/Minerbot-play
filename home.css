@@ -33,22 +33,29 @@
   .classic p:not(.eyebrow):not(.muted){font-size:14px;margin-bottom:15px}
 }
 
-/* Capa do Minerbot Studio */
-.studio-card{
+/* Capas do Tutorial e do Minerbot Studio */
+.feature-card{
   position:relative;isolation:isolate;overflow:hidden;min-height:198px;
   padding:16px 18px;background:#061b24;border-color:#41565a;
 }
-.studio-card>img,.studio-card::before{
+.feature-card>img,.feature-card::before{
   position:absolute;inset:0;width:100%;height:100%;z-index:-1;
 }
-.studio-card>img{object-fit:cover;object-position:68% 24%;z-index:-2}
-.studio-card::before{
+.feature-card>img{object-fit:cover;object-position:68% 24%;z-index:-2}
+.feature-card::before{
   content:"";background:linear-gradient(to top,#03141e 0%,rgba(3,20,30,.91) 60px,transparent 115px);
 }
-.studio-card h2{color:#fff6de;text-shadow:0 1px 5px #03141e}
-.studio-card p{margin-top:4px;color:#deebef;line-height:1.35}
+.feature-card h2{color:#fff6de;text-shadow:0 1px 5px #03141e}
+.feature-card p{margin-top:4px;color:#deebef;line-height:1.35}
 .studio-card .feature-arrow{
   display:grid;place-items:center;width:32px;height:32px;
   background:#03141ed9;border-radius:50%;
 }
 .studio-card .feature-icon{filter:drop-shadow(0 1px 3px #03141e)}
+.tutorial-card>img{object-position:center 24%}
+.tutorial-card::before{
+  background:linear-gradient(to top,#03141e,rgba(3,20,30,.90) 54px,transparent 103px);
+}
+.tutorial-card .feature-status,.tutorial-card .feature-icon{
+  background:#03141ee8;color:var(--gold);border-radius:5px;padding:5px;
+}

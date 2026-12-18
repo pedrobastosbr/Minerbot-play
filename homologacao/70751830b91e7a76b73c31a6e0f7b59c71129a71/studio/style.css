@@ -354,3 +354,6 @@ body .editor-layout,body .manager-view{height:auto;min-height:0;flex:1}
  .studio-footer{padding-bottom:max(4px,env(safe-area-inset-bottom))}
  #save-area{justify-content:flex-start}
 }
+
+#capacity-hint{color:var(--gold);margin:0 0 14px;line-height:1.5}
+#manager-count{white-space:nowrap;font-size:18px}

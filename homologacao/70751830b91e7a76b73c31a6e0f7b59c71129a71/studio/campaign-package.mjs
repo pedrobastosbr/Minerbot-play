@@ -1,4 +1,5 @@
-import {createStudioDocument,saveStudioDocument} from './model.mjs?build=7212b0ab1946';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=85071286e8ff';
+import {createStudioDocument,saveStudioDocument} from './model.mjs?build=85071286e8ff';
 export const MAX_PACKAGE_BYTES=6*1024*1024;
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const ARCHIVE='minerbot-studio:package:v1:',ORIGIN='minerbot-studio:package-origin:v1:';
@@ -43,6 +44,7 @@ export async function importCampaignPackage(text,{storage,exists=()=>false,copyI
   const source=structuredClone(pkg.source);source.campaignId=id;if(copied)source.title=[...source.title].slice(0,88).join('')+copySuffix;
   document=createStudioDocument(source,{validate:options.validate,revision});
   const key=ARCHIVE+pkg.packageHash,previous=storage.getItem(key);if(previous!==null&&previous!==pkg.text)return fail('Um pacote anterior incompatível foi preservado. Nenhum rascunho foi substituído.');
+  if(activeDrafts(storage).size>=editableLimit)return fail(capacityMessage);
   if(previous===null)storage.setItem(key,pkg.text);
   const saved=saveStudioDocument(storage,document);if(!saved.ok)return {...saved,document,packageHash:pkg.packageHash};
   storage.setItem(ORIGIN+id,pkg.packageHash);

@@ -1,3 +1,4 @@
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=85071286e8ff';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -14,7 +15,9 @@ export function trashStudioDocument(storage,document){
  try{const id=document.source.campaignId,key=DRAFT_PREFIX+encodeURIComponent(id);if(storage.getItem(key)!==document.serialize())return fail('Salve a versão atual antes de excluir. Outra cópia foi preservada.');storage.setItem(TRASH_PREFIX+encodeURIComponent(id),'trashed');return {ok:true};}catch{return fail('Não foi possível mover para a lixeira. O desafio foi mantido.');}
 }
 export function restoreTrashedStudioDocument(storage,id,validate){
- try{const result=restoreStudioDocument(storage.getItem(DRAFT_PREFIX+encodeURIComponent(id)),validate);if(!result.ok||result.document.source.campaignId!==id)return fail('Não foi possível restaurar este desafio. Os dados foram preservados.');storage.setItem(TRASH_PREFIX+encodeURIComponent(id),'active');return result;}catch{return fail('Não foi possível restaurar. O desafio continua na lixeira.');}
+ try{
+  if(isStudioDocumentTrashed(storage,id)&&activeDrafts(storage).size>=editableLimit)return fail(capacityMessage);
+  const result=restoreStudioDocument(storage.getItem(DRAFT_PREFIX+encodeURIComponent(id)),validate);if(!result.ok||result.document.source.campaignId!==id)return fail('Não foi possível restaurar este desafio. Os dados foram preservados.');storage.setItem(TRASH_PREFIX+encodeURIComponent(id),'active');return result;}catch{return fail('Não foi possível restaurar. O desafio continua na lixeira.');}
 }
 const ACTIVE_KEY = 'minerbot-studio:active:v1';
 const MAX_BYTES = 1024*1024;
@@ -215,7 +218,9 @@ export function restoreStudioDocument(text,validate){
 export function saveStudioDocument(storage,document,{activate=true}={}){
  try{if(isStudioDocumentTrashed(storage,document.source.campaignId))return fail('Este desafio está na lixeira. Restaure em Meus desafios antes de editar.');}catch{return fail('Armazenamento indisponível; edição continua em memória.');}
  const text=document.serialize();if(new TextEncoder().encode(text).length>MAX_BYTES)return fail('Rascunho excede 1 MiB. Exporte uma cópia.');
- try{const key=DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),previous=storage.getItem(key);if(previous!==null){let old;try{old=JSON.parse(previous);}catch{return fail('Um rascunho anterior ilegível foi preservado. Crie outro desafio ou exporte uma cópia.');}if(old?.kind!=='minerbot-studio-draft'||old.version!==1||old.source?.campaignId!==document.source.campaignId)return fail('Rascunho anterior incompatível preservado. Crie outro desafio.');}const baseline=baselines.get(document)?.get(key)??null;if(previous!==baseline&&previous!==text)return {...fail('Outra versão local foi preservada. Exporte a edição em memória antes de reabrir.'),conflict:true};storage.setItem(key,text);if(!baselines.has(document))baselines.set(document,new Map());baselines.get(document).set(key,text);if(activate)storage.setItem(ACTIVE_KEY,document.source.campaignId);return {ok:true};}catch{return fail('Não foi possível salvar neste navegador. Exporte uma cópia; edição continua em memória.');}
+ try{const key=DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),previous=storage.getItem(key);
+ if(previous===null&&activeDrafts(storage).size>=editableLimit)return fail(capacityMessage);
+ if(previous!==null){let old;try{old=JSON.parse(previous);}catch{return fail('Um rascunho anterior ilegível foi preservado. Crie outro desafio ou exporte uma cópia.');}if(old?.kind!=='minerbot-studio-draft'||old.version!==1||old.source?.campaignId!==document.source.campaignId)return fail('Rascunho anterior incompatível preservado. Crie outro desafio.');}const baseline=baselines.get(document)?.get(key)??null;if(previous!==baseline&&previous!==text)return {...fail('Outra versão local foi preservada. Exporte a edição em memória antes de reabrir.'),conflict:true};storage.setItem(key,text);if(!baselines.has(document))baselines.set(document,new Map());baselines.get(document).set(key,text);if(activate)storage.setItem(ACTIVE_KEY,document.source.campaignId);return {ok:true};}catch{return fail('Não foi possível salvar neste navegador. Exporte uma cópia; edição continua em memória.');}
 }
 // Only a real edit may fork a stale draft. Opening a tab, moving between
 // views and failed writes (including quota errors) must never create copies.

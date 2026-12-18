@@ -1,28 +1,29 @@
 import {storage as localStorage} from './../preview-storage.mjs';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=85071286e8ff';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=7212b0ab1946';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=7212b0ab1946';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=85071286e8ff';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=85071286e8ff';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=7212b0ab1946';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=85071286e8ff';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=7212b0ab1946';
-import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=7212b0ab1946';
-import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=7212b0ab1946';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=7212b0ab1946';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=85071286e8ff';
+import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=85071286e8ff';
+import {BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=85071286e8ff';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=85071286e8ff';
 import {PHASE_THEMES,VEGETATION_TYPES,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=7212b0ab1946';
+import {createV100Embed} from './v100-embed.mjs?build=85071286e8ff';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=7212b0ab1946';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=7212b0ab1946';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=7212b0ab1946';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=7212b0ab1946';
-import {createServicePreviewController} from './service-preview.mjs?build=7212b0ab1946';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=7212b0ab1946';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=7212b0ab1946';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=7212b0ab1946';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=7212b0ab1946';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=7212b0ab1946';
+import {verifyWithLocalService} from './service-client.mjs?build=85071286e8ff';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=85071286e8ff';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=85071286e8ff';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=85071286e8ff';
+import {createServicePreviewController} from './service-preview.mjs?build=85071286e8ff';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=85071286e8ff';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=85071286e8ff';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=85071286e8ff';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=85071286e8ff';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=85071286e8ff';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -74,10 +75,11 @@ function savedStatus(ok){
  status.dataset.state=ok?'saved':'error';
  status.removeAttribute('title');
 }
-$('backup-draft').onclick=()=>{
- download(doc.serialize(),doc.source.campaignId+'-rascunho.json');
+function backupDraft(target){
+ download(target.serialize(),target.source.campaignId+'-rascunho.json');
  announce('Para recuperar as fases, use Meus desafios → Abrir desafio.');
-};
+}
+$('backup-draft').onclick=()=>backupDraft(doc);
 $('retry-local').onclick=()=>{
  persist();
 };
@@ -499,6 +501,21 @@ function focusIssue(issue){
 function download(text,name){const url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));const link=element('a',{href:url,download:name});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function showJSON(exporting){$('json-heading').textContent=exporting?'Exportar campanha':'Importar campanha';$('json-apply').hidden=exporting;$('json-download').hidden=!exporting;$('file-label').hidden=exporting;$('json-text').readOnly=exporting;$('json-error').textContent='';if(exporting){const result=doc.exportJSON();if(!result.ok){announce(result.message,true);render();return;}$('json-text').value=result.text;$('json-help').textContent='JSON autoral compatível com o perfil piloto. Não contém partidas ou registros de conclusão.';}else{$('json-text').value='';$('json-help').textContent='Campanhas válidas abrem como rascunhos locais; outras campanhas são mantidas. Limite: 1 MiB.';}$('json-dialog').showModal();}
 function isTrashed(id){try{return isStudioDocumentTrashed(managerStorage(),id);}catch{return false;}}
+function editableCount(){
+ let active;
+ try{active=activeDrafts(managerStorage());}catch{active=new Set();}
+ for(const id of documents.keys())if(!isTrashed(id))active.add(id);
+ return active.size;
+}
+function canAddChallenge(){
+ if(editableCount()<editableLimit)return true;
+ $('capacity-hint').hidden=false;
+ $('capacity-hint').focus();
+ return false;
+}
+function downloadButton(target){
+ return button('Baixar campanha',()=>backupDraft(target),{class:'quiet',title:'Guardar as fases sem o progresso dos testes'});
+}
 function moveToTrash(target){
  const saved=saveStudioDocument(managerStorage(),target,{activate:false});if(!saved.ok){announce(saved.message,true);return;}
  const result=trashStudioDocument(managerStorage(),target);if(!result.ok){announce(result.message,true);return;}
@@ -508,7 +525,7 @@ function moveToTrash(target){
 function drawTrash(){
  const items=[...documents.values()].filter(d=>isTrashed(d.source.campaignId)&&[d.source.title,d.source.description].join(' ').toLocaleLowerCase().includes($('manager-query').value.trim().toLocaleLowerCase()));
  $('manager-status').textContent=items.length+' desafio(s) na lixeira. Fases e progresso estão preservados.';$('campaign-grid').replaceChildren();$('manager-continue').hidden=true;
- for(const target of items){const article=element('article',{class:'campaign-card','aria-label':target.source.title}),body=element('div',{class:'card-body'});body.append(element('h2',{},target.source.title),element('p',{class:'muted'},target.source.phases.length+' fase(s) · Na lixeira'),button('Restaurar',()=>{const r=restoreTrashedStudioDocument(managerStorage(),target.source.campaignId,validate);if(!r.ok){announce(r.message,true);return;}documents.set(target.source.campaignId,r.document);announce('Desafio restaurado com suas fases e progresso.');refreshManager();}));article.append(body);$('campaign-grid').append(article);}
+ for(const target of items){const article=element('article',{class:'campaign-card','aria-label':target.source.title}),body=element('div',{class:'card-body'});body.append(element('h2',{},target.source.title),element('p',{class:'muted'},target.source.phases.length+' fase(s) · Na lixeira'),downloadButton(target),button('Restaurar',()=>{if(!canAddChallenge())return;const r=restoreTrashedStudioDocument(managerStorage(),target.source.campaignId,validate);if(!r.ok){announce(r.message,true);return;}documents.set(target.source.campaignId,r.document);announce('Desafio restaurado com suas fases e progresso.');refreshManager();}));article.append(body);$('campaign-grid').append(article);}
  if(!items.length)$('campaign-grid').append(element('p',{class:'empty-campaigns'},'Nenhum desafio na lixeira'+($('manager-query').value?' com esta busca.':'.')));
 }
 function managerStorage(){try{return localStorage;}catch{return {getItem(){throw Error('unavailable');},setItem(){throw Error('unavailable');}};}}
@@ -554,10 +571,16 @@ function drawManager(){
  $('manager-trash').textContent=trashMode?'Voltar aos desafios':'Lixeira'+(trashCount?' ('+trashCount+')':'');$('manager-trash').setAttribute('aria-pressed',String(trashMode));
  $('manager-heading').textContent=trashMode?'Lixeira':'Meus desafios';
  document.querySelector('.manager-current').hidden=!editorOpened||trashMode||isTrashed(doc.source.campaignId);$('campaign-settings').disabled=isTrashed(doc.source.campaignId);
+ const used=editableCount();
+ $('manager-count').textContent=used+' / '+editableLimit;
+ $('capacity-hint').hidden=used<editableLimit;
+  $('capacity-hint').textContent=used>editableLimit
+  ?'Seus '+used+' desafios foram mantidos. Para adicionar outro, deixe menos de '+editableLimit+' ativos.'
+  :capacityMessage;
  if(trashMode){drawTrash();return;}
  managerCards=managerCards.filter(c=>!isTrashed(c.id));
  const shown=filterServiceCampaigns(filterCampaigns(managerCards,{query:$('manager-query').value,state:advancedMode?$('manager-filter').value:'all',sort:advancedMode?$('manager-sort').value:'title'}),advancedMode?$('manager-service-filter').value:'all');
- $('manager-count').textContent=String(managerCards.length).padStart(2,'0');$('manager-fixes').textContent=String(managerCards.filter(c=>c.state==='fixes').length).padStart(2,'0');$('manager-verified').textContent=String(managerCards.filter(c=>c.state==='verified').length).padStart(2,'0');$('manager-status').textContent=shown.length+' de '+managerCards.length+(managerCards.length===1?' desafio':' desafios');$('campaign-grid').replaceChildren();
+ $('manager-fixes').textContent=String(managerCards.filter(c=>c.state==='fixes').length).padStart(2,'0');$('manager-verified').textContent=String(managerCards.filter(c=>c.state==='verified').length).padStart(2,'0');$('manager-status').textContent=shown.length+' de '+managerCards.length+(managerCards.length===1?' desafio':' desafios');$('campaign-grid').replaceChildren();
  const checked=managerCards.filter(c=>c.service?.state==='verified').length,different=managerCards.filter(c=>c.service?.state==='diverged').length,unavailable=managerCards.filter(c=>c.service?.state==='unavailable').length;
  $('manager-service-status').textContent=managerServiceLoading?'Consultando revisões no serviço. O editor e os testes continuam disponíveis.':checked+' conferida(s) no serviço · '+different+' com cópias diferentes'+(unavailable?' · '+unavailable+' consulta(s) indisponível(is)':'')+' · use Atualizar serviço para consultar novamente.';
  for(const card of shown){
@@ -582,8 +605,8 @@ function drawManager(){
   else if(card.state==='ready')actions.append(button('Testar campanha',()=>openCampaignTest(card)));
   if(hasPackageOrigin(managerStorage(),card.id))actions.append(button('Pacote de origem',()=>showPackageOrigin(document),{class:'quiet'}),button('Comparar com origem',()=>openOriginComparison(document),{class:'quiet'}));
   }
-  actions.append(button('Excluir',()=>moveToTrash(document),{class:'quiet card-delete','aria-label':'Excluir '+card.title}));
-  body.append(actions,button('Duplicar campanha',()=>{const id='campaign-'+crypto.randomUUID(),copy=duplicateCampaignDocument(document,id,createStudioDocument,validate);documents.set(id,copy);const saved=saveStudioDocument(managerStorage(),copy);if(!saved.ok)announce(saved.message,true);else announce('Cópia criada como rascunho, sem herdar progresso ou registro.');$('manager-filter').value='all';refreshManager();},{class:'quiet card-duplicate advanced-only'}));article.append(body);$('campaign-grid').append(article);
+  actions.append(downloadButton(document),button('Mover para a lixeira',()=>moveToTrash(document),{class:'quiet card-delete','aria-label':'Mover para a lixeira · '+card.title}));
+  body.append(actions,button('Duplicar campanha',()=>{if(!canAddChallenge())return;const id='campaign-'+crypto.randomUUID(),copy=duplicateCampaignDocument(document,id,createStudioDocument,validate);documents.set(id,copy);const saved=saveStudioDocument(managerStorage(),copy);if(!saved.ok)announce(saved.message,true);else announce('Cópia criada como rascunho, sem herdar progresso ou registro.');$('manager-filter').value='all';refreshManager();},{class:'quiet card-duplicate advanced-only'}));article.append(body);$('campaign-grid').append(article);
  }
  if(!shown.length)$('campaign-grid').append(element('p',{class:'empty-campaigns'},'Nenhum desafio encontrado. Crie um desafio ou ajuste a busca.'));
  const ongoing=managerCards.find(c=>c.id===doc.source.campaignId&&c.state==='testing')??managerCards.find(c=>c.state==='testing');$('manager-continue').hidden=!ongoing;if(ongoing){$('continue-title').textContent=ongoing.title;$('continue-description').textContent=ongoing.progress.phaseName+(advancedMode?' · '+ongoing.progress.tick+' unidades · revisão '+ongoing.revision:' · progresso salvo');$('continue-test').onclick=()=>openCampaignTest(ongoing);}
@@ -695,9 +718,9 @@ $('phase-duplicate').onclick=()=>{const index=doc.source.phases.findIndex(p=>p.i
 $('toggle-phases').onclick=()=>{const open=document.querySelector('.phase-panel').classList.toggle('expanded');$('toggle-phases').setAttribute('aria-expanded',String(open));};$('close-phases').onclick=()=>{document.querySelector('.phase-panel').classList.remove('expanded');$('toggle-phases').setAttribute('aria-expanded','false');$('toggle-phases').focus();};
 for(const type of ['select','move','erase'])$('tool-'+type).onclick=()=>{tool=type;render();};$('clear-tool').onclick=()=>{tool='select';render();};$('validate').onclick=()=>{const v=doc.validate();if(!v.ok)focusIssue(v.issues[0]);announce(v.ok?'Estrutura válida. Teste a campanha para verificar a solução.':v.issues.length+' pendência(s) encontradas.',!v.ok);};
 $('export').onclick=()=>showJSON(true);$('import').onclick=()=>showJSON(false);$('json-file').onchange=async()=>{const file=$('json-file').files[0];if(!file)return;if(file.size>1024*1024){$('json-error').textContent='O arquivo excede 1 MiB.';return;}$('json-text').value=await file.text();};
-$('json-apply').onclick=()=>{const temp=createStudioDocument(createBlankCampaign('import-probe'),{validate});const result=temp.importJSON($('json-text').value);if(!result.ok){$('json-error').textContent=result.message+' '+(result.issues?.[0]?.message??'');return;}const source=temp.source;let target=documents.get(source.campaignId);if(target){const imported=target.importJSON($('json-text').value);if(!imported.ok){$('json-error').textContent=imported.message;return;}}else{target=createStudioDocument(source,{validate});documents.set(source.campaignId,target);}$('json-dialog').close();selectDocument(target);announce('Campanha importada. Outros rascunhos foram mantidos.');};
-$('json-download').onclick=()=>download($('json-text').value,doc.source.campaignId+'.json');$('campaigns').onclick=()=>{trashMode=false;showCampaigns();};$('manager-return').onclick=()=>selectDocument(doc);$('new-campaign').onclick=()=>{const id='campaign-'+crypto.randomUUID();const source=createBlankCampaign(id,{v100:true});source.title='Novo desafio';const next=createStudioDocument(source,{validate});documents.set(id,next);selectDocument(next);announce('Desafio criado. Monte a fase e clique em Testar.');};
-const migrationButton=button('Usar Base e componentes v100',()=>{const source=upgradeToV100(doc.source,'campaign-'+crypto.randomUUID());const checked=validate(source);if(!checked.ok){announce(checked.issues[0].message,true);return;}const copy=createStudioDocument(source,{validate});documents.set(source.campaignId,copy);selectDocument(copy);announce('Cópia v100 criada. O desafio anterior e seu progresso foram preservados. Teste esta nova versão.');},{id:'migrate-v100',class:'quiet'});$('campaign-settings').after(migrationButton);
+$('json-apply').onclick=()=>{const temp=createStudioDocument(createBlankCampaign('import-probe'),{validate});const result=temp.importJSON($('json-text').value);if(!result.ok){$('json-error').textContent=result.message+' '+(result.issues?.[0]?.message??'');return;}const source=temp.source;let target=documents.get(source.campaignId);if(target){const imported=target.importJSON($('json-text').value);if(!imported.ok){$('json-error').textContent=imported.message;return;}}else{if(!canAddChallenge())return;target=createStudioDocument(source,{validate});documents.set(source.campaignId,target);}$('json-dialog').close();selectDocument(target);announce('Campanha importada. Outros rascunhos foram mantidos.');};
+$('json-download').onclick=()=>download($('json-text').value,doc.source.campaignId+'.json');$('campaigns').onclick=()=>{trashMode=false;showCampaigns();};$('manager-return').onclick=()=>selectDocument(doc);$('new-campaign').onclick=()=>{if(!canAddChallenge())return;const id='campaign-'+crypto.randomUUID();const source=createBlankCampaign(id,{v100:true});source.title='Novo desafio';const next=createStudioDocument(source,{validate});documents.set(id,next);selectDocument(next);announce('Desafio criado. Monte a fase e clique em Testar.');};
+const migrationButton=button('Usar Base e componentes v100',()=>{if(!canAddChallenge())return;const source=upgradeToV100(doc.source,'campaign-'+crypto.randomUUID());const checked=validate(source);if(!checked.ok){announce(checked.issues[0].message,true);return;}const copy=createStudioDocument(source,{validate});documents.set(source.campaignId,copy);selectDocument(copy);announce('Cópia v100 criada. O desafio anterior e seu progresso foram preservados. Teste esta nova versão.');},{id:'migrate-v100',class:'quiet'});$('campaign-settings').after(migrationButton);
 // Preserve existing controls/listeners while giving each game view a full-height stage.
 function gameDialogShell(dialog){
  const menu=element('aside',{class:'game-dialog-menu','aria-label':'Controles e informações'}),stage=element('div',{class:'game-dialog-stage'});
@@ -867,8 +890,8 @@ $('share-withdraw').onclick=async()=>{const result=shareResult,mission=result?.p
 $('share-copy').onclick=async()=>{if(!shareResult?.link||shareResult.document!==doc||shareResult.snapshot!==doc.serialize()){closeShare();announce('Sua edição mudou. Compartilhe a versão atual.',true);return;}const token=shareGeneration;try{await navigator.clipboard.writeText(shareResult.link);if(token===shareGeneration)$('share-status').textContent='Link copiado! Envie para quem você quer desafiar.';}catch{if(token===shareGeneration){$('share-link').focus();$('share-link').select();$('share-status').textContent='Selecione e copie o link abaixo para enviar.';}}};
 $('share-download').onclick=()=>{if(!shareResult||shareResult.document!==doc||shareResult.snapshot!==doc.serialize()){closeShare();announce('Sua edição mudou. Compartilhe a versão atual.',true);return;}download(shareResult.pkg.text,doc.source.campaignId+'-desafio.json');};
 $('share-test').onclick=()=>{closeShare({restoreFocus:false});testFullChallenge();};$('share-fix').onclick=()=>{closeShare({restoreFocus:false});closeTest();const issue=doc.validate().issues[0];if(issue)focusIssue(issue);};$('test-share').onclick=()=>openShare();
-$('challenge-open').onclick=()=>$('challenge-file').click();let challengeImportGeneration=0;
-$('challenge-file').onchange=async()=>{const file=$('challenge-file').files[0];if(!file)return;const token=++challengeImportGeneration;$('challenge-open').disabled=true;try{if(file.size>MAX_PACKAGE_BYTES){announce('Este arquivo é grande demais. Abra um desafio de até 6 MiB.',true);return;}const result=await openChallengeFile(await file.text(),{...packageOptions,storage:managerStorage(),exists:id=>documents.has(id),copyId:'import-'+crypto.randomUUID(),stillCurrent:()=>token===challengeImportGeneration});if(result.document)documents.set(result.document.source.campaignId,result.document);if(token!==challengeImportGeneration)return;if(result.ok){selectDocument(result.document);announce('Desafio aberto como sua cópia. Os outros desafios foram mantidos.');}else announce(result.message??'Não foi possível abrir este desafio.',true);}catch{announce('Não foi possível abrir o arquivo. Seus desafios foram mantidos.',true);}finally{if(token===challengeImportGeneration){$('challenge-open').disabled=false;$('challenge-file').value='';}}};
+$('challenge-open').onclick=()=>{if(canAddChallenge())$('challenge-file').click();};let challengeImportGeneration=0;
+$('challenge-file').onchange=async()=>{const file=$('challenge-file').files[0];if(!file)return;const token=++challengeImportGeneration;$('challenge-open').disabled=true;try{if(file.size>MAX_PACKAGE_BYTES){announce('Este arquivo é grande demais. Abra um desafio de até 6 MiB.',true);return;}const text=await file.text();if(!canAddChallenge())return;const result=await openChallengeFile(text,{...packageOptions,storage:managerStorage(),exists:id=>documents.has(id),copyId:'import-'+crypto.randomUUID(),stillCurrent:()=>token===challengeImportGeneration});if(result.document)documents.set(result.document.source.campaignId,result.document);if(token!==challengeImportGeneration)return;if(result.ok){selectDocument(result.document);announce('Desafio aberto como sua cópia. Os outros desafios foram mantidos.');}else announce(result.message??'Não foi possível abrir este desafio.',true);}catch{announce('Não foi possível abrir o arquivo. Seus desafios foram mantidos.',true);}finally{if(token===challengeImportGeneration){$('challenge-open').disabled=false;$('challenge-file').value='';}}};
 const more=$('studio-more');
 document.addEventListener('click',event=>{
  if(!more.contains(event.target)||event.target.closest('button'))more.open=false;

@@ -1,5 +1,6 @@
-import {readVerifiedRecord,saveVerifiedRecord,completedTestFor} from './catalog.mjs?build=0c91d8446247';
-import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=0c91d8446247';
+import {restoreStudioDocument,createStudioDocument} from './model.mjs?build=7212b0ab1946';
+import {duplicateCampaignDocument,readVerifiedRecord,saveVerifiedRecord,completedTestFor} from './catalog.mjs?build=7212b0ab1946';
+import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=7212b0ab1946';
 const fail=message=>({ok:false,state:'error',message});
 
 // Only an exact revision that has been completed can produce a sharing file.
@@ -34,5 +35,17 @@ export async function prepareChallengeShare(document,{storage,runtime,createProo
  }catch{return fail('Não foi possível preparar o desafio. Sua edição continua disponível.');}
 }
 export async function openChallengeFile(text,options){
+ // A local backup is an editable copy, never a verified sharing package.
+ const draft=restoreStudioDocument(text,options.validate);
+ if(draft.ok){
+  if(options.stillCurrent?.()===false)return fail('A abertura foi cancelada.');
+  const id=options.copyId;
+  if(!id||id===draft.document.source.campaignId||options.exists?.(id)||options.storage.getItem('minerbot-studio:draft:v1:'+id)!==null)
+   return fail('Já existe um rascunho com esse identificador. Tente abrir novamente.');
+  try{
+   const copy=duplicateCampaignDocument(draft.document,id,createStudioDocument,options.validate);
+   return {ok:true,document:copy};
+  }catch{return fail('Não foi possível abrir esta cópia. Guarde o arquivo original.');}
+ }
  return importCampaignPackage(text,{...options,copySuffix:' · cópia'});
 }

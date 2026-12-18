@@ -137,6 +137,13 @@ html[data-studio-web=true] .manager-service-toolbar,html[data-studio-web=true] .
 .studio-path>span{font-size:19px;color:var(--muted)}
 .studio-path>a,.studio-path>button{display:flex;align-items:center;flex:none;min-height:40px;padding:0;border:none;background:none;color:var(--muted);font:inherit;font-weight:600;text-decoration:none}
 .studio-path>:is(a,button):hover{background:none;color:var(--gold);text-decoration:underline}
+.studio-path :is(a,button):focus-visible{
+ outline:none;
+ text-decoration:underline;
+ text-decoration-thickness:2px;
+ text-underline-offset:3px;
+ text-decoration-color:var(--gold);
+}
 .studio-path .campaign-name{border:0;padding:0;color:var(--text)}
 .studio-path #campaign-settings{min-height:0}
 .studio-path #campaign-title{margin:0}
@@ -356,6 +363,7 @@ body .editor-layout,body .manager-view{height:auto;min-height:0;flex:1}
 }
 
 #capacity-hint{color:var(--gold);margin:0 0 14px;line-height:1.5}
+.manager-hero{border-bottom:1px solid var(--line);padding-bottom:clamp(16px,2vw,24px)}
 .manager-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 #manager-count{white-space:nowrap;font-size:16px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 #manager-status:empty{margin:0}

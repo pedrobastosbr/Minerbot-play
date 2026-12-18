@@ -127,6 +127,8 @@ dialog button:disabled{opacity:.35;cursor:default}
   background:linear-gradient(155deg,#252b28,#171d1b 55%,#26251d);
   box-shadow:inset 0 3px #b8934c,0 20px 70px #000a;
 }
+#robot-model{max-width:55%;padding:7px 5px;border:1px solid #b8934c;border-radius:5px;background:#202421;color:#ffe5a4;font:600 14px system-ui}
+#workshop-dialog:not([data-portable]) #robot-model{display:none}
 .workshop-header,.workshop-footer{
   display:flex;
   align-items:center;

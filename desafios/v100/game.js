@@ -1,4 +1,4 @@
-import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=5';
+import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=6';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
@@ -35,7 +35,7 @@ baseFloorImage.src = 'assets/base-warehouse-v2.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
-image.src = 'assets/mb01-v5.png';
+image.src = 'assets/mb-family-v6.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
@@ -899,6 +899,10 @@ function renderWorkshop(focusGroup,focusIndex){
  }
  blueprint.restore();
 }
+bindModelPicker(document.querySelector('#robot-model'),()=>{
+ renderWorkshop();
+ renderClock.invalidate();
+});
 function openRobotInventory(){
  if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);

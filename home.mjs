@@ -1,32 +1,88 @@
 import {communityRequest,readPlayed,hasCommunitySave,missionURL,orderCommunityMissions} from './community-client.mjs?v=community-list-1';
 const $=id=>document.getElementById(id),base=new URL('./',location.href),node=(tag,text,className)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(className)e.className=className;return e;};
 try{const saved=JSON.parse(localStorage.getItem('minerbot-operation-v1')??'null');if(saved?.version===4&&saved.state){$('classic-play').textContent='Continuar missão clássica →';$('classic-save').textContent='Sua expedição está salva. Continue de onde parou.';}}catch{}
-function card(mission,locked=false){
- const card=node('article',null,'mission');
- if(mission.preview){const map=node('div',null,'mini-map');map.setAttribute('role','img');map.setAttribute('aria-label','Mapa da primeira fase');for(let y=0;y<11;y++)for(let x=0;x<6;x++){const cell=node('i');const component=mission.preview.find(c=>c.x===x&&c.y===y);if(component)cell.dataset.type=component.type;map.append(cell);}card.append(map);}
- else{const placeholder=node('img',null,'mission-placeholder');placeholder.src='assets/minerbot-icon.png';placeholder.alt='';card.append(placeholder);}
- const body=node('div',null,'mission-body'),title=node('h3'),titleLink=node(locked?'span':'a',mission.title,'mission-title');
- if(!locked)titleLink.href=missionURL(mission,base);
- title.append(titleLink);body.append(title);
- const metadata=node('p',null,'mission-meta');
- if(mission.author)metadata.append(node('span',mission.author,'mission-author'));
- if(Number.isInteger(mission.phases))metadata.append(node('span',mission.phases+' '+(mission.phases===1?'fase':'fases')));
- if(mission.publishedAt){const date=node('time',new Date(mission.publishedAt).toLocaleDateString('pt-BR'));date.dateTime=new Date(mission.publishedAt).toISOString();metadata.append(date);}
- if(metadata.childNodes.length)body.append(metadata);
- if(mission.description)body.append(node('p',mission.description,'description'));
- card.append(body);
- if(locked){
-  card.classList.add('mission-locked');
-  card.setAttribute('aria-disabled','true');
-  const lock=node('span',null,'mission-lock');
-  lock.setAttribute('aria-hidden','true');
-  lock.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>';
-  card.append(lock);
-  return card;
+// Miniaturas estáticas com a arte do Studio. A API fornece tipo e posição.
+const tiles=['entry','exit','collector','crate','wall','charger','hazard','wreck','shop','dock','ore','fragile','tool','pipe','elbow','tee','cross','rupture','fern','sprout','ivy','moss'];
+function cover(preview){
+ if(!preview?.length){
+  const icon=node('img',null,'mission-placeholder');
+  icon.src='assets/minerbot-icon.png';icon.alt='';return icon;
  }
- const action=hasCommunitySave(mission)?'Continuar':'Jogar missão';
- const play=node('a',null,'button quiet mission-play'),icon=node('span','▶');icon.setAttribute('aria-hidden','true');play.append(icon);play.href=titleLink.href;play.setAttribute('aria-label',action+': '+mission.title);play.title=action;card.append(play);return card;
+ const board=node('div',null,'cover-board');
+ board.setAttribute('role','img');board.setAttribute('aria-label','Mapa da primeira fase');
+ const mossy=preview.some(c=>['fern','sprout','ivy','moss'].includes(c.type));
+ if(mossy)board.classList.add('mossy');
+ for(const {type,x,y} of preview){
+  const i=mossy&&type==='wall'?22:tiles.indexOf(type);
+  if(i<0||!Number.isFinite(x)||!Number.isFinite(y))continue;
+  const piece=node('span',null,'cover-piece');
+  piece.style.left=x*100/6+'%';piece.style.top=y*100/11+'%';
+  piece.style.backgroundPosition=(i%6)*20+'% '+Math.floor(i/6)*100/3+'%';
+  if(type==='wall'||type==='fragile')piece.style.transform='rotate('+((x*7+y*3)%5-2)*9+'deg)';
+  board.append(piece);
+ }
+ return board;
 }
+function card(mission,locked=false){
+ const saved=!locked&&hasCommunitySave(mission);
+ const card=node(locked?'article':'a',null,'mission compact-card');
+ const info=node('div',null,'card-info');
+ const title=node('h3',mission.title);
+ title.title=mission.title;
+ const meta=[];
+ if(Number.isInteger(mission.phases))meta.push(mission.phases+(mission.phases===1?' fase':' fases'));
+ if(mission.publishedAt)meta.push(new Date(mission.publishedAt).toLocaleDateString('pt-BR'));
+ const heading=node('div');
+ heading.append(title,node('p',meta.join(' · '),'muted'));
+ if(mission.description)heading.append(node('p',mission.description,'description'));
+ info.append(node('span',mission.author||'Comunidade','mission-author'),heading);
+ if(locked){
+  card.classList.add('mission-locked');card.setAttribute('aria-disabled','true');
+  const lock=node('span','Bloqueada','card-action');
+  lock.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>');
+  info.append(lock);
+ }else{
+  const action=saved?'Continuar':'Jogar';
+  const play=node('span',action,'card-action');
+  play.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9z"/></svg>');
+  info.append(play);
+  card.href=missionURL(mission,base);
+  card.setAttribute('aria-label',action+': '+mission.title);
+ }
+ card.append(cover(mission.preview),info);
+ return card;
+}
+
+// Dados temporários apenas para visualizar o ranking. Tempo em segundos.
+const players=[
+ {name:'Luna',time:754,missions:27,awards:12,color:'#efac6b'},
+ {name:'Nico',time:798,missions:34,awards:8,color:'#90ceea'},
+ {name:'Bia',time:823,missions:22,awards:16,color:'#e3a8ce'},
+ {name:'Rafa',time:887,missions:18,awards:11,color:'#85cfa3'},
+ {name:'Duda',time:956,missions:31,awards:10,color:'#c1a3ef'},
+ {name:'Caio',time:994,missions:24,awards:14,color:'#e78e7d'},
+ {name:'Sol',time:1061,missions:19,awards:7,color:'#82d0cb'},
+ {name:'Leo',time:1160,missions:15,awards:6,color:'#e6c679'}
+];
+function renderRanking(){
+ const key=$('speed-filter').value;
+ const sorted=[...players].sort((a,b)=>key==='time'?a.time-b.time:b[key]-a[key]);
+ const score=p=>key==='time'
+  ?Math.floor(p.time/60)+':'+String(p.time%60).padStart(2,'0')
+  :p[key]+(key==='missions'?' missões':' prêmios');
+ const [first,...rest]=sorted;
+ $('winner').textContent=first.name;
+ $('record').textContent=score(first);
+ $('standings').replaceChildren(...rest.map((p,index)=>{
+  const row=node('li');
+  const avatar=node('span',null,'pilot');
+  avatar.style.color=p.color;avatar.setAttribute('aria-hidden','true');
+  row.append(node('span',String(index+2)+'º','place'),avatar,node('strong',p.name),node('span',score(p),'score'));
+  return row;
+ }));
+}
+$('speed-filter').onchange=renderRanking;
+renderRanking();
 let cursor=null,busy=false,generation=0;
 const catalog=new Map();
 function renderMissions(){

@@ -54,7 +54,6 @@ export function paintShadow(ctx,atlas,size,drive,rotation){
   ctx.rotate(drive.angle);
   ctx.drawImage(atlas,350,1572,350,350,-350,-350,700,700);
   ctx.restore();
-  ctx.restore();
 }
 
 let buffer;

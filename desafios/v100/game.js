@@ -1,4 +1,4 @@
-import {makeDrive,steer,advanceDrive,paintMB01,paintTool} from '../../mb01.mjs?v=1';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool} from '../../mb01.mjs?v=2';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
@@ -35,7 +35,7 @@ baseFloorImage.src = 'assets/base-warehouse-v2.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
-image.src = 'assets/mb01-v1.png';
+image.src = 'assets/mb01-v2.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
@@ -2465,7 +2465,6 @@ function frame(time) {
     ctx.drawImage(icon,0,0,tile*.46,tile*.46);
     ctx.restore();
   }
-  const attached=linkedCrate(state);
   for(const crate of current(state).crates){
     if(!crateUnloading(crate,time)){
       const position=crateVisuals.get(crate.id);
@@ -2474,7 +2473,6 @@ function frame(time) {
       else drawCrate(crate,position);
     }
   }
-  if(attached)drawCoupling(crateVisuals.get(attached.id));
   if(linkedGround(state))drawCoupling(groundVisuals.get(linkedGround(state)));
   drawCargoTransits(time);
   drawDeliveries(time);
@@ -2547,12 +2545,14 @@ function stopRenderLoop(){
 }
 function drawMiner(surface,size,time,pulse,inventory=false){
   const elapsed=time-drillStarted;
+  const contact=inventory?null:crateContact(state,visual,current(state).crates,crateVisuals);
   paintMB01(surface,image,size,{
+    contact,
     drive:inventory?makeDrive():tracks,
     rotation:inventory?0:visual.turns*Math.PI/2,
     slots:state.equipment.slots,
     spent:state.over?MAX_ENERGY:energyTransfer?.displayMoves??state.moves,
-    linkedSlot:linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot,
+    linkedSlot:linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot??contact?.slot,
     lit:current(state).lit&&!state.over,
     pulse,drillSlot,drillMs:!inventory&&elapsed>=0&&elapsed<432?elapsed:0,
     brokenArt:type=>groundToolIcon({type,uses:0}),

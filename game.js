@@ -1,4 +1,4 @@
-import {makeDrive,steer,advanceDrive,paintMB01,paintTool} from './mb01.mjs?v=1';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool} from './mb01.mjs?v=2';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
@@ -114,7 +114,7 @@ const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
 image.fetchPriority = 'high';
-image.src = 'assets/mb01-v1.png';
+image.src = 'assets/mb01-v2.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
 const pipeStraight = new Image();
@@ -2506,7 +2506,6 @@ function frame(time) {
     ctx.drawImage(icon,0,0,tile*.46,tile*.46);
     ctx.restore();
   }
-  const attached=linkedCrate(state);
   for(const crate of current(state).crates){
     if(!crateUnloading(crate,time)){
       const position=crateVisuals.get(crate.id);
@@ -2515,7 +2514,6 @@ function frame(time) {
       else drawCrate(crate,position);
     }
   }
-  if(attached)drawCoupling(crateVisuals.get(attached.id));
   if(linkedGround(state))drawCoupling(groundVisuals.get(linkedGround(state)));
   drawCargoTransits(time);
   drawDeliveries(time);
@@ -2586,12 +2584,14 @@ function stopRenderLoop(){
 }
 function drawMiner(surface,size,time,pulse,inventory=false){
   const elapsed=time-drillStarted;
+  const contact=inventory?null:crateContact(state,visual,current(state).crates,crateVisuals);
   paintMB01(surface,image,size,{
+    contact,
     drive:inventory?makeDrive():tracks,
     rotation:inventory?0:visual.turns*Math.PI/2,
     slots:state.equipment.slots,
     spent:state.over?MAX_ENERGY:energyTransfer?.displayMoves??state.moves,
-    linkedSlot:linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot,
+    linkedSlot:linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot??contact?.slot,
     lit:current(state).lit&&!state.over,
     pulse,drillSlot,drillMs:!inventory&&elapsed>=0&&elapsed<432?elapsed:0,
     brokenArt:type=>groundToolIcon({type,uses:0}),

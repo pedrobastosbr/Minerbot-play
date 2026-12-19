@@ -406,13 +406,13 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
   ctx.restore();
 }
 
-const defaultFinish=()=>0;
+const crateFinish=crate=>crate.finish??0;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
   ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
   if(crateReady){
-    layer(ctx,crateImage,crate.finish??defaultFinish(crate));
+    layer(ctx,crateImage,crateFinish(crate));
     if(doors!==null)drawCartDoors(doors);
     if(!crate.empty&&drop<1){
       const size=(1-(doors??0)*.18)*(1-drop*.85);

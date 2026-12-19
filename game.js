@@ -1,4 +1,4 @@
-import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=1';
+import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=6';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
@@ -1997,13 +1997,13 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
   ctx.restore();
 }
 
-const defaultFinish=campaignFinish;
+const crateFinish=campaignFinish;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
   ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
   if(crateReady){
-    layer(ctx,crateImage,crate.finish??defaultFinish(crate));
+    layer(ctx,crateImage,crateFinish(crate));
     if(doors!==null)drawCartDoors(doors);
     if(!crate.empty&&drop<1){
       const size=(1-(doors??0)*.18)*(1-drop*.85);

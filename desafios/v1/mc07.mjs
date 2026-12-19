@@ -14,11 +14,18 @@ export const FINISHES = Object.freeze([
   'Grafite',
 ]);
 
-// Keep the original floor's paint through pickups, travel, reload and delivery.
+// The 62 Classic crates round to 50 yellow, 9 oily and 3 rusty.
+// Stable IDs keep wear unchanged through travel, delivery and reload.
+const oily = new Set([
+  'ore-4-1', 'magnetic-helper-10', 'ore-19-1', 'ore-24-1', 'ore-29-1',
+  'ore-35-2', 'ore-38-1', 'ore-41-1', 'ore-50-1',
+]);
+const rusty = new Set(['ore-14-1', 'ore-32-2', 'ore-46-1']);
+
 export function campaignFinish(crate) {
-  const match = /^(?:ore|magnetic-helper)-(\d+)(?:-(\d+))?$/.exec(crate.id);
-  if (!match) return crate.id === 'gallery-ore' ? 1 : crate.id === 'deep-ore' ? 2 : 0;
-  return (Number(match[1]) - 1 + (Number(match[2] ?? 2) - 1) * 5) % FINISHES.length;
+  if (oily.has(crate.id)) return 6;
+  if (rusty.has(crate.id)) return 7;
+  return 0;
 }
 
 export function plateFor(crate, side, defaults) {

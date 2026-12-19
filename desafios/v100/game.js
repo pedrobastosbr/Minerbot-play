@@ -1,5 +1,5 @@
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
-import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=6';
+import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
 import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
@@ -2483,6 +2483,15 @@ function drawMiner(surface,size,time,pulse,inventory=false){
     pulse,drillSlot,drillMs:!inventory&&elapsed>=0&&elapsed<432?elapsed:0,
     brokenArt:type=>groundToolIcon({type,uses:0}),
   });
+  if(crateReady&&contact?.slot===-1){
+    const {crate,face,dx,dy}=contact;
+    surface.save();
+    surface.translate(dx*size,dy*size);
+    surface.scale(size,size);
+    surface.rotate(face*Math.PI/2);
+    layer(surface,crateImage,plateFor(crate,face,CRATE_SOCKETS));
+    surface.restore();
+  }
 }
 function drawToolCrack(surface,width,height=width){
  surface.save();

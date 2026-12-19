@@ -158,7 +158,8 @@ function leds(ctx,atlas,spent,pulse){
   if(pulse)halo(ctx,0,0,65,'#ff3e18',pulse*.8);
 }
 
-// Crate plates sit .36 cells from the centre and protrude another .073.
+// The yellow MC-07 rim ends 63.5 pixels from centre in a 160px tile.
+const CRATE_RIM=63.5/160;
 // Use the interpolated poses so the ram follows both objects during travel.
 export function crateContact(state,visual,crates,poses){
   const front=state.turns*Math.PI/2;
@@ -177,7 +178,11 @@ export function crateContact(state,visual,crates,poses){
   // Slide out on approach. A compatible head stops short of the socket
   // until the engine confirms the link. Only then can it enter the plate.
   const approach=Math.min(1,(1.36-distance)/.36,1-lateral/.18);
-  if(slot<0)return {slot,reach:Math.min(distance-.433,.38+.187*approach)*CELL};
+  if(slot<0){
+    const reach=Math.min(distance-CRATE_RIM,.38+(.62-CRATE_RIM)*approach)*CELL;
+    // The facing plate overhangs the rim and must cover the advancing bar.
+    return {slot,reach,crate:adjacent,face:(side+2)%4,dx,dy};
+  }
   if(adjacent.linked)return {slot,reach:(distance-.36)*CELL};
   const clearance=state.equipment?.slots[slot]?.type==='ball' ? .05 : 0;
   return {slot,reach:(.42+.12*approach-clearance)*CELL};
@@ -208,7 +213,10 @@ export function paintMB01(ctx,atlas,size,{
   ctx.restore();
   ctx.rotate(rotation);
   model=validModel(model);
-  if(contact?.slot===-1)pushPlate(ctx,atlas,contact.reach,model);
+  // The MB-01 hull ends at 174. Leave a two-unit seam behind its 36-unit plate.
+  const reach=contact?.slot===-1 ? contact.reach : 0;
+  if(model===1)pushPlate(ctx,atlas,Math.max(212,reach),model);
+  else if(reach)pushPlate(ctx,atlas,reach,model);
   ctx.drawImage(atlas,model===1?0:1024,model===1?0:(model-2)*512,512,512,-256,-256,512,512);
   gear(ctx,atlas,148,461,0,drive.left);
   gear(ctx,atlas,515,135,128,drive.right);

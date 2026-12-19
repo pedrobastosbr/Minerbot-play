@@ -1,5 +1,5 @@
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
-import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=6';
+import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
@@ -2526,6 +2526,15 @@ function drawMiner(surface,size,time,pulse,inventory=false){
     pulse,drillSlot,drillMs:!inventory&&elapsed>=0&&elapsed<432?elapsed:0,
     brokenArt:type=>groundToolIcon({type,uses:0}),
   });
+  if(crateReady&&contact?.slot===-1){
+    const {crate,face,dx,dy}=contact;
+    surface.save();
+    surface.translate(dx*size,dy*size);
+    surface.scale(size,size);
+    surface.rotate(face*Math.PI/2);
+    layer(surface,crateImage,plateFor(crate,face,CRATE_SOCKETS));
+    surface.restore();
+  }
 }
 function drawToolCrack(surface,width,height=width){
  surface.save();

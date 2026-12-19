@@ -213,10 +213,9 @@ export function paintMB01(ctx,atlas,size,{
   ctx.restore();
   ctx.rotate(rotation);
   model=validModel(model);
-  // The MB-01 hull ends at 174. Leave a two-unit seam behind its 36-unit plate.
+  // Each hull ends at 174. Leave a two-unit seam behind its 36-unit plate.
   const reach=contact?.slot===-1 ? contact.reach : 0;
-  if(model===1)pushPlate(ctx,atlas,Math.max(212,reach),model);
-  else if(reach)pushPlate(ctx,atlas,reach,model);
+  pushPlate(ctx,atlas,Math.max(212,reach),model);
   ctx.drawImage(atlas,model===1?0:1024,model===1?0:(model-2)*512,512,512,-256,-256,512,512);
   gear(ctx,atlas,148,461,0,drive.left);
   gear(ctx,atlas,515,135,128,drive.right);

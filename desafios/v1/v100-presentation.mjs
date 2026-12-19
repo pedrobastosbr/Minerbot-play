@@ -1,3 +1,4 @@
+import {layer,plateFor} from './mc07.mjs?v=1';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=6';
 // Drawing routines extracted verbatim from prototype/game.js (v100).
 // Session control and time-to-command conversion remain outside this renderer.
@@ -36,7 +37,6 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  const lampGlassStates=new WeakMap(),portalLabelArt=new Map(),groundArt=new Map();
  const chargingLens={x:.5,y:.481,radius:.046};
  const UNLOAD={climbEnd:420,openStart:650,openEnd:950,dropStart:920,dropEnd:1320,closeStart:1390,closeEnd:1680,settleStart:1720,end:2050};
- const oreFilters={B:'grayscale(1) sepia(1) saturate(2.7) hue-rotate(-24deg) brightness(.90)',S:'grayscale(.82) brightness(1.28)',G:'grayscale(1) sepia(1) saturate(3.4) hue-rotate(8deg) brightness(1.23)'};
  const pileColors={B:['#463026','#81543a','#be8256','#dfaa78'],S:['#44494b','#767f82','#adb7b8','#dae0dc'],G:['#554020','#956e32','#cc9e45','#edd17a']};
  let contactDust=null;const ready=true,chargeTransferUntil=0,dockActivationFloor=-1,dockActivatedAt=-Infinity,liftTimer=null;
  // A Studio thumbnail renders just one component. Avoid allocating full-size
@@ -44,6 +44,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  function load(name,ready=()=>{}){
   const img=new win.Image();
   if(component){
+   if(name==='mc07-v1.png'&&component!=='crate')return img;
    if((name==='mb-family-v6-compact.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2-compact.png'||name==='base-warehouse-v2-compact.png')return img;
    if(name==='stations-v2-compact.png'&&!['entry','exit'].includes(component))return img;
    if(name==='charging-ramp-v5-compact.png'&&component!=='charger')return img;
@@ -53,7 +54,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
   return img;
  }
  const hazardImage=load('electric-conduit-v1.png'),wreckImage=load('minerbot-wreck-v1.png'),workshopImage=load('workshop-garage-v2.png'),networkDockImage=load('network-dock-v1.png');
- const floorImage=load('mine-floor-v2-compact.png'),baseFloorImage=load('base-warehouse-v2-compact.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('ore-crate-v2-compact.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5-compact.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();});
+ const floorImage=load('mine-floor-v2-compact.png'),baseFloorImage=load('base-warehouse-v2-compact.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('mc07-v1.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),rampImage=load('charging-ramp-v5-compact.png',img=>{makeLampGlass(img);chargingLensOff=makeChargingLensOff();});
  const current=s=>s.floors[s.floor];
 function drawStationStones(ground, station, stones) {
   for (const [dx, dy, size] of stones) {
@@ -354,11 +355,7 @@ function drawTransportEnergy(transit,time,foreground=false) {
 }
 
 function drawOre(crate) {
-  if (!crateImage.naturalWidth) return;
-  ctx.save();ctx.beginPath();ctx.roundRect(-.277,-.277,.554,.554,.06);ctx.clip();
-  ctx.filter=oreFilters[crate.ore] || 'none';
-  ctx.drawImage(crateImage,-.49,-.49,.98,.98);
-  ctx.restore();
+  layer(ctx,crateImage,({B:12,S:13,G:14})[crate.ore]??12);
 }
 
 function drawOrePile(deposit, scale = 1, opacity = 1) {
@@ -409,89 +406,27 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
   ctx.restore();
 }
 
+const defaultFinish=()=>0;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
-  ctx.save();ctx.translate(cx, cy);ctx.scale(tile * scale, tile * scale);
-  ctx.fillStyle = '#252321';
-  for (const side of [-1,1]) {
-    for (const axle of [-.26,.26]) ctx.fillRect(side * .43 - .053, axle - .075, .106, .15);
-  }
-  if (crateReady) {
-    ctx.drawImage(crateImage,-.49,-.49,.98,.98);
-    const tray=ctx.createLinearGradient(-.27,-.27,.27,.27);
-    tray.addColorStop(0,'#484941');tray.addColorStop(.3,'#252b29');tray.addColorStop(1,'#535146');
-    ctx.fillStyle=tray;
-    ctx.beginPath();ctx.roundRect(-.277,-.277,.554,.554,.06);ctx.fill();
-    ctx.strokeStyle='#65635a';ctx.lineWidth=.014;
-    ctx.strokeRect(-.235,-.235,.47,.47);
-    ctx.strokeStyle='#7c78613d';ctx.lineWidth=.01;
-    for(const rib of [-.16,0,.16]){
-      ctx.beginPath();ctx.moveTo(-.22,rib);ctx.lineTo(.22,rib);ctx.stroke();
+  ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
+  if(crateReady){
+    layer(ctx,crateImage,crate.finish??defaultFinish(crate));
+    if(doors!==null)drawCartDoors(doors);
+    if(!crate.empty&&drop<1){
+      const size=(1-(doors??0)*.18)*(1-drop*.85);
+      ctx.save();ctx.scale(size,size);ctx.globalAlpha*=1-drop;
+      drawOre(crate);ctx.restore();
     }
-    if (doors !== null) drawCartDoors(doors);
-    if (!crate.empty && drop < 1) {
-      ctx.save();
-      const oreScale=(1-(doors??0)*.18)*(1-drop*.85);
-      ctx.scale(oreScale,oreScale);
-      ctx.globalAlpha=1-drop;
-      drawOre(crate);
-      ctx.restore();
+    for(let side=0;side<4;side++){
+      layer(ctx,crateImage,plateFor(crate,side,CRATE_SOCKETS));
+      ctx.rotate(Math.PI/2);
     }
-
-  } else {
-  const metal = ctx.createLinearGradient(-.4, -.4, .4, .4);
-  metal.addColorStop(0, '#a59371');metal.addColorStop(.45, '#615c4c');metal.addColorStop(1, '#373e38');
-  ctx.fillStyle = metal;ctx.beginPath();ctx.roundRect(-.39, -.39, .78, .78, .07);ctx.fill();
-  ctx.strokeStyle = '#b6a47a';ctx.lineWidth = .022;ctx.stroke();
-  ctx.fillStyle = '#252b28';ctx.beginPath();ctx.roundRect(-.30, -.30, .60, .60, .025);ctx.fill();
-  // Angular ore chunks, kept distinct from the mechanical casing.
-  const chunks = [
-    {p:[[-.24,-.15],[-.12,-.26],[.04,-.20],[.01,-.02],[-.13,.03]],c:'#79909a'},
-    {p:[[.03,-.22],[.20,-.18],[.27,-.04],[.11,.07],[-.01,-.03]],c:'#a4afb0'},
-    {p:[[-.22,.04],[-.06,-.02],[.07,.14],[-.03,.25],[-.23,.19]],c:'#596d76'},
-    {p:[[.12,.03],[.27,.07],[.22,.23],[.02,.24],[.03,.11]],c:'#859a9c'},
-  ];
-  for (const {p,c} of (crate.empty ? [] : chunks)) {
-    ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(...p[0]);for (const v of p.slice(1))ctx.lineTo(...v);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#c3c9b855';ctx.lineWidth=.012;ctx.stroke();
-  }
-  ctx.strokeStyle='#cec09a';ctx.lineWidth=.025;
-  for (const x of [-.32,.32]) for (const y of [-.32,.32]) {
-    ctx.fillStyle='#30372f';ctx.beginPath();ctx.arc(x,y,.025,0,Math.PI*2);ctx.fill();
-  }
-  }
-  const sockets = crate.sockets || CRATE_SOCKETS;
-  for (let side=0;side<4;side++) {
-    ctx.save();ctx.rotate(side*Math.PI/2);ctx.translate(0,-.36);
-    const plate=ctx.createLinearGradient(-.12,-.08,.12,.08);
-    plate.addColorStop(0,'#8d8876');plate.addColorStop(.3,'#55574b');plate.addColorStop(1,'#303a33');
-    ctx.fillStyle=plate;ctx.strokeStyle='#252b26';ctx.lineWidth=.012;
-    ctx.beginPath();ctx.roundRect(-.12,-.073,.24,.146,.022);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#c1b18a';
-    for(const bolt of [-.094,.094]){
-      ctx.beginPath();ctx.arc(bolt,0,.009,0,Math.PI*2);ctx.fill();
-    }
-    const socket=crate.pushOnly?null:sockets[side];
-    if(!socket){
-      const locked=Boolean(crate.bonds?.[side]);
-      const active=crate.magnets?.includes(side);
-      ctx.fillStyle='#292d28';
-      ctx.beginPath();ctx.arc(0,-.052,.031,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=locked?'#9aff71':active?'#ff4c41':'#525952';
-      if(locked||active){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=tile*.055;}
-      ctx.beginPath();ctx.arc(0,-.052,.019,0,Math.PI*2);ctx.fill();
-      ctx.restore();
-      continue;
-    }
-    ctx.fillStyle='#151f1b';ctx.strokeStyle='#9b947c';ctx.lineWidth=.012;
-    ctx.beginPath();
-    if(socket==='ball')ctx.arc(0,0,.047,0,Math.PI*2);
-    else if(socket==='spike'){ctx.moveTo(0,-.054);ctx.lineTo(.055,.042);ctx.lineTo(-.055,.042);ctx.closePath();}
-    else ctx.roundRect(-.045,-.045,.09,.09,.009);
-    ctx.fill();ctx.stroke();
-
-    ctx.restore();
+  }else{
+    ctx.fillStyle='#daa039';ctx.fillRect(-.4,-.4,.8,.8);
+    ctx.fillStyle=crate.empty?'#252b29':({B:'#a35f35',S:'#bfc4cb',G:'#ffd359'})[crate.ore];
+    ctx.fillRect(-.28,-.28,.56,.56);
   }
   ctx.restore();
 }
@@ -882,7 +817,7 @@ function drawReserveBerths() {
  function paint(time){request=null;if(disposed||!state||document.hidden)return;if(reduced.matches)time=0;paintTime=time;const dt=Math.min(Math.max(0,(time-lastTime)/1000),.1);lastTime=time;const ease=1-Math.exp(-22*dt),t=transit(time),level=state.floors[state.floor];
   const w=board.clientWidth,h=board.clientHeight;if(!w||!h)return;width=w;height=h;tile=Math.min(w/6,h/11);cellWidth=w/6;cellHeight=h/11;sceneDpr=Math.min(2,win.devicePixelRatio||1);if(canvas.width!==Math.round(w*sceneDpr)||canvas.height!==Math.round(h*sceneDpr)){canvas.width=Math.round(w*sceneDpr);canvas.height=Math.round(h*sceneDpr);}ctx.setTransform(sceneDpr,0,0,sceneDpr,0,0);
   if(energyTransfer){const p=Math.max(0,Math.min(1,(time-energyTransfer.started-250)/(energyTransfer.duration-250)));energyTransfer.displayMoves=energyTransfer.startMoves-Math.floor(energyTransfer.count*p);const received=Math.floor(energyTransfer.count*p);if(received>(energyTransfer.received??0))playChargeTick(p);energyTransfer.received=received;if(p===1){playSound('chargeFull');energyTransfer=null;}}
-  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(component==='entry'||component==='exit'){const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawHatch(point,component==='entry',componentOptions.open?1:0,destination);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??4,time);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
+  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(component==='entry'||component==='exit'){const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawHatch(point,component==='entry',componentOptions.open?1:0,destination);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??4,time);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
   if(!component)updateSoundscape({powered:!paused&&!state.over&&!state.completed&&!transition,moving:!paused&&Math.hypot(state.x-visual.x,state.y-visual.y)>.07,charge:!paused&&energyTransfer?Math.max(0,Math.min(1,(time-energyTransfer.started)/energyTransfer.duration)):null,reservePulse:!paused&&!state.over&&batteryLevel(state.moves).onReserve?reserveAlertPulse(time):null});
   visual.x+=(state.x-visual.x)*ease;visual.y+=(state.y-visual.y)*ease;const delta=((state.turns-visual.turns+6)%4)-2;visual.turns+=delta*ease;
   updateRobotTracks(t,dt);terrain();environment(time);

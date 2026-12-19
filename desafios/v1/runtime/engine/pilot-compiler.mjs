@@ -62,7 +62,7 @@ export function validatePilotCampaign(input) {
         if (record(c.at, ['x', 'y'], cp + '/at')) for (const [axis, max] of [['x', 5], ['y', 10]]) {
           if (!Number.isInteger(c.at[axis]) || c.at[axis] < 0 || c.at[axis] > max) issue('CELL_OUT_OF_BOUNDS', cp + '/at/' + axis, 'Célula fora da grade.');
         }
-        const fields = !TYPES.includes(c.type) ? null : { entry: ['facing'], exit: ['objectiveIds', 'destination'], collector: [], crate: ['mobility', 'cargo'], wall: [], charger: ['sessions'] }[c.type];
+        const fields = !TYPES.includes(c.type) ? null : { entry: ['facing'], exit: ['objectiveIds', 'destination'], collector: [], crate: ['mobility', 'cargo', ...(Object.hasOwn(c.props??{},'finish') ? ['finish'] : [])], wall: [], charger: ['sessions'] }[c.type];
         if (!fields || !record(c.props, fields, cp + '/props')) continue;
         if (c.type === 'entry') one(c.props.facing, FACING, cp + '/props/facing');
         if (c.type === 'exit') {
@@ -74,6 +74,8 @@ export function validatePilotCampaign(input) {
           }
         }
         if (c.type === 'crate') {
+          if (c.props.finish !== undefined && (!Number.isInteger(c.props.finish) || c.props.finish < 0 || c.props.finish > 11))
+            issue('VALUE_UNSUPPORTED', cp + '/props/finish', 'Acabamento de caixa inválido.');
           one(c.props.mobility, ['push-only'], cp + '/props/mobility');
           if (c.props.cargo !== null && record(c.props.cargo, ['deliveryId', 'ore'], cp + '/props/cargo')) {
             id(c.props.cargo.deliveryId, cp + '/props/cargo/deliveryId'); one(c.props.cargo.ore, Object.keys(ORE), cp + '/props/cargo/ore');
@@ -154,6 +156,7 @@ export function compilePilotCampaign(source, { mode = 'campaign', contentVersion
       crates: of('crate').map(c => {
         const cargo = c.props.cargo, ore = cargo ? ORE[cargo.ore] : 'B';
         return { id: c.id, ...c.at, ore, value: cargo ? ORES[ore].value : 0, deliveryId: cargo?.deliveryId,
+          ...(c.props.finish !== undefined ? {finish:c.props.finish} : {}),
           empty: cargo === null, pushOnly: true, linked: false };
       }),
     } };

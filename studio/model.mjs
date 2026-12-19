@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=6a7119209975';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=4d91faa35b91';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -137,6 +137,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
     const delivery=node.props.cargo.deliveryId;
     if(!setDeliveryGoal(next,p,delivery,cmd.goalId))return fail('Objetivo não encontrado.');
    }
+  }else if(cmd.type==='crate-finish'){
+   if(node?.type!=='crate'||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>11)return fail('Acabamento inválido.');
+   if(cmd.value===0)delete node.props.finish;
+   else node.props.finish=cmd.value;
   }else if(cmd.type==='crate-socket'){
    if(next.profile!==V100_PROFILE||node?.type!=='crate'||!['none','bar','ball','spike','magnetic'].includes(cmd.value))return fail('Encaixe inválido.');
    if(cmd.side!==null&&(!Number.isInteger(cmd.side)||cmd.side<0||cmd.side>3))return fail('Face da caixa inválida.');

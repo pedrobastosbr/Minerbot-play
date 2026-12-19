@@ -1,3 +1,4 @@
+import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=6';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
@@ -128,8 +129,8 @@ const networkDockImage = new Image();
 networkDockImage.src = 'assets/network-dock-v1.png';
 const crateImage = new Image();
 let crateReady = false;
-crateImage.onload = () => {crateReady = true;};
-crateImage.src = 'assets/ore-crate-v2-compact.png';
+crateImage.onload = () => {crateReady = true;renderClock.invalidate();};
+crateImage.src = 'assets/mc07-v1.png';
 function updateBattery() {
   const level = batteryLevel(state.over ? MAX_ENERGY : energyTransfer?.displayMoves ?? state.moves);
   const count=document.querySelector('#energy-count');
@@ -1939,18 +1940,9 @@ function drawTransportEnergy(transit,time,foreground=false) {
 }
 
 function drawOre(crate) {
-  if (!crateImage.naturalWidth) return;
-  ctx.save();ctx.beginPath();ctx.roundRect(-.277,-.277,.554,.554,.06);ctx.clip();
-  ctx.filter=oreFilters[crate.ore] || 'none';
-  ctx.drawImage(crateImage,-.49,-.49,.98,.98);
-  ctx.restore();
+  layer(ctx,crateImage,({B:12,S:13,G:14})[crate.ore]??12);
 }
 
-const oreFilters = {
-  B: 'grayscale(1) sepia(1) saturate(2.7) hue-rotate(-24deg) brightness(.90)',
-  S: 'grayscale(.82) brightness(1.28)',
-  G: 'grayscale(1) sepia(1) saturate(3.4) hue-rotate(8deg) brightness(1.23)',
-};
 const pileColors = {
   B: ['#463026','#81543a','#be8256','#dfaa78'],
   S: ['#44494b','#767f82','#adb7b8','#dae0dc'],
@@ -2005,89 +1997,27 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
   ctx.restore();
 }
 
+const defaultFinish=campaignFinish;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
-  ctx.save();ctx.translate(cx, cy);ctx.scale(tile * scale, tile * scale);
-  ctx.fillStyle = '#252321';
-  for (const side of [-1,1]) {
-    for (const axle of [-.26,.26]) ctx.fillRect(side * .43 - .053, axle - .075, .106, .15);
-  }
-  if (crateReady) {
-    ctx.drawImage(crateImage,-.49,-.49,.98,.98);
-    const tray=ctx.createLinearGradient(-.27,-.27,.27,.27);
-    tray.addColorStop(0,'#484941');tray.addColorStop(.3,'#252b29');tray.addColorStop(1,'#535146');
-    ctx.fillStyle=tray;
-    ctx.beginPath();ctx.roundRect(-.277,-.277,.554,.554,.06);ctx.fill();
-    ctx.strokeStyle='#65635a';ctx.lineWidth=.014;
-    ctx.strokeRect(-.235,-.235,.47,.47);
-    ctx.strokeStyle='#7c78613d';ctx.lineWidth=.01;
-    for(const rib of [-.16,0,.16]){
-      ctx.beginPath();ctx.moveTo(-.22,rib);ctx.lineTo(.22,rib);ctx.stroke();
+  ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
+  if(crateReady){
+    layer(ctx,crateImage,crate.finish??defaultFinish(crate));
+    if(doors!==null)drawCartDoors(doors);
+    if(!crate.empty&&drop<1){
+      const size=(1-(doors??0)*.18)*(1-drop*.85);
+      ctx.save();ctx.scale(size,size);ctx.globalAlpha*=1-drop;
+      drawOre(crate);ctx.restore();
     }
-    if (doors !== null) drawCartDoors(doors);
-    if (!crate.empty && drop < 1) {
-      ctx.save();
-      const oreScale=(1-(doors??0)*.18)*(1-drop*.85);
-      ctx.scale(oreScale,oreScale);
-      ctx.globalAlpha=1-drop;
-      drawOre(crate);
-      ctx.restore();
+    for(let side=0;side<4;side++){
+      layer(ctx,crateImage,plateFor(crate,side,CRATE_SOCKETS));
+      ctx.rotate(Math.PI/2);
     }
-
-  } else {
-  const metal = ctx.createLinearGradient(-.4, -.4, .4, .4);
-  metal.addColorStop(0, '#a59371');metal.addColorStop(.45, '#615c4c');metal.addColorStop(1, '#373e38');
-  ctx.fillStyle = metal;ctx.beginPath();ctx.roundRect(-.39, -.39, .78, .78, .07);ctx.fill();
-  ctx.strokeStyle = '#b6a47a';ctx.lineWidth = .022;ctx.stroke();
-  ctx.fillStyle = '#252b28';ctx.beginPath();ctx.roundRect(-.30, -.30, .60, .60, .025);ctx.fill();
-  // Angular ore chunks, kept distinct from the mechanical casing.
-  const chunks = [
-    {p:[[-.24,-.15],[-.12,-.26],[.04,-.20],[.01,-.02],[-.13,.03]],c:'#79909a'},
-    {p:[[.03,-.22],[.20,-.18],[.27,-.04],[.11,.07],[-.01,-.03]],c:'#a4afb0'},
-    {p:[[-.22,.04],[-.06,-.02],[.07,.14],[-.03,.25],[-.23,.19]],c:'#596d76'},
-    {p:[[.12,.03],[.27,.07],[.22,.23],[.02,.24],[.03,.11]],c:'#859a9c'},
-  ];
-  for (const {p,c} of (crate.empty ? [] : chunks)) {
-    ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(...p[0]);for (const v of p.slice(1))ctx.lineTo(...v);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#c3c9b855';ctx.lineWidth=.012;ctx.stroke();
-  }
-  ctx.strokeStyle='#cec09a';ctx.lineWidth=.025;
-  for (const x of [-.32,.32]) for (const y of [-.32,.32]) {
-    ctx.fillStyle='#30372f';ctx.beginPath();ctx.arc(x,y,.025,0,Math.PI*2);ctx.fill();
-  }
-  }
-  const sockets = crate.sockets || CRATE_SOCKETS;
-  for (let side=0;side<4;side++) {
-    ctx.save();ctx.rotate(side*Math.PI/2);ctx.translate(0,-.36);
-    const plate=ctx.createLinearGradient(-.12,-.08,.12,.08);
-    plate.addColorStop(0,'#8d8876');plate.addColorStop(.3,'#55574b');plate.addColorStop(1,'#303a33');
-    ctx.fillStyle=plate;ctx.strokeStyle='#252b26';ctx.lineWidth=.012;
-    ctx.beginPath();ctx.roundRect(-.12,-.073,.24,.146,.022);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#c1b18a';
-    for(const bolt of [-.094,.094]){
-      ctx.beginPath();ctx.arc(bolt,0,.009,0,Math.PI*2);ctx.fill();
-    }
-    const socket=crate.pushOnly?null:sockets[side];
-    if(!socket){
-      const locked=Boolean(crate.bonds?.[side]);
-      const active=crate.magnets?.includes(side);
-      ctx.fillStyle='#292d28';
-      ctx.beginPath();ctx.arc(0,-.052,.031,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=locked?'#9aff71':active?'#ff4c41':'#525952';
-      if(locked||active){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=tile*.055;}
-      ctx.beginPath();ctx.arc(0,-.052,.019,0,Math.PI*2);ctx.fill();
-      ctx.restore();
-      continue;
-    }
-    ctx.fillStyle='#151f1b';ctx.strokeStyle='#9b947c';ctx.lineWidth=.012;
-    ctx.beginPath();
-    if(socket==='ball')ctx.arc(0,0,.047,0,Math.PI*2);
-    else if(socket==='spike'){ctx.moveTo(0,-.054);ctx.lineTo(.055,.042);ctx.lineTo(-.055,.042);ctx.closePath();}
-    else ctx.roundRect(-.045,-.045,.09,.09,.009);
-    ctx.fill();ctx.stroke();
-
-    ctx.restore();
+  }else{
+    ctx.fillStyle='#daa039';ctx.fillRect(-.4,-.4,.8,.8);
+    ctx.fillStyle=crate.empty?'#252b29':({B:'#a35f35',S:'#bfc4cb',G:'#ffd359'})[crate.ore];
+    ctx.fillRect(-.28,-.28,.56,.56);
   }
   ctx.restore();
 }
@@ -2114,8 +2044,11 @@ function recordMagneticContacts(carts,movingCrate) {
       magneticContacts.delete([cart.id,other].sort().join('/'));
       if(cart===movingCrate){
         const partner=carts.find(entry=>entry.cart.id===other);
-        if(partner)magneticReleases.push({cart,from:origin,
-          to:partner.origin,started:performance.now()});
+        if(partner){
+          const first=cart.id<other;
+          magneticReleases.push({cart:first?cart:partner.cart,from:first?origin:partner.origin,
+            to:first?partner.origin:origin,started:performance.now()});
+        }
       }
       released=true;
     }
@@ -2150,27 +2083,18 @@ function drawMagneticContacts(time) {
       const age=time-(magneticContacts.get(key)??-Infinity);
       const dx=to.x-from.x,dy=to.y-from.y;
       const distance=Math.hypot(dx,dy);
-      const gap=Math.max(.03,distance-.79);
+
       const extension=liftEase(age,0,260);
-      const tongue=gap*(.16+.95*extension);
+
       ctx.save();
       ctx.translate(boardX(from.x)+tile*.5,boardY(from.y)+tile*.5);
       ctx.rotate(Math.atan2(dy,dx));
       ctx.scale(tile,tile);
-      const steel=ctx.createLinearGradient(0,-.075,0,.075);
-      steel.addColorStop(0,'#d6ccb0');steel.addColorStop(.24,'#818075');
-      steel.addColorStop(.58,'#494b43');steel.addColorStop(1,'#292d27');
-      ctx.fillStyle=steel;ctx.strokeStyle='#242821';ctx.lineWidth=.012;
-      ctx.beginPath();ctx.roundRect(.395,-.055,tongue,.11,.014);ctx.fill();ctx.stroke();
-      ctx.beginPath();ctx.roundRect(distance-.475,-.077,.08,.154,.016);ctx.fill();ctx.stroke();
-      ctx.fillStyle='#c8b98f';
-      ctx.fillRect(.409,-.047,tongue*.68,.013);
-      ctx.fillStyle='#272c27';ctx.fillRect(distance-.432,-.063,.016,.126);
-
+      drawJoint(ctx,distance,extension);
       const cycle=(time+transportNoise(crate.x*11+crate.y)*800)%4100;
       const spark=age>=230&&age<470?(age-230)/240:cycle/185;
       if(extension>.85&&spark<1){
-        const joint=distance-.43;
+        const joint=distance-MOUTH-.014;
         ctx.globalAlpha=.8*Math.sin(spark*Math.PI);
         ctx.strokeStyle='#bdf3ff';ctx.shadowColor='#66c9ff';ctx.shadowBlur=tile*.085;
         ctx.lineWidth=.017;
@@ -2192,17 +2116,12 @@ function drawMagneticReleases(time) {
     if(!position)continue;
     const dx=to.x-from.x,dy=to.y-from.y;
     const angle=Math.atan2(dy,dx);
-    const length=Math.max(.04,Math.hypot(dx,dy)-.79)*(1-liftEase(age,0,205));
+    const remaining=1-liftEase(age,0,205);
     ctx.save();
     ctx.translate(boardX(position.x)+tile*.5,boardY(position.y)+tile*.5);
     ctx.rotate(angle);
     ctx.scale(tile,tile);
-    if(length>0){
-      const steel=ctx.createLinearGradient(0,-.055,0,.055);
-      steel.addColorStop(0,'#d6ccb0');steel.addColorStop(.28,'#818075');steel.addColorStop(1,'#292d27');
-      ctx.fillStyle=steel;ctx.strokeStyle='#242821';ctx.lineWidth=.012;
-      ctx.beginPath();ctx.roundRect(.395,-.054,length,.108,.014);ctx.fill();ctx.stroke();
-    }
+    drawJoint(ctx,Math.hypot(dx,dy),remaining,false);
     ctx.restore();
 
     const spark=Math.sin(Math.PI*Math.min(1,age/170));
@@ -2569,7 +2488,7 @@ function activeAnimation(time){
     mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     reservePulseStarted!==null||
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
-    magneticReleases.length>0||contactDust!==null||time-shockStarted<440||
+    magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
     time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||
     time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||

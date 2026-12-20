@@ -12,7 +12,11 @@ export const saveCommunityProgress=(storage,runtime)=>v100.isV100Runtime(runtime
 export const loadCommunityProgress=(storage,source,options)=>isV100(source)?v100.loadV100Progress(storage,source,options):legacy.loadCommunityProgress(storage,source,options);
 export const createCompletionProof=runtime=>v100.isV100Runtime(runtime)?v100.createV100Proof(runtime):proof.createCompletionProof(runtime);
 export const verifyCompletionProof=(text,options)=>isV100(options?.source)?v100.verifyV100Proof(text,options):proof.verifyCompletionProof(text,options);
-export const hashProofData=proof.hashProofData,canonicalProofJSON=proof.canonicalProofJSON;
+// Plant positions can be fractional in v100. Use the player's own JSON and
+// digest for both the campaign and its package, keeping v1 integer-only.
+const usesV100Format=value=>isV100(value)||(value?.kind==='minerbot-campaign-package'&&isV100(value.source));
+export const hashProofData=value=>usesV100Format(value)?v100.hashV100Data(value):proof.hashProofData(value);
+export const canonicalProofJSON=value=>usesV100Format(value)?v100.canonicalV100JSON(value):proof.canonicalProofJSON(value);
 
 export const restoreV100Session=v100.restoreV100Session;
 export const listV100Checkpoints=v100.listV100Checkpoints,restoreV100Checkpoint=v100.restoreV100Checkpoint;

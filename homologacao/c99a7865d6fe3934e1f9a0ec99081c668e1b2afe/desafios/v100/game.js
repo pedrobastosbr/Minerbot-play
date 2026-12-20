@@ -799,7 +799,9 @@ function rotate(direction=1){
 function describeCrate(crate){
   playSound('inspect');
   const fit=contactFit({...state,crate});
-  const ore=crate.radioactive?(crate.empty?'Caixa radioativa vazia.':crate.energy?'Radioativo · '+crate.energy+'/5 cargas.':'Esgotado. Esvazie no coletor.'):crate.empty?'Caçambinha vazia. Passe sobre minério solto para carregar.':`${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
+  const ore=crate.empty?'Caixa vazia. Passe sobre minério solto para carregar.':
+    crate.ore==='R'?(!crate.radioactive?'Radioativo · sem geração de energia.':crate.energy?'Radioativo · '+crate.energy+'/5 cargas.':'Esgotado. Esvazie no coletor.'):
+    `${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
   status.textContent=crate.linked?`${ore} Caixa conectada.`:fit?`${ore} Ferramenta ${TOOL_NAMES[fit.tool]}, encaixe ${TOOL_NAMES[fit.socket]}.`:ore;
 }
 const workshop=document.querySelector('#workshop-dialog');
@@ -1968,7 +1970,7 @@ function drawTransportEnergy(transit,time,foreground=false) {
 
 function drawOre(crate) {
   if(crate.ore==='R'&&mineralImage.naturalWidth){
-    if(!crate.energy)ctx.filter='grayscale(1) brightness(.65)';
+    if(crate.radioactive&&!crate.energy)ctx.filter='grayscale(1) brightness(.65)';
     mineralTile(ctx,crate,true,-.37,-.37,.74);return;
   }
   layer(ctx,crateImage,({B:12,S:13,G:14})[crate.ore]??12);
@@ -2032,12 +2034,13 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
 
 const crateFinish=crate=>crate.finish??0;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
-  if(crate.radioactive&&energyImage.naturalWidth)return energyCart(crate,crateVisual,scale,doors,drop);
+  if(crate.radioactive&&energyImage.naturalWidth&&(crate.empty||crate.ore==='R'))return energyCart(crate,crateVisual,scale,doors,drop);
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
   ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
   if(crateReady){
-    layer(ctx,crateImage,crateFinish(crate));
+    if(crate.radioactive&&energyImage.naturalWidth)energySprite(6);
+    else layer(ctx,crateImage,crateFinish(crate));
     if(doors!==null)drawCartDoors(doors);
     if(!crate.empty&&drop<1){
       ctx.save();
@@ -2050,7 +2053,7 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
       }
       drawOre(crate);ctx.restore();
     }
-    for(let side=0;side<4;side++){
+    if(!crate.radioactive)for(let side=0;side<4;side++){
       layer(ctx,crateImage,plateFor(crate,side,CRATE_SOCKETS));
       ctx.rotate(Math.PI/2);
     }
@@ -2295,7 +2298,7 @@ function drawDeliveries(time) {
       ctx.lineWidth = 2;
       ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(11,tile * .22)}px ui-monospace,monospace`;
-      const label = crate.radioactive?'Caixa vazia':`+${crate.value} CR`;
+      const label = crate.ore==='R'?'Caixa vazia':`+${crate.value} CR`;
       const x = boardX(crate.x) + .5 * tile;
       const y = boardY(crate.y) + (.43 - rise * .64) * tile;
       ctx.strokeText(label, x, y);

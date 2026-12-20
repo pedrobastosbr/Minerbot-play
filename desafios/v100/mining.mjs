@@ -77,11 +77,12 @@ export function gravelTexture(atlas){
   return surface;
 }
 
-export function mineralObstruction(level,cart,target,sameCell){
+export function mineralObstruction(level,cart,target,sameCell,legacyCargo=false){
   if(level.gravel?.some(p=>sameCell(p,target)))return 'Cascalho: somente o robô pode passar.';
   const deposit=level.looseOre?.find(p=>sameCell(p,target));
   if(deposit&&(deposit.ore==='R'||cart.radioactive)){
    if(!cart.empty)return 'Esvazie a caixa antes de coletar.';
+   if(!legacyCargo)return;
    if(deposit.ore!=='R')return 'Esta caixa só recolhe radioativo.';
    if(!cart.radioactive)return 'Use uma caixa radioativa.';
   }
@@ -89,9 +90,9 @@ export function mineralObstruction(level,cart,target,sameCell){
 
 // Discarding never adds a delivery to paid. Only the receiver can do that.
 export function discardEnergy(cart,level){
- const unfinished=cart.energy>0&&level.required.includes(cart.deliveryId);
+ const unfinished=(!cart.radioactive||cart.energy>0)&&level.required.includes(cart.deliveryId);
  cart.empty=true;
- cart.energy=0;
+ if(cart.radioactive)cart.energy=0;
  delete cart.deliveryId;
- return unfinished?'Carga obrigatória descartada. Reinicie a fase para recuperá-la.':'Caixa radioativa esvaziada.';
+ return unfinished?'Carga obrigatória descartada. Reinicie a fase para recuperá-la.':'Minério radioativo descartado.';
 }

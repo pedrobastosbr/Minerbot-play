@@ -8,9 +8,10 @@ export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
 const arity={shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
+ if(Object.hasOwn(command,'mixedCargo')&&(command.type!=='step'||command.mixedCargo!==true))return false;
  if(Object.hasOwn(command,'discardRadioactive')&&(command.type!=='step'||command.discardRadioactive!==true))return false;
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
  if(Object.hasOwn(command,'pipeOff')&&(command.type!=='step'||command.pipeOff!==true))return false;
@@ -59,10 +60,15 @@ export function commandV100Session(runtime,command,callbacks={}){
  const busy=new Set(command.busyCrates??[]),liveBusy=callbacks.crateBusy;callbacks={...callbacks,crateBusy:cart=>{const result=liveBusy?liveBusy(cart):busy.has(cart.id)?'A caixa ainda está em animação.':null;if(result)busy.add(cart.id);return result;}};
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
-  // Preserve the old collector rule in already recorded steps.
-  if(!callbacks.replay&&world.current(s).crates.some(cart=>cart.radioactive&&!cart.empty))
+  const level=world.current(s);
+  // Old recordings include failed pushes onto incompatible minerals.
+  if(!callbacks.replay&&level.looseOre?.length&&(level.crates.some(c=>c.radioactive)||level.looseOre.some(o=>o.ore==='R')))
+   command={...command,mixedCargo:true};
+  callbacks.legacyCargo=callbacks.replay&&!command.mixedCargo;
+  if(!callbacks.replay&&level.crates.some(cart=>cart.ore==='R'&&!cart.empty))
    command={...command,discardRadioactive:true};
-  callbacks.discardRadioactive=command.discardRadioactive===true;
+  // Ordinary crates carrying radioactive ore did not exist in older saves.
+  callbacks.discardRadioactive=command.discardRadioactive===true||level.crates.some(c=>!c.radioactive&&!c.empty&&c.ore==='R');
   callbacks.autoDrill=command.autoDrill===true;
   if(command.pipeOff){
    const point={x:s.x+command.args[0],y:s.y+command.args[1]};

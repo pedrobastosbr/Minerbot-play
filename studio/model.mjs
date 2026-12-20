@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=b8ac3b9cb3c8';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=15e23196b8a9';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -155,19 +155,29 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(cmd.value==='none')delete node.props.receiver;
    else node.props.receiver=cmd.value;
   }else if(cmd.type==='crate'){
-   const special=next.profile===V100_PROFILE&&cmd.ore==='radioactive';
-   if(node?.type!=='crate'||(!special&&!['empty','bronze','silver','gold'].includes(cmd.ore)))return fail('Conteúdo da caixa inválido.');
-   if(special)Object.assign(node.props,{radioactive:true,sockets:['bar',null,'bar',null],magnets:[],mobility:'official'});
-   else if(node.props.radioactive){delete node.props.radioactive;node.props.sockets=defaultV100Props('crate').sockets;}
-   if(special||cmd.ore==='empty'){if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);node.props.cargo=null;}
+   const allowed=next.profile===V100_PROFILE?minerals:['bronze','silver','gold'];
+   if(node?.type!=='crate'||(cmd.ore!=='empty'&&!allowed.includes(cmd.ore)))return fail('Conteúdo da caixa inválido.');
+   if(cmd.ore==='empty'){if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);node.props.cargo=null;}
    else{node.props.cargo??={deliveryId:allocate(next,'delivery'),ore:cmd.ore};node.props.cargo.ore=cmd.ore;
     const delivery=node.props.cargo.deliveryId;
-    if(!setDeliveryGoal(next,p,delivery,cmd.goalId))return fail('Objetivo não encontrado.');
+    const inert=cmd.ore==='radioactive'&&!node.props.radioactive;
+    if(!setDeliveryGoal(next,p,delivery,inert?'none':cmd.goalId))return fail('Objetivo não encontrado.');
    }
   }else if(cmd.type==='crate-finish'){
-   if(node?.type!=='crate'||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>11)return fail('Acabamento inválido.');
-   if(cmd.value===0)delete node.props.finish;
-   else node.props.finish=cmd.value;
+   if(node?.type!=='crate')return fail('Selecione uma caixa.');
+   if(next.profile===V100_PROFILE&&cmd.value==='radioactive'){
+    delete node.props.finish;
+    Object.assign(node.props,{radioactive:true,sockets:['bar',null,'bar',null],magnets:[],mobility:'official'});
+   }else{
+    if(!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>11)return fail('Acabamento inválido.');
+    if(node.props.radioactive){
+     delete node.props.radioactive;
+     node.props.sockets=defaultV100Props('crate').sockets;
+     if(node.props.cargo?.ore==='radioactive')unlink(p,node.props.cargo.deliveryId);
+    }
+    if(cmd.value===0)delete node.props.finish;
+    else node.props.finish=cmd.value;
+   }
   }else if(cmd.type==='crate-socket'){
    if(next.profile!==V100_PROFILE||node?.type!=='crate'||node.props.radioactive||!['none','bar','ball','spike','magnetic'].includes(cmd.value))return fail('Encaixe inválido.');
    if(cmd.side!==null&&(!Number.isInteger(cmd.side)||cmd.side<0||cmd.side>3))return fail('Face da caixa inválida.');
@@ -230,12 +240,12 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(next.profile!==V100_PROFILE||!p||!['dark','requiresMagneticDelivery'].includes(cmd.key)||typeof cmd.value!=='boolean')return fail('Ambiente inválido.');p.environment??={dark:false,requiresMagneticDelivery:false};p.environment[cmd.key]=cmd.value;
   }else return fail('Comando de edição desconhecido.');
   if(next.profile===V100_PROFILE&&p?.components.some(c=>c.type==='charger'&&c.props.receiver)){
-   const occupied=new Set(p.components.filter(c=>!VEGETATION_TYPES.includes(c.type)).map(c=>c.at.x+','+c.at.y));
+   const occupied=new Set(p.components.filter(c=>c.type!=='crate'&&!VEGETATION_TYPES.includes(c.type)).map(c=>c.at.x+','+c.at.y));
    for(const c of p.components){
     const at=receiverAt(c);
     if(!at)continue;
     const key=at.x+','+at.y;
-    if(at.x<0||at.x>=6||at.y<0||at.y>=11||occupied.has(key))return fail('Reserve uma casa livre para a entrada da estação.');
+    if(at.x<0||at.x>=6||at.y<0||at.y>=11||occupied.has(key))return fail('A placa precisa de uma casa livre ou com uma caixa.');
     occupied.add(key);
    }
   }

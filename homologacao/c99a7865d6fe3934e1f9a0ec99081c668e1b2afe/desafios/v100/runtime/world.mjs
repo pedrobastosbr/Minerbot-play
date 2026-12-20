@@ -397,7 +397,7 @@ function collectOre(level,cart){
  cart.deliveryId=deposit.deliveryId??cart.id;
  cart.ore=deposit.ore;
  cart.value=deposit.ore==='R'?0:ORES[deposit.ore].value;
- if(deposit.ore==='R')cart.energy=5;
+ if(cart.radioactive&&deposit.ore==='R')cart.energy=5;
  cart.empty=false;
  level.looseOre=level.looseOre.filter(p=>p!==deposit);
 }
@@ -472,7 +472,7 @@ function disconnectCrate(level,cart){
 }
 
 export const LOADED_CRATE_ORE_BLOCK='Minério no caminho: somente uma caixa vazia pode coletá-lo.';
-function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre){
+function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo){
  const level=current(s);
  for(const cart of cargo){
   const busy=crateBusy?.(cart);
@@ -484,7 +484,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre){
     ||[level.exit,level.shop].some(point=>sameCell(point,target))){
    return 'Sem espaço para o carrinho.';
   }
-  const obstruction=mineralObstruction(level,cart,target,sameCell);
+  const obstruction=mineralObstruction(level,cart,target,sameCell,legacyCargo);
   if(obstruction)return obstruction;
   if(blockLoadedOre&&!cart.empty&&level.looseOre?.some(ore=>sameCell(ore,target)))return LOADED_CRATE_ORE_BLOCK;
  }
@@ -759,7 +759,7 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true}={}){
+export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
@@ -838,7 +838,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  }
  let shipment=null;
  if(moving){
-  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre);
+  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre,legacyCargo);
   if(failure){
    // An ore-blocked attempt is not recorded in the replay, so undo any automatic attachment.
    if(failure===LOADED_CRATE_ORE_BLOCK&&typeof undoMagnet==='function')undoMagnet();
@@ -872,7 +872,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  settleBattery(s);
  if(s.over)return 'Último LED apagado.';
  if(atExit)return crossMineExit(s,onToolBreak);
- const waste=discardRadioactive&&cargo&&level.crates.find(c=>c.radioactive&&!c.empty&&cargo.has(c)&&sameCell(c,level.collector));
+ const waste=discardRadioactive&&cargo&&level.crates.find(c=>c.ore==='R'&&!c.empty&&cargo.has(c)&&sameCell(c,level.collector));
  if(waste)for(const member of connectedCrates(level,waste))releaseCart(s,member,onToolBreak);
  const disposal=waste?discardEnergy(waste,level):'';
  const message=processStations(s,cargo,onToolBreak)+disposal;

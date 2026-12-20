@@ -42,7 +42,7 @@ export function validateV100Campaign(source){
    for(const k of ['dark','requiresMagneticDelivery'])if(typeof p.environment[k]!=='boolean')add('VALUE_UNSUPPORTED',path+'/environment/'+k,'Use verdadeiro ou falso.');
   }
   if(!Array.isArray(p.components)||p.components.length>66||!Array.isArray(p.objectives)||p.objectives.length>66){add('ARRAY_LIMIT',path,'Limite de componentes ou objetivos.');continue;}
-  const cells=new Set(),deliveries=new Set();
+  const cells=new Map(),plates=new Set(),deliveries=new Set();
   for(const [j,c]of p.components.entries()){
    const cp=path+'/components/'+j,here={...ctx,componentId:c?.id,cell:c?.at};if(!record(c,['id','type','at','props'],cp))continue;id(c.id,cp+'/id',here);one(c.type,V100_TYPES,cp+'/type');
    if(record(c.at,['x','y'],cp+'/at')){
@@ -51,8 +51,8 @@ export function validateV100Campaign(source){
     }else{
      integer(c.at.x,0,5,cp+'/at/x');integer(c.at.y,0,10,cp+'/at/y');
      const key=c.at.x+','+c.at.y;
-     if(cells.has(key))add('CELL_OCCUPIED',cp+'/at','Dois componentes na mesma célula.',here);
-     cells.add(key);
+     if(cells.has(key)||(c.type!=='crate'&&plates.has(key)))add('CELL_OCCUPIED',cp+'/at','Dois componentes na mesma célula.',here);
+     cells.set(key,c.type);
     }
    }
    const fields=pipeTypes.includes(c.type)?['turns']:VEGETATION_TYPES.includes(c.type)?[]:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='ore'?['rock']:c.type==='charger'?['receiver']:c.type==='crate'?['finish','radioactive']:c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:ROCK_TYPES.includes(c.type)?['rotation','material']:VEGETATION_TYPES.includes(c.type)?['layer']:c.type==='rupture'?['power','interval']:[]))continue;
@@ -60,7 +60,7 @@ export function validateV100Campaign(source){
    if(VEGETATION_TYPES.includes(c.type)&&props.layer!==undefined)one(props.layer,['below','above'],cp+'/props/layer');
    if(c.type==='entry'||c.type==='shop'&&props.facing!==undefined)one(props.facing,FACING,cp+'/props/facing');
    if(c.type==='exit'){if(!Array.isArray(props.objectiveIds)||props.objectiveIds.length>66)add('EXIT_OBJECTIVES_INVALID',cp+'/props/objectiveIds','Objetivos inválidos.',here);if(!plain(props.destination))add('PHASE_DESTINATION_INVALID',cp+'/props/destination','Destino inválido.',here);else{const target=i+1<source.phases.length?source.phases[i+1]?.id:null;if(target?props.destination.kind!=='phase'||props.destination.phaseId!==target:props.destination.kind!=='complete')add('PHASE_DESTINATION_INVALID',cp+'/props/destination','A saída acompanha a ordem das fases.',here);}}
-   if(c.type==='crate'){if(props.finish!==undefined)integer(props.finish,0,11,cp+'/props/finish');one(props.mobility,['official','push-only'],cp+'/props/mobility');if(props.cargo!==null&&record(props.cargo,['deliveryId','ore'],cp+'/props/cargo')){one(props.cargo.ore,Object.keys(ORE),cp+'/props/cargo/ore');ref(props.cargo.deliveryId);}if(!Array.isArray(props.sockets)||props.sockets.length!==4||props.sockets.some(x=>![null,'bar','ball','spike'].includes(x)))add('VALUE_UNSUPPORTED',cp+'/props/sockets','Configure os quatro encaixes.');if(!Array.isArray(props.magnets)||props.magnets.length>4||new Set(props.magnets).size!==props.magnets.length||props.magnets.some(x=>!Number.isInteger(x)||x<0||x>3))add('VALUE_UNSUPPORTED',cp+'/props/magnets','Lados magnéticos inválidos.');}
+   if(c.type==='crate'){if(props.finish!==undefined)integer(props.finish,0,11,cp+'/props/finish');one(props.mobility,['official','push-only'],cp+'/props/mobility');if(props.cargo!==null&&record(props.cargo,['deliveryId','ore'],cp+'/props/cargo')){one(props.cargo.ore,minerals,cp+'/props/cargo/ore');ref(props.cargo.deliveryId);}if(!Array.isArray(props.sockets)||props.sockets.length!==4||props.sockets.some(x=>![null,'bar','ball','spike'].includes(x)))add('VALUE_UNSUPPORTED',cp+'/props/sockets','Configure os quatro encaixes.');if(!Array.isArray(props.magnets)||props.magnets.length>4||new Set(props.magnets).size!==props.magnets.length||props.magnets.some(x=>!Number.isInteger(x)||x<0||x>3))add('VALUE_UNSUPPORTED',cp+'/props/magnets','Lados magnéticos inválidos.');}
    if(c.type==='ore'){if(props.rock!==undefined)one(props.rock,[true],cp+'/props/rock');one(props.ore,minerals,cp+'/props/ore');ref(props.deliveryId);}
    if(c.type==='rupture'){
     if(props.power!==undefined)one(props.power,pipePowerModes,cp+'/props/power');
@@ -70,13 +70,13 @@ export function validateV100Campaign(source){
    if(ROCK_TYPES.includes(c.type)&&props.material!==undefined)one(props.material,[terrain[c.type]],cp+'/props/material');
    if(c.type==='crate'&&props.radioactive!==undefined){
     one(props.radioactive,[true],cp+'/props/radioactive');
-    if(props.cargo!==null||props.sockets.filter(Boolean).length!==2||props.magnets.length)add('VALUE_UNSUPPORTED',cp+'/props','A caixa radioativa começa vazia com dois encaixes.',here);
+    if(props.sockets.filter(Boolean).length!==2||props.magnets.length)add('VALUE_UNSUPPORTED',cp+'/props','A caixa radioativa precisa de dois encaixes.',here);
    }
    if(c.type==='charger'&&props.receiver!==undefined){
     one(props.receiver,FACING,cp+'/props/receiver');
     const {x,y}=receiverAt(c),key=x+','+y;
-    if(x<0||x>5||y<0||y>10||cells.has(key))add('CELL_OCCUPIED',cp+'/props/receiver','Reserve uma casa livre para a entrada da estação.',here);
-    cells.add(key);
+    if(x<0||x>5||y<0||y>10||plates.has(key)||(cells.has(key)&&cells.get(key)!=='crate'))add('CELL_OCCUPIED',cp+'/props/receiver','A placa precisa de uma casa livre ou com uma caixa.',here);
+    plates.add(key);
    }
    if(c.type==='charger')integer(props.sessions,1,4,cp+'/props/sessions');
    if(c.type==='wreck'){
@@ -91,7 +91,9 @@ export function validateV100Campaign(source){
   for(const type of ['entry','exit','collector'])if(p.components.filter(c=>c?.type===type).length!==1)add('COMPONENT_CARDINALITY',path+'/components','A fase precisa de exatamente um componente do tipo '+type+'.',ctx);
   for(const type of ['shop','dock'])if(p.components.filter(c=>c?.type===type).length>1)add('COMPONENT_CARDINALITY',path+'/components','Use no máximo um componente do tipo '+type+'.',ctx);
   const claimed=new Set();for(const [j,o]of p.objectives.entries()){const op=path+'/objectives/'+j;if(!record(o,['id','type','collectorId','deliveryIds'],op))continue;id(o.id,op+'/id',ctx);one(o.type,['delivery'],op+'/type');if(!p.components.some(c=>c.id===o.collectorId&&c.type==='collector'))add('OBJECTIVE_COLLECTOR_NOT_FOUND',op,'Coletor do objetivo não encontrado.',ctx);if(!Array.isArray(o.deliveryIds)||o.deliveryIds.length<1||o.deliveryIds.length>66){add('ARRAY_LIMIT',op,'Objetivo precisa de entregas.');continue;}for(const d of o.deliveryIds){if(!deliveries.has(d))add('OBJECTIVE_DELIVERY_NOT_FOUND',op,'Entrega não encontrada.',ctx);if(claimed.has(d))add('DELIVERY_REUSED',op,'Entrega repetida.',ctx);claimed.add(d);}}
-  if(p.components.some(c=>c.type==='ore'&&c.props.ore==='radioactive'&&claimed.has(c.props.deliveryId))&&
+  if(p.components.some(c=>c.type==='crate'&&!c.props.radioactive&&c.props.cargo?.ore==='radioactive'&&claimed.has(c.props.cargo.deliveryId)))
+   add('ENERGY_SETUP',path+'/components','Uma caixa comum não fornece energia para o objetivo.',ctx);
+  if(p.components.some(c=>{const cargo=c.type==='ore'?c.props:c.props.cargo;return cargo?.ore==='radioactive'&&claimed.has(cargo.deliveryId);})&&
      (!p.components.some(c=>c.type==='crate'&&c.props.radioactive)||!p.components.some(c=>c.type==='charger'&&c.props.receiver))){
    add('ENERGY_SETUP',path+'/components','Para exigir radioativo, configure uma caixa especial e uma recarga com receptor.',ctx);
   }
@@ -103,7 +105,7 @@ export function validateV100Campaign(source){
 export function compileV100Campaign(source){
  const validation=validateV100Campaign(source);if(!validation.ok)return validation;
  const mineralCode={...ORE,radioactive:'R'};
- const floors=[officialBase(),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+2).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...(of('shop')[0].props.facing!==undefined?{facing:of('shop')[0].props.facing}:{})}:undefined,dock:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').filter(c=>!c.props.rock).map(c=>({...c.at,ore:mineralCode[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,...(c.props.radioactive?{radioactive:true}:{}),...(c.props.finish!==undefined?{finish:c.props.finish}:{}),ore:ORE[c.props.cargo?.ore??'bronze'],value:c.props.cargo?{bronze:15,silver:25,gold:40}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
+ const floors=[officialBase(),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+2).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...(of('shop')[0].props.facing!==undefined?{facing:of('shop')[0].props.facing}:{})}:undefined,dock:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').filter(c=>!c.props.rock).map(c=>({...c.at,ore:mineralCode[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,...(c.props.radioactive?{radioactive:true}:{}),...(c.props.finish!==undefined?{finish:c.props.finish}:{}),ore:mineralCode[c.props.cargo?.ore??'bronze'],...(c.props.radioactive&&c.props.cargo?.ore==='radioactive'?{energy:5}:{}),value:c.props.cargo?{bronze:15,silver:25,gold:40,radioactive:0}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
   for(const c of p.components.filter(c=>ROCK_TYPES.includes(c.type)&&c.props.material)){
    const same=q=>q.x===c.at.x&&q.y===c.at.y;
    f.walls.find(same).ore=c.type==='wall'?'obsidian':'gravel';

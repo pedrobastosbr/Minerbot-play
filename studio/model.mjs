@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=350ab101ea15';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c595e8d61d8f';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -31,7 +31,27 @@ function allIds(source) {
  return ids;
 }
 function allocate(source,prefix){const ids=allIds(source);let n=1;while(ids.has(prefix+'-'+n))n++;return prefix+'-'+n;}
-function connectExits(source){source.phases.forEach((p,i)=>{for(const c of p.components.filter(c=>c.type==='exit')){c.props.destination=i+1<source.phases.length?{kind:'phase',phaseId:source.phases[i+1].id}:{kind:'complete'};c.props.objectiveIds=p.objectives.map(o=>o.id);}});}
+export function portalSettings(previous,key,value){
+ const props=clone(previous);
+ if(key==='destination'){
+  if(value==='auto'){delete props.fixed;delete props.destination;}
+  else{
+   props.fixed=true;
+   props.destination=value==='complete'?{kind:'complete'}:{kind:'phase',phaseId:value.slice(6)};
+  }
+ }else if(key==='activation'){
+  delete props.selected;
+  if(value==='all')delete props.activation;
+  else props.activation=value;
+  if(value==='selected')props.selected=[];
+ }else if(key==='selected')props.selected=[...value];
+ else if(['cover','module'].includes(key)){
+  if(['none','auto'].includes(value))delete props[key];
+  else props[key]=value;
+ }
+ return props;
+}
+function connectExits(source){source.phases.forEach((p,i)=>{for(const c of p.components.filter(c=>c.type==='exit')){if(!c.props.fixed)c.props.destination=i+1<source.phases.length?{kind:'phase',phaseId:source.phases[i+1].id}:{kind:'complete'};c.props.objectiveIds=p.objectives.map(o=>o.id);}});}
 function ensureGoal(source,p){let goal=p.objectives[0];if(!goal){goal={id:allocate(source,'goal'),type:'delivery',collectorId:p.components.find(c=>c.type==='collector')?.id??'missing-collector',deliveryIds:[]};p.objectives.push(goal);}return goal;}
 function setDeliveryGoal(source,phase,delivery,goalId){
  const target=goalId==='default'?ensureGoal(source,phase):phase.objectives.find(goal=>goal.id===goalId);
@@ -90,7 +110,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const ids=[p.id,...p.components.map(c=>c.id),...p.objectives.map(o=>o.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.components.filter(c=>c.type==='ore').map(c=>c.props.deliveryId)],used=allIds(next),map=new Map();
    for(const id of ids){let n=1;while(used.has('copy-'+n))n++;const value='copy-'+n;used.add(value);map.set(id,value);}
    const copy=clone(p);copy.id=map.get(p.id);
-   for(const c of copy.components){c.id=map.get(c.id);if(c.props.cargo)c.props.cargo.deliveryId=map.get(c.props.cargo.deliveryId);if(c.type==='ore')c.props.deliveryId=map.get(c.props.deliveryId);if(c.type==='exit')c.props.objectiveIds=c.props.objectiveIds.map(id=>map.get(id)??id);}
+   for(const c of copy.components){c.id=map.get(c.id);if(c.props.cargo)c.props.cargo.deliveryId=map.get(c.props.cargo.deliveryId);if(c.type==='ore')c.props.deliveryId=map.get(c.props.deliveryId);if(c.props.selected)c.props.selected=c.props.selected.map(id=>map.get(id));if(c.type==='exit')c.props.objectiveIds=c.props.objectiveIds.map(id=>map.get(id)??id);}
    for(const o of copy.objectives){o.id=map.get(o.id);o.collectorId=map.get(o.collectorId)??o.collectorId;o.deliveryIds=o.deliveryIds.map(id=>map.get(id)??id);}
    copy.name=([...p.name].slice(0,70).join('')+' · cópia');next.phases.splice(next.phases.indexOf(p)+1,0,copy);
   }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');next.phases.splice(next.phases.indexOf(p),1);
@@ -104,11 +124,24 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if([cmd.rock,cmd.required].some(flag=>flag!==undefined&&(cmd.componentType!=='ore'||typeof flag!=='boolean')))return fail('Configuração de minério inválida.');
    if(cmd.ore!==undefined&&(cmd.componentType!=='ore'||!minerals.includes(cmd.ore)))return fail('Minério indisponível.');
    if(cmd.toolType!==undefined&&(next.profile!==V100_PROFILE||cmd.componentType!=='tool'||!V100_TOOLS.includes(cmd.toolType)))return fail('Ferramenta indisponível.');
-   const existing=['entry','exit','collector'].includes(cmd.componentType)?p.components.find(c=>c.type===cmd.componentType):null;
+   const unique=['entry','collector'].includes(cmd.componentType)||cmd.componentType==='exit'&&next.profile!==V100_PROFILE;
+   const existing=unique?p.components.find(c=>c.type===cmd.componentType):null;
    if(!canPosition(cmd.componentType,existing?.id))return fail('Escolha uma célula livre na grade.');
    if(existing)existing.at={x:cmd.x,y:cmd.y};else{
     if(p.components.length>=66)return fail('Limite de componentes da fase atingido.');
     const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:null},wall:{},charger:{sessions:1}}[type];
+    if(type==='exit'&&next.profile===V100_PROFILE){
+     const exits=p.components.filter(c=>c.type==='exit');
+     if(cmd.portal){
+      if(cmd.portal.fixed&&!cmd.portal.destination||cmd.portal.selected!==undefined&&!Array.isArray(cmd.portal.selected))return fail('Configuração de portal inválida.');
+      Object.assign(props,clone(cmd.portal));
+     }
+     else if(exits.some(c=>!c.props.fixed)){
+      const target=next.phases.find(q=>q!==p&&!exits.some(c=>c.props.destination.phaseId===q.id));
+      props.fixed=true;
+      if(target)props.destination={kind:'phase',phaseId:target.id};
+     }
+    }
     if(type==='charger'){
      if(cmd.sessions!==undefined){
       if(!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>maxSessions)return fail(`Use de 1 a ${maxSessions} sessões.`);
@@ -149,7 +182,20 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   }else if(cmd.type==='move'){
    if(!node||!canPosition(node.type,node.id))return fail('Escolha uma célula livre na grade.');node.at={x:cmd.x,y:cmd.y};
   }else if(cmd.type==='remove'){
-   if(!node)return fail('Selecione um componente.');if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);if(node.type==='ore')unlink(p,node.props.deliveryId);p.components=p.components.filter(c=>c!==node);
+   if(!node)return fail('Selecione um componente.');
+   if(next.profile===V100_PROFILE&&(node.type==='entry'||node.type==='exit'&&p.components.filter(c=>c.type==='exit').length===1))return fail('Mantenha a entrada e pelo menos uma saída.');
+   if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);
+   if(node.type==='ore')unlink(p,node.props.deliveryId);
+   p.components=p.components.filter(c=>c!==node);
+  }else if(cmd.type==='portal'){
+   if(next.profile!==V100_PROFILE||!['entry','exit'].includes(node?.type))return fail('Selecione um portal.');
+   if(!['module','destination','activation','cover','selected'].includes(cmd.key))return fail('Propriedade de portal inválida.');
+   if(cmd.key==='selected'?(!Array.isArray(cmd.value)||cmd.value.length>66||node.props.activation!=='selected'):typeof cmd.value!=='string')return fail('Valor de portal inválido.');
+   if(cmd.key==='module'){
+    if(cmd.value==='auto')delete node.props.module;
+    else node.props.module=cmd.value;
+   }else if(node.type!=='exit')return fail('Selecione uma saída.');
+   else node.props=portalSettings(node.props,cmd.key,cmd.value);
   }else if(cmd.type==='material'){
    if(next.profile!==V100_PROFILE||!node||!['ore',...ROCK_TYPES].includes(node.type))return fail('Selecione uma rocha.');
    if(minerals.includes(cmd.value)){
@@ -272,6 +318,20 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    }
   }
   connectExits(next);
+  if(next.profile===V100_PROFILE){
+   for(const phase of next.phases){
+    const exits=phase.components.filter(c=>c.type==='exit');
+    if(exits.filter(c=>!c.props.fixed).length>1)return fail('Já existe uma saída automática nesta fase.');
+    if(exits.filter(c=>c.props.destination.kind==='complete').length>1)return fail('Só é permitido um EXIT. Na última fase, o automático já é EXIT.');
+    for(const {props} of exits){
+     const d=props.destination;
+     if(!d||!['phase','complete'].includes(d.kind))return fail('Destino inválido.');
+     if(d.kind==='phase'&&!next.phases.some(q=>q!==phase&&q.id===d.phaseId))return fail('Escolha outra fase existente. Revise os portais que apontam para esta fase.');
+     if(props.selected?.some(id=>!phase.objectives.some(o=>o.deliveryIds.includes(id))))return fail('Revise a saída vinculada a esse objetivo antes de removê-lo.');
+    }
+   }
+   if((cmd.type==='portal'||cmd.portal)&&!validDraft(next,validate))return fail('Configuração de portal inválida.');
+  }
   const result=commit(next);return result.ok&&affectedId?{...result,componentId:affectedId}:result;
  }
  return Object.freeze({

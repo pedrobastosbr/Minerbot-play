@@ -508,9 +508,9 @@ function planCargoTransfer(s,cargo,dx,dy){
   const targetState={...s,floor:destination};
   if(!receiver||blocked(targetState,receiver.x,receiver.y))return {error:'Portal de chegada ocupado.'};
   const reserved=[arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
-    DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
-  // Arrival preference is relative to the movement: forward, right, left, back.
-  const directions=[[dx,dy],[-dy,dx],[dy,-dx],[-dx,-dy]];
+    DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.gravel??[]),...(arrival.looseOre??[])];
+  // Start at twelve o'clock and skip unavailable cells clockwise.
+  const directions=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
   const landing=directions.map(([x,y])=>({x:receiver.x+x,y:receiver.y+y})).find(p=>
     !blocked(targetState,p.x,p.y)&&!reserved.some(q=>sameCell(q,p)));
   if(!landing)return {error:'Sem espaço livre ao lado do portal de chegada.'};

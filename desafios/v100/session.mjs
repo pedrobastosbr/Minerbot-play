@@ -1,4 +1,4 @@
-import * as world from './runtime/world.mjs?v=loaded-ore';
+import * as world from './runtime/world.mjs?v=phase-portals';
 import {MAX_ENERGY} from './runtime/battery.mjs';
 import {configureAuthoringLevels} from './runtime/campaign.mjs?v=19';
 import {compileV100Campaign,V100_PROFILE,V100_TOOLS} from './authoring.mjs';
@@ -8,10 +8,11 @@ export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
 const arity={supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','timedSupply'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','timedSupply','clockwise'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
+ if(Object.hasOwn(command,'clockwise')&&(command.type!=='step'||command.clockwise!==true))return false;
  if(Object.hasOwn(command,'mixedCargo')&&(command.type!=='step'||command.mixedCargo!==true))return false;
  if(Object.hasOwn(command,'discardRadioactive')&&(command.type!=='step'||command.discardRadioactive!==true))return false;
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
@@ -84,11 +85,14 @@ export function commandV100Session(runtime,command,callbacks={}){
  }
  let stepCost=1;
  callbacks={...callbacks,legacyMagnet:!c.powered&&!upgrade,onStepCost:cost=>{stepCost=cost;}};
- configureAuthoringLevels(c.blueprints);const s=c.state,before=command.type==='step'&&s.floor===s.floors.length-1&&world.sameCell({x:s.x+command.args[0],y:s.y+command.args[1]},world.current(s).exit)?clone(s):null;
+ configureAuthoringLevels(c.blueprints);const s=c.state,before=command.type==='step'&&world.sameCell({x:s.x+command.args[0],y:s.y+command.args[1]},world.current(s).exit)?clone(s):null;
  const busy=new Set(command.busyCrates??[]),liveBusy=callbacks.crateBusy;callbacks={...callbacks,crateBusy:cart=>{const result=liveBusy?liveBusy(cart):busy.has(cart.id)?'A caixa ainda está em animação.':null;if(result)busy.add(cart.id);return result;}};
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
   const level=world.current(s);
+  // Only older sequential campaigns ever used the four relative landing cells.
+  if(!callbacks.replay&&!level.portals&&level.crates.length)command={...command,clockwise:true};
+  callbacks.legacyLanding=callbacks.replay&&!command.clockwise&&!level.portals;
   // Old recordings include failed pushes onto incompatible minerals.
   if(!callbacks.replay&&level.looseOre?.length&&(level.crates.some(c=>c.radioactive)||level.looseOre.some(o=>o.ore==='R')))
    command={...command,mixedCargo:true};

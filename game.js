@@ -1,7 +1,7 @@
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=50';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=51';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -649,6 +649,7 @@ function updateTransition(time) {
     return {
       x:departing ? transition.before.x+(transition.portal.x-transition.before.x)*approach : state.x,
       y:departing ? transition.before.y+(transition.portal.y-transition.before.y)*approach : state.y,
+      energyCenter:departing?transition.portal:state,
       scale:1, alpha:1, fade:0, dissolve, elapsed, departing,
       beam:departing ? liftEase(elapsed,180,300) : 1-liftEase(elapsed,1050,300),
     };
@@ -1652,6 +1653,23 @@ function drawPortalLabel(point,destination){
   ctx.restore();
 }
 
+// Coordinates relative to the landing pad, in network-dock-v1 pixels.
+function drawPhasePortalLed(time,opening){
+  const step=time/350;
+  const x=214+24*(Math.floor(step)%3),y=-48;
+  ctx.save();
+  ctx.globalAlpha=opening*(.8+.2*Math.sin(Math.PI*(step%1)));
+  const halo=ctx.createRadialGradient(x,y,4,x,y,21);
+  halo.addColorStop(0,'#59faff');
+  halo.addColorStop(.28,'#00cfffad');
+  halo.addColorStop(1,'#008bff00');
+  ctx.fillStyle=halo;
+  ctx.fillRect(x-21,y-21,42,42);
+  ctx.fillStyle='#bcffff';
+  ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
 function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   const x=boardX(point.x),y=boardY(point.y);
   ctx.save();
@@ -1670,12 +1688,23 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     ctx.save();
     ctx.translate(x+tile*.5,y+tile*.5);ctx.rotate(angle);ctx.scale(tile/460,tile/460);
     ctx.drawImage(art,-200,-204,512,412);
+    if(opening>0&&Number.isInteger(destination))drawPhasePortalLed(performance.now(),opening);
     ctx.restore();
   }else drawStation(point,2,'#91b8b0');
   if(opening>0){
-    const time=performance.now(),pulse=.7+.3*Math.sin(time/600),active=opening*pulse;
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(tile*.62,tile*.62);
+    const time=performance.now(),phasePortal=Number.isInteger(destination);
+    const pulse=phasePortal?.72+.28*Math.sin(time/340):.7+.3*Math.sin(time/600);
+    const active=opening*pulse;
+    const scale=tile*(phasePortal?.69+.045*pulse:.62);
+    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(scale,scale);
     ctx.globalCompositeOperation='lighter';
+    if(phasePortal){
+      const halo=ctx.createRadialGradient(0,0,.18,0,0,.51);
+      halo.addColorStop(0,'rgba(0,160,255,0)');
+      halo.addColorStop(.45,`rgba(16,169,255,${active*.62})`);
+      halo.addColorStop(1,'rgba(0,122,255,0)');
+      ctx.fillStyle=halo;ctx.fillRect(-.51,-.51,1.02,1.02);
+    }
     const glow=ctx.createRadialGradient(0,0,.02,0,0,.37);
     glow.addColorStop(0,`rgba(161,247,255,${active*.48})`);
     glow.addColorStop(.65,`rgba(37,160,205,${active*.33})`);
@@ -1724,7 +1753,9 @@ function clipTransportBody(dissolve) {
 function drawTransportEnergy(transit,time,foreground=false) {
   if(transit?.dissolve===undefined)return;
   const {dissolve,beam,departing}=transit;
-  const x=boardX(transit.x)+tile*.5,y=boardY(transit.y)+tile*.5;
+  // The beam starts before the robot has finished stepping onto the pad.
+  const center=transit.energyCenter??transit;
+  const x=boardX(center.x)+tile*.5,y=boardY(center.y)+tile*.5;
   ctx.save();ctx.translate(x,y);ctx.scale(tile,tile);
   ctx.globalCompositeOperation='lighter';
   if(!foreground){

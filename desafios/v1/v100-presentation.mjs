@@ -1,3 +1,4 @@
+import {drawPhasePortal} from './phase-portal.mjs';
 import {drawSingleCharger} from './charger.mjs';
 import {layer,plateFor} from './mc07.mjs?v=1';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
@@ -229,37 +230,21 @@ function drawPortalLabel(point,destination){
   ctx.restore();
 }
 
-function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
-  const x=boardX(point.x),y=boardY(point.y);
-  ctx.save();
-  ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(1.08,1.08);
-  ctx.translate(-x-tile*.5,-y-tile*.5);
-  drawStation(point,2,up?'#94c4b0':'#d8b464');
-  for(let corner=0;corner<4;corner++)drawLampState(point,corner,opening);
-  // Keep the industrial base, with the original rotating blue field above it.
-  if(opening>0){
-    const time=performance.now(),pulse=.7+.3*Math.sin(time/600),active=opening*pulse;
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(tile*.8,tile*.8);
-    ctx.globalCompositeOperation='lighter';
-    const glow=ctx.createRadialGradient(0,0,.02,0,0,.37);
-    glow.addColorStop(0,`rgba(161,247,255,${active*.48})`);
-    glow.addColorStop(.65,`rgba(37,160,205,${active*.33})`);
-    glow.addColorStop(1,'rgba(26,125,184,0)');
-    ctx.fillStyle=glow;ctx.fillRect(-.38,-.38,.76,.76);
-    ctx.shadowColor='#69e9ff';ctx.shadowBlur=tile*active*.12;
-    for(const radius of [.24,.34]){
-      ctx.strokeStyle=`rgba(121,232,255,${opening*(.2+pulse*.7)})`;
-      ctx.lineWidth=radius===.34?.025:.012;
-      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
-    }
-    ctx.strokeStyle=`rgba(205,253,255,${active})`;ctx.lineWidth=.018;
-    for(let i=0;i<3;i++){
-      const angle=time/1400*(up?-1:1)+i*Math.PI*2/3;
-      ctx.beginPath();ctx.arc(0,0,.29,angle,angle+.52);ctx.stroke();
-    }
-  }
-  ctx.restore();
+function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2,side=point.module,column=point.x){
+  drawPhasePortal(ctx,networkDockImage,boardX(point.x),boardY(point.y),tile,up,opening,side,column,performance.now());
   drawPortalLabel(point,destination);
+}
+
+function drawPortalPreview(point,destination){
+  ctx.save();
+  const side=componentOptions.module,column=componentOptions.at?.x;
+  // Leave room for the extension without rotating the destination label.
+  const angle=({north:-Math.PI/2,east:0,south:Math.PI/2,west:Math.PI})[side]??(column===5?Math.PI:0);
+  ctx.translate(tile*(.5-.095*Math.cos(angle)),tile*(.5-.095*Math.sin(angle)));
+  ctx.scale(.87,.87);
+  ctx.translate(-tile/2,-tile/2);
+  drawHatch(point,component==='entry',componentOptions.open?1:0,destination,side,column);
+  ctx.restore();
 }
 
 function transportNoise(index) {
@@ -795,7 +780,7 @@ function drawReserveBerths(){
  function paint(time){request=null;if(disposed||!state||document.hidden)return;if(reduced.matches)time=0;paintTime=time;const dt=Math.min(Math.max(0,(time-lastTime)/1000),.1);lastTime=time;const ease=1-Math.exp(-22*dt),t=transit(time),level=state.floors[state.floor];
   const w=board.clientWidth,h=board.clientHeight;if(!w||!h)return;width=w;height=h;tile=Math.min(w/6,h/11);cellWidth=w/6;cellHeight=h/11;sceneDpr=Math.min(2,win.devicePixelRatio||1);if(canvas.width!==Math.round(w*sceneDpr)||canvas.height!==Math.round(h*sceneDpr)){canvas.width=Math.round(w*sceneDpr);canvas.height=Math.round(h*sceneDpr);}ctx.setTransform(sceneDpr,0,0,sceneDpr,0,0);
   if(energyTransfer){const p=Math.max(0,Math.min(1,(time-energyTransfer.started-250)/(energyTransfer.duration-250)));energyTransfer.displayMoves=energyTransfer.startMoves-Math.floor(energyTransfer.count*p);const received=Math.floor(energyTransfer.count*p);if(received>(energyTransfer.received??0))playChargeTick(p);energyTransfer.received=received;if(p===1){playSound('chargeFull');energyTransfer=null;}}
-  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(component==='entry'||component==='exit'){const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawHatch(point,component==='entry',componentOptions.open?1:0,destination);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??5);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
+  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(component==='entry'||component==='exit'){const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawPortalPreview(point,destination);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??5);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
   if(!component)updateSoundscape({powered:!paused&&!state.over&&!state.completed&&!transition,moving:!paused&&Math.hypot(state.x-visual.x,state.y-visual.y)>.07,charge:!paused&&energyTransfer?Math.max(0,Math.min(1,(time-energyTransfer.started)/energyTransfer.duration)):null,reservePulse:!paused&&!state.over&&batteryLevel(state.moves).onReserve?reserveAlertPulse(time):null});
   visual.x+=(state.x-visual.x)*ease;visual.y+=(state.y-visual.y)*ease;const delta=((state.turns-visual.turns+6)%4)-2;visual.turns+=delta*ease;
   updateRobotTracks(t,dt);terrain();environment(time);

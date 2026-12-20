@@ -1,14 +1,15 @@
+import {drawPhasePortal} from '../v1/phase-portal.mjs';
 import {drawSingleCharger} from '../v1/charger.mjs';
 import {CRUSH,crush,gravelTexture} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
-import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=timed-supply';
+import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=phase-portals';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=timed-supply';
+import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -154,6 +155,11 @@ function mineralPiece(p,loose,scale=1,opacity=1){
   ctx.save();
   ctx.translate(boardX(p.x)+tile*.5,boardY(p.y)+tile*.5);
   ctx.save();
+  // Keep the destination legible when a covering rock leaves grains on the pad.
+  if(loose&&current(state).portals?.some(q=>sameCell(q,p))){
+    ctx.translate(-tile*.28,tile*.28);
+    ctx.scale(.45,.45);
+  }
   ctx.globalAlpha=opacity*amount;
   ctx.shadowColor='#080401e0';ctx.shadowOffsetY=tile*.047;ctx.shadowBlur=tile*.055;
   if(loose&&p.ore==='gravel'){
@@ -599,6 +605,7 @@ function updateTransition(time) {
     return {
       x:departing ? transition.before.x+(transition.portal.x-transition.before.x)*approach : state.x,
       y:departing ? transition.before.y+(transition.portal.y-transition.before.y)*approach : state.y,
+      energyCenter:departing?transition.portal:state,
       scale:1, alpha:1, fade:0, dissolve, elapsed, departing,
       beam:departing ? liftEase(elapsed,180,300) : 1-liftEase(elapsed,1050,300),
     };
@@ -652,7 +659,7 @@ function move(dx,dy){
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
-  const changingRoom = sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
+  const changingRoom = current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'){
     // A blocked attempt keeps the session alive; cancel only after moving off.
     updateEnergyTransfer(performance.now());
@@ -1242,7 +1249,7 @@ function renderCampaignGuide(){
       `Fases ${phases(level=>level.hazards.length)} — entrar em pisos eletrificados custa pelo menos 2 LEDs.`,
       `Fases ${phases(level=>level.required.length>1)} — duas entregas por fase.`,
       `Fases ${phases(level=>level.fragile?.length)} — rochas frágeis removíveis com o perfurador.`,
-      `Fase ${phases(level=>level.exit)} — as entregas abrem a porta que conclui este desafio.`,
+      `Fase ${phases(level=>level.exit)} — o portal EXIT conclui o desafio.`,
     ]],
   ];
   const content=document.querySelector('#campaign-guide-content');
@@ -1446,8 +1453,16 @@ function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
   if (hasLift(state)) drawDock(time);
-  if (hasUpHatch(state)) drawHatch(level.up,true,1);
-  if (hasDownHatch(state)) {
+  if (hasUpHatch(state)){
+    const back=returnPortal(state);
+    drawHatch(level.up,true,back?1:0,back?back.floor+1:0,level.entryModule);
+  }
+  if(level.portals){
+    for(const portal of level.portals){
+      if(level.walls.some(w=>sameCell(w,portal)))continue;
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':portal.target+1);
+    }
+  }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
     drawHatch(level.down,false,progress);
   }
@@ -1472,7 +1487,7 @@ function drawEnvironment(time,rockAt){
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
   if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
   for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
-  if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
+  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){
@@ -1829,36 +1844,8 @@ function drawPortalLabel(point,destination){
   ctx.restore();
 }
 
-function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
-  const x=boardX(point.x),y=boardY(point.y);
-  ctx.save();
-  ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(1.08,1.08);
-  ctx.translate(-x-tile*.5,-y-tile*.5);
-  drawStation(point,2,up?'#94c4b0':'#d8b464');
-  for(let corner=0;corner<4;corner++)drawLampState(point,corner,opening);
-  // Keep the industrial base, with the original rotating blue field above it.
-  if(opening>0){
-    const time=performance.now(),pulse=.7+.3*Math.sin(time/600),active=opening*pulse;
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(tile*.8,tile*.8);
-    ctx.globalCompositeOperation='lighter';
-    const glow=ctx.createRadialGradient(0,0,.02,0,0,.37);
-    glow.addColorStop(0,`rgba(161,247,255,${active*.48})`);
-    glow.addColorStop(.65,`rgba(37,160,205,${active*.33})`);
-    glow.addColorStop(1,'rgba(26,125,184,0)');
-    ctx.fillStyle=glow;ctx.fillRect(-.38,-.38,.76,.76);
-    ctx.shadowColor='#69e9ff';ctx.shadowBlur=tile*active*.12;
-    for(const radius of [.24,.34]){
-      ctx.strokeStyle=`rgba(121,232,255,${opening*(.2+pulse*.7)})`;
-      ctx.lineWidth=radius===.34?.025:.012;
-      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
-    }
-    ctx.strokeStyle=`rgba(205,253,255,${active})`;ctx.lineWidth=.018;
-    for(let i=0;i<3;i++){
-      const angle=time/1400*(up?-1:1)+i*Math.PI*2/3;
-      ctx.beginPath();ctx.arc(0,0,.29,angle,angle+.52);ctx.stroke();
-    }
-  }
-  ctx.restore();
+function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2,side=point.module,column=point.x){
+  drawPhasePortal(ctx,networkDockImage,boardX(point.x),boardY(point.y),tile,up,opening,side,column,performance.now());
   drawPortalLabel(point,destination);
 }
 
@@ -1882,7 +1869,9 @@ function clipTransportBody(dissolve) {
 function drawTransportEnergy(transit,time,foreground=false) {
   if(transit?.dissolve===undefined)return;
   const {dissolve,beam,departing}=transit;
-  const x=boardX(transit.x)+tile*.5,y=boardY(transit.y)+tile*.5;
+  // The beam starts before the robot has finished stepping onto the pad.
+  const center=transit.energyCenter??transit;
+  const x=boardX(center.x)+tile*.5,y=boardY(center.y)+tile*.5;
   ctx.save();ctx.translate(x,y);ctx.scale(tile,tile);
   ctx.globalCompositeOperation='lighter';
   if(!foreground){

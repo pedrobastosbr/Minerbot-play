@@ -165,3 +165,13 @@ a.compact-card:focus-visible,.speedrun select:focus-visible{outline:2px solid va
   .community-layout{grid-template-columns:100%;gap:32px}
   .speedrun{border-top:1px solid #3e4a40;padding-top:24px}
 }
+
+/* Preserva o destino iluminado à direita do texto. */
+.studio-card::before{
+ background:linear-gradient(90deg,rgba(3,20,30,.76),transparent 65%),linear-gradient(0deg,#03141e,transparent 31%);
+}
+.studio-card>div:last-child{
+ max-width:59%;text-shadow:0 1px 4px #021117,0 0 8px #021117;
+}
+.studio-card>div:last-child p{font-size:13px;color:#fff}
+.studio-card>div:last-child h2{font-size:19px}

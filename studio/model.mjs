@@ -1,6 +1,6 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=dbeaf5864379';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=350ab101ea15';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -77,6 +77,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
  function execute(cmd){
   if(!cmd||typeof cmd.type!=='string')return fail('Comando de edição inválido.');
   let affectedId=null;
+  const maxSessions=chargerSessionLimit(source.profile);
   const next=clone(source),maxPhases=next.profile===V100_PROFILE?49:50,p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>!VEGETATION_TYPES.includes(c.type)&&c.id!==ignore&&c.at.x===x&&c.at.y===y);
   const canPosition=(type,ignore)=>VEGETATION_TYPES.includes(type)?isPlantPosition(cmd.x,cmd.y):free(cmd.x,cmd.y,ignore);
@@ -110,7 +111,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
     const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:null},wall:{},charger:{sessions:1}}[type];
     if(type==='charger'){
      if(cmd.sessions!==undefined){
-      if(!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');
+      if(!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>maxSessions)return fail(`Use de 1 a ${maxSessions} sessões.`);
       props.sessions=cmd.sessions;
      }
      if(cmd.initialCharges!==undefined){
@@ -219,7 +220,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(cmd.value)node.props.initialCharges=cmd.value;
    else delete node.props.initialCharges;
   }else if(cmd.type==='sessions'){
-   if(node?.type!=='charger'||!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');node.props.sessions=cmd.sessions;
+   if(node?.type!=='charger'||!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>maxSessions)return fail(`Use de 1 a ${maxSessions} sessões.`);node.props.sessions=cmd.sessions;
   }else if(cmd.type==='property'&&node?.type==='rupture'&&['power','interval'].includes(cmd.key)){
    if(!(cmd.key==='power'?pipePowerModes:pipeIntervals).includes(cmd.value))return fail('Configuração elétrica inválida.');
    if(cmd.key==='power'&&cmd.value==='on')delete node.props.power;

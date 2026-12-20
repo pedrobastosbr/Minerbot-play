@@ -3,6 +3,7 @@ import {TOOLS,toolCapacity} from './runtime/equipment.mjs';
 import {CRATE_SOCKETS} from './runtime/battery.mjs';
 import {newGame} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
+export const chargerSessionLimit=profile=>profile===V100_PROFILE?5:4;
 export const minerals=['bronze','silver','gold','radioactive'];
 export const terrain={wall:'obsidian',fragile:'gravel'};
 export function receiverAt(c){
@@ -82,7 +83,7 @@ export function validateV100Campaign(source){
     if(x<0||x>5||y<0||y>10||plates.has(key)||(cells.has(key)&&cells.get(key)!=='crate'))add('CELL_OCCUPIED',cp+'/props/receiver','A placa precisa de uma casa livre ou com uma caixa.',here);
     plates.add(key);
    }
-   if(c.type==='charger')integer(props.sessions,1,4,cp+'/props/sessions');
+   if(c.type==='charger')integer(props.sessions,1,chargerSessionLimit(source.profile),cp+'/props/sessions');
    if(c.type==='wreck'){
     integer(props.charge,0,53,cp+'/props/charge');
     if(props.model!==undefined)one(props.model,Object.keys(WRECK_MODELS),cp+'/props/model');

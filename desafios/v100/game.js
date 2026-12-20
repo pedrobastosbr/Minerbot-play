@@ -1,4 +1,4 @@
-import {drawPhasePortal} from '../v1/phase-portal.mjs';
+import {drawPhasePortal} from '../v1/phase-portal.mjs?v=2';
 import {drawSingleCharger} from '../v1/charger.mjs';
 import {CRUSH,crush,gravelTexture} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';

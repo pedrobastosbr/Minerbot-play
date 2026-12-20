@@ -23,14 +23,15 @@ export function drawPhasePortal(ctx,art,x,y,tile,up,opening,side,column,time){
   ctx.translate(x+tile*.5,y+tile*.5);
   ctx.save();
   ctx.rotate(angle);
-  ctx.scale(tile/460,tile/460);
+  // Only the square housing (390 px around the pad) sets the scale.
+  ctx.scale(tile/390,tile/390);
   ctx.drawImage(art,-200,-204,512,412);
   if(opening>0)drawPhasePortalLed(ctx,time,opening);
   ctx.restore();
   if(opening>0){
     const pulse=.72+.28*Math.sin(time/340);
     const active=opening*pulse;
-    const scale=tile*(.69+.045*pulse);
+    const scale=tile*(460/390)*(.69+.045*pulse);
     ctx.scale(scale,scale);
     ctx.globalCompositeOperation='lighter';
     {

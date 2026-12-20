@@ -473,6 +473,7 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 
 .charger-preview{display:flex;justify-content:center;align-items:center;min-height:80px}
 .charger-preview>.art-wrap{width:72px;height:72px;flex:none;display:block}
+.charger-preview.portal-preview{min-height:120px}
 .charger-preview.west{flex-direction:row-reverse}
 .charger-preview.north{flex-direction:column-reverse}
 .charger-preview.south{flex-direction:column}

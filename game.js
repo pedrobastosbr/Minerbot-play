@@ -1686,7 +1686,9 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     const angle=checkpoint?(state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0)
       :point.x===COLS-1?Math.PI:0;
     ctx.save();
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.rotate(angle);ctx.scale(tile/460,tile/460);
+    ctx.translate(x+tile*.5,y+tile*.5);ctx.rotate(angle);
+    const size=tile/(checkpoint?460:390);
+    ctx.scale(size,size);
     ctx.drawImage(art,-200,-204,512,412);
     if(opening>0&&Number.isInteger(destination))drawPhasePortalLed(performance.now(),opening);
     ctx.restore();
@@ -1695,7 +1697,7 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     const time=performance.now(),phasePortal=Number.isInteger(destination);
     const pulse=phasePortal?.72+.28*Math.sin(time/340):.7+.3*Math.sin(time/600);
     const active=opening*pulse;
-    const scale=tile*(phasePortal?.69+.045*pulse:.62);
+    const scale=tile*(phasePortal?(460/390)*(.69+.045*pulse):.62);
     ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(scale,scale);
     ctx.globalCompositeOperation='lighter';
     if(phasePortal){

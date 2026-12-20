@@ -1,4 +1,4 @@
-import {drawPhasePortal} from './phase-portal.mjs';
+import {drawPhasePortal} from './phase-portal.mjs?v=2';
 import {drawSingleCharger} from './charger.mjs';
 import {layer,plateFor} from './mc07.mjs?v=1';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
@@ -28,6 +28,13 @@ export function describeV100Event(before,after,attempt){
 export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=()=> 'Desafio concluído',component=null,componentOptions={}}={}){
  const document=board.ownerDocument,win=document.defaultView;
  const canvas=document.createElement('canvas');canvas.className='v100-canvas';canvas.setAttribute('aria-hidden','true');Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',zIndex:'10',pointerEvents:'none'});board.append(canvas);
+ // Extend the transparent drawing area, never the logical grid cell or hit target.
+ const portalPreview=component==='entry'||component==='exit';
+ const bleed=portalPreview ? .32 : 0;
+ if(portalPreview){
+  const span=(100+200*bleed)+'%';
+  Object.assign(canvas.style,{inset:(-100*bleed)+'%',width:span,height:span});
+ }
  const ctx=canvas.getContext('2d');
  let renderKey=null;let state=null,paintTime=0,lastTime=0,request=null,busyUntil=0,visual={x:0,y:0,turns:0},energyTransfer=null,transition=null,hatchOpenedAt=-Infinity,disposed=false,paused=false;
  const performance={now:()=>paintTime};
@@ -233,18 +240,6 @@ function drawPortalLabel(point,destination){
 function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2,side=point.module,column=point.x){
   drawPhasePortal(ctx,networkDockImage,boardX(point.x),boardY(point.y),tile,up,opening,side,column,performance.now());
   drawPortalLabel(point,destination);
-}
-
-function drawPortalPreview(point,destination){
-  ctx.save();
-  const side=componentOptions.module,column=componentOptions.at?.x;
-  // Leave room for the extension without rotating the destination label.
-  const angle=({north:-Math.PI/2,east:0,south:Math.PI/2,west:Math.PI})[side]??(column===5?Math.PI:0);
-  ctx.translate(tile*(.5-.095*Math.cos(angle)),tile*(.5-.095*Math.sin(angle)));
-  ctx.scale(.87,.87);
-  ctx.translate(-tile/2,-tile/2);
-  drawHatch(point,component==='entry',componentOptions.open?1:0,destination,side,column);
-  ctx.restore();
 }
 
 function transportNoise(index) {
@@ -778,9 +773,16 @@ function drawReserveBerths(){
  }
  function transit(time){if(!transition)return null;const elapsed=time-transition.started,departing=elapsed<1550,age=departing?elapsed:elapsed-1550;if(!departing&&!transition.arrived){transition.arrived=true;visual={x:transition.after.x,y:transition.after.y,turns:transition.after.turns};crateVisuals.clear();playSound('teleportIn');}if(elapsed>=2900){state=transition.after;transition=null;visual={x:state.x,y:state.y,turns:state.turns};return null;}state=departing?transition.before:transition.after;const approach=departing?liftEase(age,0,260):1;return {x:departing?transition.before.x+(transition.origin.x-transition.before.x)*approach:state.x,y:departing?transition.before.y+(transition.origin.y-transition.before.y)*approach:state.y,scale:1,alpha:1,fade:0,dissolve:departing?liftEase(age,300,1000):1-liftEase(age,180,1000),departing,beam:departing?liftEase(age,180,300):1-liftEase(age,1050,300)};}
  function paint(time){request=null;if(disposed||!state||document.hidden)return;if(reduced.matches)time=0;paintTime=time;const dt=Math.min(Math.max(0,(time-lastTime)/1000),.1);lastTime=time;const ease=1-Math.exp(-22*dt),t=transit(time),level=state.floors[state.floor];
-  const w=board.clientWidth,h=board.clientHeight;if(!w||!h)return;width=w;height=h;tile=Math.min(w/6,h/11);cellWidth=w/6;cellHeight=h/11;sceneDpr=Math.min(2,win.devicePixelRatio||1);if(canvas.width!==Math.round(w*sceneDpr)||canvas.height!==Math.round(h*sceneDpr)){canvas.width=Math.round(w*sceneDpr);canvas.height=Math.round(h*sceneDpr);}ctx.setTransform(sceneDpr,0,0,sceneDpr,0,0);
+  const w=board.clientWidth,h=board.clientHeight;if(!w||!h)return;width=w;height=h;tile=Math.min(w/6,h/11);cellWidth=w/6;cellHeight=h/11;sceneDpr=Math.min(2,win.devicePixelRatio||1);
+  const pixelWidth=Math.round(w*(1+2*bleed)*sceneDpr),pixelHeight=Math.round(h*(1+2*bleed)*sceneDpr);
+  if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}
+  ctx.setTransform(sceneDpr,0,0,sceneDpr,0,0);
+  if(portalPreview){
+   ctx.clearRect(0,0,pixelWidth/sceneDpr,pixelHeight/sceneDpr);
+   ctx.translate((pixelWidth/sceneDpr-w)/2,(pixelHeight/sceneDpr-h)/2);
+  }
   if(energyTransfer){const p=Math.max(0,Math.min(1,(time-energyTransfer.started-250)/(energyTransfer.duration-250)));energyTransfer.displayMoves=energyTransfer.startMoves-Math.floor(energyTransfer.count*p);const received=Math.floor(energyTransfer.count*p);if(received>(energyTransfer.received??0))playChargeTick(p);energyTransfer.received=received;if(p===1){playSound('chargeFull');energyTransfer=null;}}
-  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(component==='entry'||component==='exit'){const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawPortalPreview(point,destination);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??5);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
+  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(portalPreview){cellWidth=width;cellHeight=height;const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawHatch(point,component==='entry',componentOptions.open?1:0,destination,componentOptions.module,componentOptions.at?.x);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??5);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
   if(!component)updateSoundscape({powered:!paused&&!state.over&&!state.completed&&!transition,moving:!paused&&Math.hypot(state.x-visual.x,state.y-visual.y)>.07,charge:!paused&&energyTransfer?Math.max(0,Math.min(1,(time-energyTransfer.started)/energyTransfer.duration)):null,reservePulse:!paused&&!state.over&&batteryLevel(state.moves).onReserve?reserveAlertPulse(time):null});
   visual.x+=(state.x-visual.x)*ease;visual.y+=(state.y-visual.y)*ease;const delta=((state.turns-visual.turns+6)%4)-2;visual.turns+=delta*ease;
   updateRobotTracks(t,dt);terrain();environment(time);

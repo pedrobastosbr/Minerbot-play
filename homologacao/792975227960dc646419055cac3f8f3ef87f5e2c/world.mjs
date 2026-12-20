@@ -28,6 +28,11 @@ export function availableWreck(level,point){
 const pilot=s=>s.mine==='community-pilot';
 const pilotFinished=s=>pilot(s)&&s.completed===true;
 
+function restoreCheckpoint(s){
+ // Legacy saves have no last-use marker. Never infer a trip from the list of visited docks.
+ if(baseTarget(s)===null)delete s.checkpoint;
+}
+
 export function restoreGame(save){
  const old=save?.state;
  if(pilot(old??{}))throw new TypeError('Community sessions cannot use the official save migrator.');
@@ -133,6 +138,7 @@ export function restoreGame(save){
   extendCampaign(old);
   limitCharges(old);
   migrateWorkshopTools(old);
+  restoreCheckpoint(old);
   return old;
  }
  const restored=restoreEquipment(old.equipment);
@@ -174,6 +180,7 @@ export function restoreGame(save){
  if(state.mine===1)restoreBaseLayout(state,old.floors[0].charger ?? {x:0,y:3},old.floors[0].down);
  limitCharges(state);
  migrateWorkshopTools(state);
+ restoreCheckpoint(state);
  return state;
 }
 function extendCampaign(s){
@@ -599,7 +606,7 @@ function processStations(s,cargo,onToolBreak){
  }
  if(hasLift(s)&&sameCell(s,dockPosition(s.floor))&&s.floor>0&&!dockActive(s)){
   s.docks=[...new Set([...(s.docks??[]),0,s.floor])].sort((a,b)=>a-b);
-  message+=' Dock ativado.';
+  message+=' Checkpoint H.';
  }
  return message;
 }
@@ -623,7 +630,18 @@ export function downHatchOpen(s){
 }
 export function hasUpHatch(s){return s.mine===1&&s.floor>0;}
 export function hasLift(s){return s.mine===1&&DOCK_FLOORS.includes(s.floor);}
-export function dockActive(s,floor=s.floor){return s.mine===1&&DOCK_FLOORS.includes(floor)&&(s.docks??[]).includes(floor);}
+function baseTarget(s){
+ const target=s.checkpoint;
+ return target>0&&DOCK_FLOORS.includes(target)&&target<=s.unlocked&&target<s.floors.length
+   &&Array.isArray(s.docks)&&s.docks.includes(target)?target:null;
+}
+export function checkpointTarget(s){
+ if(!hasLift(s))return null;
+ return s.floor===0?baseTarget(s):0;
+}
+export function dockActive(s,floor=s.floor){
+ return s.mine===1&&DOCK_FLOORS.includes(floor)&&(floor===0?baseTarget(s)!==null:(s.docks??[]).includes(floor));
+}
 export function canUseLift(s){return hasLift(s)&&dockActive(s)&&sameCell(s,dockPosition(s.floor));}
 export function liftEnergyCost(from,to){return Math.min(10,Math.abs(to-from));}
 
@@ -715,7 +733,7 @@ export function travel(s,destination,{hatch=false,onToolBreak}={}){
  if(hatch&&!((destination===s.floor+1&&downHatchOpen(s)&&sameCell(s,current(s).down))||
     (destination===s.floor-1&&hasUpHatch(s)&&sameCell(s,current(s).up))))return 'Teletransporte indisponível.';
  if(!Number.isInteger(destination)||destination<0||destination>=s.floors.length||destination>s.unlocked)return 'Andar ainda fechado.';
- if(!hatch&&!dockActive(s,destination))return 'Dock de destino ainda desativado.';
+ if(!hatch&&destination!==checkpointTarget(s))return 'Destino fora do vínculo do checkpoint.';
  if(destination===s.floor)return 'Andar atual.';
  const cost=hatch?1:liftEnergyCost(s.floor,destination);
  const arrival=s.floors[destination];
@@ -725,7 +743,10 @@ export function travel(s,destination,{hatch=false,onToolBreak}={}){
  if(blocked({...s,floor:destination},landing.x,landing.y))return 'Chegada ocupada.';
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
- if(!hatch)recordMove(s);
+ if(!hatch){
+  if(s.floor>0)s.checkpoint=s.floor;
+  recordMove(s);
+ }
  s.floor=destination;s.chargeSession=null;
  Object.assign(s,landing);
  spend(s,cost);
@@ -760,8 +781,20 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
- const undoMagnet=attachMagnet(s,crateBusy,legacyMagnet);
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
+ const pair=level.internalPortals?.filter(p=>p.letter==='A');
+ if(pair?.some(p=>sameCell(p,point))){
+  const target=pair.find(p=>!sameCell(p,point));
+  if(pair.length!==2||!target||![target.x,target.y].every(Number.isInteger))return 'Par A inválido.';
+  if(linkedCrate(s)||linkedGround(s))return 'Solte a carga antes.';
+  if(blocked(s,x,y))return 'Passagem bloqueada.';
+  if(blocked(s,target.x,target.y))return 'Chegada ocupada.';
+  // Resolve only the entry step. Arrival never triggers the opposite endpoint.
+  s.x=target.x;s.y=target.y;s.chargeSession=null;
+  recordMove(s);spend(s,1);settleBattery(s);
+  return s.over?'Último LED apagado.':'Portal A · mesma fase.';
+ }
+ const undoMagnet=attachMagnet(s,crateBusy,legacyMagnet);
  const drillSlot=sideSlot(s,dx,dy),drill=s.equipment.slots[drillSlot];
  const rock=autoDrill&&drill?.type==='drill'&&drill.uses>0?level.fragile?.find(p=>sameCell(p,point)):null;
  const ground=level.tools?.find(t=>sameCell(t,point));

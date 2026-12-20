@@ -1,7 +1,7 @@
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=49';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=50';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -127,6 +127,11 @@ const hazardImage = new Image();
 hazardImage.src = 'assets/electric-conduit-v1.png';
 const networkDockImage = new Image();
 networkDockImage.src = 'assets/network-dock-v1.png';
+const internalImage=new Image();
+internalImage.src='assets/portal-interno-a.png';
+const checkpointImage=new Image(),checkpointStencil=new Image();
+checkpointImage.src='assets/checkpoint-base.png';
+checkpointStencil.src='assets/checkpoint-stencil.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;renderClock.invalidate();};
@@ -186,17 +191,12 @@ const WORKSHOP_OPEN_MS = 1000;
 let gameOverStarted = null;
 let reservePulseStarted = null;
 let energyTransfer = null;
-let stationChargeUsedAt = -Infinity;
-const stationUsage = new WeakMap();
-let dockActivatedAt = -Infinity;
-let dockActivationFloor = -1;
+
 let hatchOpenedAt = -Infinity;
 let hatchUnlockSoundPending = false;
 const stationImage = new Image();let stationReady=false;
 stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1-compact.png';
-const lampGlassStates=new WeakMap();
 const lampStationImage=new Image();
-lampStationImage.onload=()=>makeLampGlass(lampStationImage);
 lampStationImage.src='assets/stations-v2-compact.png';
 const rockImage = new Image();
 rockImage.onload = () => invalidateFloor();
@@ -237,19 +237,11 @@ function prepareFloorArt(destination) {
   prepareArt(mossRock,'high');
   prepareArt(cavePlants,'high');
 }
-const rampImage = new Image();
-// Sprite coordinates of the glass inside the center collar.
-const chargingLens={x:.5,y:.481,radius:.046};
-let chargingLensOff=null;
-rampImage.onload=()=>{
-  makeLampGlass(rampImage);
-  chargingLensOff=makeChargingLensOff();
-};
-rampImage.src = 'assets/charging-ramp-v5-compact.png';
+const chargerAtlas = new Image();
+chargerAtlas.onload=()=>invalidateFloor();
+chargerAtlas.src='assets/carregador-5.png';
 let mineArrival = null;
 let chargeTransferUntil = 0;
-const LIFT_DELAY_MS = 2000;
-let liftTimer = null;
 let ready = false;
 
 function resize() {
@@ -585,7 +577,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
+function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -597,7 +589,7 @@ function showBoardHint(message){
 function refresh(message){
   if(message){
     status.textContent=message;
-    if(/sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
+    if(/checkpoint|chegada ocupada|bateria insuficiente|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
       showBoardHint(message);
     }
   }
@@ -606,14 +598,14 @@ function refresh(message){
   if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null || performance.now()-dockActivatedAt<1500;
+  return orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null;
 }
 function beginCargoTransfer({cart,origin,portal}){
   cargoTransits.push({cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
   crateVisuals.delete(cart.id);pickups.delete(cart.id);playSound('portalReady');
 }
 function beginTransition(before, after, message, portal) {
-  cancelLiftDelay();
+
   state = before;
   prepareFloorArt(after);
   transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine||sameCell(portal,current(before).exit)};
@@ -644,7 +636,7 @@ function updateTransition(time) {
     }else if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
     }else if(state.mine===1&&state.floor===9&&before.floor===8){
-      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do dock.');
+      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do checkpoint.');
     }else if(state.mine===1&&state.floor===10&&before.floor===9){
       showBoardHint('Use o encaixe quadrado para puxar a caixa para fora da borda.');
     }
@@ -678,7 +670,9 @@ function move(dx,dy){
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
-  const changingRoom = sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
+  const enteringCheckpoint=hasLift(state)&&sameCell(destination,dockPosition(state.floor));
+  const enteringPair=current(state).internalPortals?.some(p=>p.letter==='A'&&sameCell(p,destination));
+  const changingRoom = enteringPair || enteringCheckpoint || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'&&!sameCell(destination,current(state).charger)){
     // A blocked attempt keeps the session alive; cancel only after moving off.
     updateEnergyTransfer(performance.now());
@@ -687,8 +681,6 @@ function move(dx,dy){
   const previousMine = state.mine;
   const previousFloor = state.floor;
   const wasDownOpen = downHatchOpen(state);
-  const wasOnLift = canUseLift(state);
-  const wasDockActive = dockActive(state);
   const {x, y} = state;
   const level = current(state);
   const linked = linkedCrate(state);
@@ -699,10 +691,19 @@ function move(dx,dy){
   const wreck = level.wreck;
   const previousCharge = wreck?.charge;
   const previousMoves = state.moves;
-  const previousCharges = level.charges;
   const previousRocks = level.fragile?.length;
   let brokenTool;
-  const message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+  let message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+  // Only a step onto H initiates a trip. Materializing on H must not send the robot back.
+  if(enteringCheckpoint && state.floor===previousFloor && !state.over && sameCell(state,destination)){
+    if(canUseLift(state)){
+      const target=checkpointTarget(state);
+      message=travel(state,target,{onToolBreak:tool=>{brokenTool=tool;}});
+      if(state.floor!==previousFloor)message=target===0
+        ? 'Base · retorno vinculado à fase '+String(previousFloor+1).padStart(2,'0')+'.'
+        : 'Checkpoint · fase '+String(target+1).padStart(2,'0')+'.';
+    }else message='Use um checkpoint H na mina para vincular a Base.';
+  }
   if(level.fragile?.length < previousRocks){
     invalidateFloor();
     const side=dx===1?1:dx===-1?3:dy===1?2:0;
@@ -712,7 +713,7 @@ function move(dx,dy){
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
     steer(tracks,dx,dy);
   }
-  if (state.mine !== previousMine || state.floor !== previousFloor) {
+  if (state.mine !== previousMine || state.floor !== previousFloor || (enteringPair&&!state.over&&(x!==state.x||y!==state.y))) {
     if(brokenTool){
       openWorkshop(brokenTool);
       refresh(message);
@@ -741,7 +742,6 @@ function move(dx,dy){
     contactDust={x:origin.x-dx*.5,y:origin.y-dy*.5,dx,dy,started:performance.now()};
     playSound('metalContact');
   }
-  if(level.charges < previousCharges)stationChargeUsedAt=performance.now();
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
   const shocked=moved&&level.hazards.some(point=>sameCell(state,point));
@@ -761,16 +761,10 @@ function move(dx,dy){
   if (salvaged && !energyTransfer) chargeTransferUntil = performance.now() + 1050;
   if (wreck && !near(state, wreck)) chargeTransferUntil = 0;
 
-  if (state.over || !canUseLift(state)) cancelLiftDelay();
   if(brokenTool){
     openWorkshop(brokenTool);
     refresh(message);
     return;
-  }
-  const enteredLift = !state.over && !wasOnLift && canUseLift(state);
-  if (enteredLift) {
-    if(!wasDockActive){dockActivatedAt=performance.now();dockActivationFloor=state.floor;}
-    startLiftDelay(!wasDockActive);
   }
   refresh(message);
   if (state.over) return;
@@ -779,8 +773,7 @@ function move(dx,dy){
     playSound('move');
     return;
   }
-  if (enteredLift) status.textContent = 'Plataforma acionada. O painel já vai abrir.';
-  else if (!linked && linkedCrate(state)) playSound('connect');
+  if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
     if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
@@ -982,17 +975,17 @@ bindModelPicker(document.querySelector('#robot-model'),()=>{
  renderClock.invalidate();
 });
 function openRobotInventory(){
- if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
+ if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
 document.querySelector('#open-inventory-mobile').addEventListener('click',()=>{
- if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
+ if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  inventoryFromMenu=true;
  setFloatingMenu(false);
  openRobotInventory();
 });
 function openWorkshop(brokenTool,inventoryOnly=false){
- if(dialog.open||phaseDialog.open||overDialog.open)return;
+ if(phaseDialog.open||overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
  robotInventoryOpen=inventoryOnly&&!brokenTool;
  workshop.toggleAttribute('data-portable',robotInventoryOpen);
@@ -1000,7 +993,6 @@ function openWorkshop(brokenTool,inventoryOnly=false){
  document.querySelector('#workshop-balance').hidden=robotInventoryOpen;
  breakNotice=brokenTool??null;
  selectedTool=brokenTool?{group:'slots',index:brokenTool.slot}:null;
- if(brokenTool)cancelLiftDelay();
  workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
  document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
  document.querySelector('#carry-inventory').hidden=Boolean(brokenTool)||!robotInventoryOpen;
@@ -1112,18 +1104,16 @@ function controlWorkshop(input){
 }
 
 function activateTool(slot){
- if(!ready||interactionBusy()||workshop.open||dialog.open||phaseDialog.open||overDialog.open)return;
+ if(!ready||interactionBusy()||workshop.open||phaseDialog.open||overDialog.open)return;
  const level=current(state);
  const wasDownOpen=downHatchOpen(state);
  const carts=level.crates.map(cart=>({cart,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
  const deposits=level.looseOre;
  const previousActions=level.actions;
- const previousCharges=level.charges;
  const tool=state.equipment.slots[slot];
  const position={x:state.x,y:state.y};
  let brokenTool;
  const message=useTool(state,slot,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
- if(level.charges<previousCharges)stationChargeUsedAt=performance.now();
  if(!sameCell(state,position)){
   steer(tracks,state.x-position.x,state.y-position.y);
   if(energyTransfer?.kind==='station')energyTransfer=null;
@@ -1147,97 +1137,6 @@ function activateTool(slot){
  refresh(message);
 }
 
-const dialog = document.querySelector('#lift-dialog');
-const liftFloors = document.querySelector('#lift-floors');
-const liftMessage = document.querySelector('#lift-message');
-
-function cancelLiftDelay() {
-  if (liftTimer === null) return;
-  clearTimeout(liftTimer);
-  liftTimer = null;
-  status.textContent = 'Abertura do painel cancelada.';
-}
-function startLiftDelay(activating=false) {
-  playSound(activating?'dockOn':'liftStart');
-  liftTimer = setTimeout(() => {
-    liftTimer = null;
-    updateLabel();
-    if (canUseLift(state) && !overDialog.open) openLift();
-  }, LIFT_DELAY_MS);
-}
-function renderLiftFloors() {
-  document.querySelector('#lift-floor').textContent = String(state.floor + 1).padStart(2, '0');
-  document.querySelector('#lift-balance').textContent = `${state.credits} CR`;
-
-  const keys = document.createDocumentFragment();
-  for (const floor of DOCK_FLOORS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.floor = floor;
-      const number = document.createElement('strong');
-      number.textContent = floor === 0 ? 'Base' : String(floor + 1).padStart(2, '0');
-      button.append(number);
-
-      const currentFloor = floor === state.floor;
-      const available = floor < state.floors.length;
-      const powered = available && dockActive(state,floor);
-      button.disabled = currentFloor || !powered;
-      let description;
-      if (currentFloor) {
-        button.setAttribute('aria-current', 'true');
-        description = 'andar atual';
-      } else if (powered) {
-        const leds = liftEnergyCost(state.floor, floor);
-        const cost = document.createElement('span');
-        cost.textContent = `${leds} ${leds === 1 ? 'LED' : 'LEDs'}`;
-        button.append(cost);
-        description = cost.textContent;
-      } else {
-        description = 'dock desativado';
-
-      }
-      button.setAttribute('aria-label', `${floor === 0 ? "Base" : "Andar " + (floor + 1)}, ${description}`);
-      keys.append(button);
-  }
-  liftFloors.replaceChildren(keys);
-
-}
-function openLift() {
-  if (interactionBusy() || !dockActive(state) || state.over || dialog.open || workshop.open || liftTimer !== null) return;
-  if (!canUseLift(state)) {
-    status.textContent = 'Entre no dock de teletransporte para escolher um andar.';
-    playSound('inspect');
-    return;
-  }
-  renderLiftFloors();
-  liftMessage.textContent = '';
-  dialog.showModal();
-  status.textContent = 'Painel de teletransporte pronto.';
-  playSound('liftReady');
-}
-document.querySelector('#lift-close').addEventListener('click',()=>{playSound('uiBack');dialog.close();});
-liftFloors.addEventListener('click', event => {
-  const button = event.target.closest('button[data-floor]');
-  if (!button || button.disabled) return;
-  if (interactionBusy()) return;
-  const before = structuredClone(state);
-  const previous = state.floor;
-  let brokenTool;
-  const message = travel(state, Number(button.dataset.floor),{onToolBreak:tool=>{brokenTool=tool;}});
-  if (previous !== state.floor) {
-    dialog.close();
-    if(brokenTool){
-      openWorkshop(brokenTool);
-      refresh(message);
-    }
-    beginTransition(before,state,message,dockPosition(before.floor));
-    return;
-  } else {
-    playSound('bump');
-    liftMessage.textContent = message;
-  }
-  refresh(message);
-});
 const overDialog=document.querySelector('#restart-dialog');
 const phaseDialog=document.querySelector('#phase-dialog');
 const phaseButtons=document.querySelector('#phase-buttons');
@@ -1262,9 +1161,9 @@ function renderCampaignGuide(){
     ['Mudanças de regra e de desafio', [
       `Fases ${phases(level=>level.wreck)} — recupere LEDs da bateria ao passar ao lado de um destroço.`,
       `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
-      'A partir da fase 11, as estações comuns oferecem uma recarga; docks oferecem duas.',
+      'A partir da fase 11, as estações comuns oferecem uma recarga; fases com checkpoint oferecem duas.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
-      `Fases ${DOCK_FLOORS.slice(1).map(number).join(', ')} — pise no dock e escolha Base. Para voltar, selecione a fase no dock da Base. A viagem custa até 10 LEDs.`,
+      `Fases ${DOCK_FLOORS.slice(1).map(number).join(', ')} — entre no H para voltar à Base. O H da Base leva ao último checkpoint usado. A viagem custa até 10 LEDs.`,
       `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
       'Fase 11 — use o encaixe quadrado para puxar a caixa vazia para fora da borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
@@ -1288,7 +1187,7 @@ renderCampaignGuide();
 
 function openPhaseDialog(showGuide){
   if(interactionBusy()&&!state.over)return;
-  cancelLiftDelay();dialog.close();overDialog.close();
+  overDialog.close();
   const floors=state.mine===1?state.floors:newGame().floors;
   const fragment=document.createDocumentFragment();
   for(const [index,level]of floors.entries()){
@@ -1313,18 +1212,18 @@ phaseButtons.addEventListener('click',event=>{
   let brokenTool;
   const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
   if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
-  transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
+  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());syncVisuals();invalidateFloor();refresh(message);
   phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 });
 const gameOverOverlay=document.querySelector('#game-over');
 document.querySelector('#reset-phase').addEventListener('click',()=>{
-  transition=null;cancelLiftDelay();pointer=null;
+  transition=null;pointer=null;
   let brokenTool;
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
   gameOverStarted=null;gameOverOverlay.hidden=true;
-  phaseDialog.close();overDialog.close();dialog.close();
+  phaseDialog.close();overDialog.close();
   Object.assign(tracks,makeDrive());
   syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
@@ -1332,7 +1231,7 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
 });
 overDialog.addEventListener('cancel',e=>e.preventDefault());
 function showGameOver(){
-  dialog.close();overDialog.close();cancelLiftDelay();pointer=null;
+  overDialog.close();pointer=null;
   energyTransfer=null;chargeTransferUntil=0;
   if(gameOverStarted!==null)return;
   gameOverStarted=performance.now();
@@ -1343,9 +1242,9 @@ function showGameOver(){
 }
 function restart(){
   setFloatingMenu(false);
-  transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
+  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
-  state=newGame();overDialog.close();dialog.close();syncVisuals();invalidateFloor();
+  state=newGame();overDialog.close();syncVisuals();invalidateFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
@@ -1431,20 +1330,14 @@ function liftEase(elapsed, start, duration) {
 function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
-  if (hasLift(state)) drawDock(time);
+  if (hasLift(state)) drawDock();
+  for(const p of level.internalPortals??[]){
+    if(p.letter==='A')drawHatch(p,false,1,'A');
+  }
   if (hasUpHatch(state)) drawHatch(level.up,true,1);
   if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
     drawHatch(level.down,false,progress);
-  }
-  if (liftTimer !== null && !networkDockImage.naturalWidth) {
-    const dock = dockPosition(state.floor);
-    const x = boardX(dock.x);
-    const y = boardY(dock.y);
-
-    ctx.fillStyle = `rgba(245, 187, 90, ${.55 + Math.sin(time / 145) * .35})`;
-    ctx.fillRect(x + tile * .08, y + tile * .07, tile * .15, tile * .035);
-    ctx.fillRect(x + tile * .77, y + tile * .07, tile * .15, tile * .035);
   }
   if(level.shop){
     if(state.mine===1&&state.floor===0)drawReserveBerths();
@@ -1456,9 +1349,8 @@ function drawEnvironment(time,rockAt){
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  if(level.charger)drawChargingPlatform(level.charger,level.charges,time,false,
-    level.extraChargers ? stationUsage.get(level.charger) ?? -Infinity : stationChargeUsedAt);
-  for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
+  if(level.charger)drawChargingPlatform(level.charger,level.charges);
+  for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
@@ -1702,113 +1594,28 @@ function drawWreck(time, wreck=current(state).wreck) {
   ctx.restore();
 }
 
-function makeLampGlass(source) {
-  const surface=document.createElement('canvas');
-  surface.width=source.naturalWidth;surface.height=source.naturalHeight;
-  const paint=surface.getContext('2d',{willReadFrequently:true});
-  paint.drawImage(source,0,0);
-  const pixels=paint.getImageData(0,0,surface.width,surface.height);
-  const data=pixels.data;
-  for(let i=0;i<data.length;i+=4){
-    const r=data[i],g=data[i+1],b=data[i+2];
-    if(g<=r*1.08||g<=b*1.3||g-r<=12){data[i+3]=0;continue;}
-    const gray=18+(.2126*r+.7152*g+.0722*b)*.16;
-    data[i]=gray*.96;data[i+1]=gray;data[i+2]=gray*.98;
-  }
-  paint.putImageData(pixels,0,0);
-  lampGlassStates.set(source,surface);
+function drawReserveBerths(){
+  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,true);
 }
 
-function drawLampState(point,corner,intensity,source=lampStationImage) {
-  if(intensity>=.999)return;
-  const x=boardX(point.x),y=boardY(point.y);
-  const ramp=source===rampImage;
-  const material=lampGlassStates.get(source);
-  if(!material)return;
-  const [column,row]=[[0,0],[1,0],[1,1],[0,1]][corner];
-  const sw=ramp?source.naturalWidth:source.naturalWidth/3;
-  const sh=source.naturalHeight;
-  const inset=ramp?0:.025;
-  const scale=ramp?1:.95;
-  ctx.save();
-  ctx.globalAlpha=1-Math.max(0,intensity);
-  ctx.drawImage(material,(ramp?0:2*sw)+column*sw/2,row*sh/2,sw/2,sh/2,
-    x+tile*(inset+column*scale/2),y+tile*(inset+row*scale/2),tile*scale/2,tile*scale/2);
-  ctx.restore();
-}
-
-function makeChargingLensOff() {
-  const {x,y,radius}=chargingLens;
-  const sourceSize=rampImage.naturalWidth;
-  const diameter=radius*2*sourceSize;
-  const surface=document.createElement('canvas');
-  surface.width=surface.height=Math.ceil(diameter);
-  const paint=surface.getContext('2d');
-  const center=surface.width/2;
-  paint.beginPath();
-  paint.arc(center,center,center,0,Math.PI*2);
-  paint.clip();
-  paint.filter='brightness(.23) saturate(.55)';
-  paint.drawImage(rampImage,(x-radius)*sourceSize,(y-radius)*sourceSize,diameter,diameter,0,0,surface.width,surface.height);
-  return surface;
-}
-
-function drawReserveBerths() {
-  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,0,true);
-}
-
-function drawChargingPlatform(point,charges,time,reserve=false,usedAt=stationChargeUsedAt) {
-  if(!rampImage.naturalWidth)return;
-  const x=boardX(point.x),y=boardY(point.y);
+function drawChargingPlatform(point,charges,reserve=false) {
+  if(!chargerAtlas.naturalWidth)return;
+  // The four corner lights and the last LED share the same frame transition.
+  const frame=Math.max(0,Math.min(5,Math.trunc(charges)||0));
+  const unit=tile/272;
   ctx.save();
   if(reserve)ctx.filter='brightness(.70) saturate(.58)';
-  ctx.drawImage(rampImage,x,y,tile,tile);
-  ctx.restore();
-  for(let index=0;index<4;index++){
-    let lit=index<charges?1:0;
-    if(!reserve&&index===charges)lit=1-liftEase(time-usedAt,0,700);
-    drawLampState(point,index,lit,rampImage);
-  }
-  if(!chargingLensOff)return;
-  const lens=chargingLens;
-  const diameter=2*lens.radius*tile;
-  const dimAmount=charges>0?.35*(1-Math.cos(time*Math.PI*2/1800)):1;
-  ctx.save();
-  ctx.globalAlpha=dimAmount;
-  ctx.drawImage(chargingLensOff,x+(lens.x-lens.radius)*tile,y+(lens.y-lens.radius)*tile,diameter,diameter);
+  ctx.drawImage(chargerAtlas,(frame%3)*272,Math.floor(frame/3)*208,272,208,
+    boardX(point.x),boardY(point.y)+32*unit,tile,208*unit);
   ctx.restore();
 }
 
-function drawDock(time) {
-  const active=dockActive(state);
-  const elapsed=state.floor===dockActivationFloor?time-dockActivatedAt:Infinity;
-  const warm=active?liftEase(elapsed,200,1200):0;
-  const dock=dockPosition(state.floor);
-  if(networkDockImage.naturalWidth){
-    // Keep the landing disk centered; orient the small extension toward clear floor.
-    const angle=state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0;
-    ctx.save();ctx.translate(boardX(dock.x)+tile*.5,boardY(dock.y)+tile*.5);
-    ctx.rotate(angle);ctx.scale(tile,tile);
-    ctx.drawImage(networkDockImage,-.45,-.46,1.14,.92);
-    const pending=active&&(warm<.999||liftTimer!==null);
-    const lamp=(x,colour,alpha)=>{
-      if(alpha<=0)return;
-      const y=-.115,r=.019;
-      const glow=ctx.createRadialGradient(x,y,0,x,y,r*2.4);
-      glow.addColorStop(0,`rgba(${colour},${alpha*.7})`);glow.addColorStop(1,`rgba(${colour},0)`);
-      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*2.4,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=`rgba(${colour},${alpha})`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    };
-    lamp(.525,'255,187,73',pending?.55+.35*Math.sin(time/140):0);
-    lamp(.578,'113,255,95',warm);
-    ctx.restore();return;
-  }
-  drawStation(dock,2,'#91b8b0');
-  for(let corner=0;corner<4;corner++)drawLampState(dock,corner,warm);
+function drawDock(){
+  const point=dockPosition(state.floor);
+  const active=checkpointTarget(state)!==null;
+  drawHatch(point,false,active?1:0,'H');
 }
 
-// Conventional hatches retain their original compact platform beneath the blue field.
-// Cache the tiny worn stencils; the central disk is about .26 of a tile.
 const portalLabelArt = new Map();
 function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
@@ -1838,7 +1645,7 @@ function drawPortalLabel(point,destination){
     portalLabelArt.set(label,surface);
   }
   ctx.save();
-  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.48);
+  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
   if(landscape)ctx.rotate(-Math.PI/2);
   const size=tile*(isExit?.29:.235);
   ctx.drawImage(portalLabelArt.get(label),-size/2,-size/2,size,size);
@@ -1848,14 +1655,26 @@ function drawPortalLabel(point,destination){
 function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   const x=boardX(point.x),y=boardY(point.y);
   ctx.save();
-  ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(1.08,1.08);
-  ctx.translate(-x-tile*.5,-y-tile*.5);
-  drawStation(point,2,up?'#94c4b0':'#d8b464');
-  for(let corner=0;corner<4;corner++)drawLampState(point,corner,opening);
-  // Keep the industrial base, with the original rotating blue field above it.
+  const checkpoint=destination==='H';
+  const art=checkpoint?checkpointImage:networkDockImage;
+  if(destination==='A'&&internalImage.naturalWidth){
+    ctx.save();ctx.translate(x+tile*.5,y+tile*.5);
+    if(landscape)ctx.rotate(-Math.PI/2);
+    ctx.drawImage(internalImage,-tile*.46,-tile*.46,tile*.92,tile*.92);
+    ctx.restore();
+  }else if(destination==='A')drawStation(point,2,'#91b8b0');
+  else if(art.naturalWidth){
+    // The circular landing pad is at (200,204) in the 512 × 412 plate.
+    const angle=checkpoint?(state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0)
+      :point.x===COLS-1?Math.PI:0;
+    ctx.save();
+    ctx.translate(x+tile*.5,y+tile*.5);ctx.rotate(angle);ctx.scale(tile/460,tile/460);
+    ctx.drawImage(art,-200,-204,512,412);
+    ctx.restore();
+  }else drawStation(point,2,'#91b8b0');
   if(opening>0){
     const time=performance.now(),pulse=.7+.3*Math.sin(time/600),active=opening*pulse;
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(tile*.8,tile*.8);
+    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(tile*.62,tile*.62);
     ctx.globalCompositeOperation='lighter';
     const glow=ctx.createRadialGradient(0,0,.02,0,0,.37);
     glow.addColorStop(0,`rgba(161,247,255,${active*.48})`);
@@ -1875,7 +1694,14 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     }
   }
   ctx.restore();
-  drawPortalLabel(point,destination);
+  if(checkpoint){
+    ctx.save();ctx.translate(x+tile*.5,y+tile*.5);
+    if(landscape)ctx.rotate(-Math.PI/2);
+    const size=tile*.16;
+    if(checkpointStencil.naturalWidth)ctx.drawImage(checkpointStencil,-size/2,-size/2,size,size);
+    else {ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+size+'px sans-serif';ctx.fillText('H',0,0);}
+    ctx.restore();
+  }else if(destination!=='A'||!internalImage.naturalWidth)drawPortalLabel(point,destination);
 }
 
 function transportNoise(index) {
@@ -2487,9 +2313,9 @@ function activeAnimation(time){
   return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
     mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     reservePulseStarted!==null||
-    liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
+    cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
-    time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||
+    time-hatchOpenedAt<900||
     time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
     level.crates.some(crate=>{
@@ -2594,7 +2420,6 @@ stage.addEventListener('pointerup', event => {
     const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
     if(start.touch){
       if(atWorkshop(state)&&sameCell(cell,current(state).shop)){openWorkshop();return;}
-      if(canUseLift(state)&&sameCell(cell,dockPosition(state.floor))){openLift();return;}
       const rect=stage.getBoundingClientRect();
       rotate(start.screenX<rect.left+rect.width/2?-1:1);
       return;
@@ -2604,7 +2429,6 @@ stage.addEventListener('pointerup', event => {
       else refresh('Suba no DOCK para comprar e instalar ferramentas.');
       return;
     }
-    if(hasLift(state)&&sameCell(cell,dockPosition(state.floor))){openLift();return;}
     const tapped=current(state).crates.find(c=>c.x===cell.x&&c.y===cell.y);
     if(tapped){describeCrate(tapped);return;}
     const wreck = current(state).wreck;
@@ -2628,7 +2452,7 @@ for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])s
 stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
 function confirmRestart(){
  if(interactionBusy()||overDialog.open)return;
- cancelLiftDelay();updateLabel();
+ updateLabel();
  const keepPlaying=document.querySelector('#continue');
  keepPlaying.hidden=false;
  document.querySelector('#over-title').textContent='Deseja realmente reiniciar a partida?';
@@ -2711,7 +2535,7 @@ function setPanelOpen(open) {
 }
 panelButton.addEventListener('click',()=>{
   if(!panel.hidden){setPanelOpen(false);return;}
-  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open||dialog.open)return;
+  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open)return;
   techPinInput.value='';
   techPinError.textContent='';
   techPinDialog.showModal();
@@ -2765,8 +2589,8 @@ function updateGamepad(time){
     return;
   }
   gamepadConnected=true;
-  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':exitDialog.open?'exit':dialog.open?'dock':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':exitDialog.open?'exit':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(input.move||input.turn||input.confirm||input.cancel||input.inventory||input.restart||input.dock||input.tool!==null)resetFloatingMenuTimer();
@@ -2775,8 +2599,8 @@ function updateGamepad(time){
     return;
   }
   if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
-  if(context==='restart'||context==='exit'||context==='dock'||context==='phases'){
-    const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:context==='exit'?exitDialog:dialog;
+  if(context==='restart'||context==='exit'||context==='phases'){
+    const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:exitDialog;
     if(input.cancel){playSound('uiBack');modal.close();if(context!=='restart'&&context!=='exit')canvas.focus({preventScroll:true});return;}
     const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)')).filter(button=>!button.hidden);
     if(input.move&&buttons.length){
@@ -2792,7 +2616,6 @@ function updateGamepad(time){
   if(input.tool!==null){activateTool(input.tool);return;}
   if(input.dock){
     if(atWorkshop(state))openWorkshop();
-    else if(canUseLift(state))openLift();
     else activateTool(state.equipment.slots.findIndex(isSpecial));
     return;
   }
@@ -2807,7 +2630,7 @@ window.addEventListener('keydown', event => {
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
     return;
   }
-  if(interactionBusy()||dialog.open||overDialog.open||phaseDialog.open||workshop.open)return;
+  if(interactionBusy()||overDialog.open||phaseDialog.open||workshop.open)return;
   if(event.key==='Escape'&&!panel.hidden){
     setPanelOpen(false);
     panelButton.focus({preventScroll:true});
@@ -2826,7 +2649,6 @@ window.addEventListener('keydown', event => {
   const directions = {ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0]};
   if (directions[event.key]) {event.preventDefault();moveInView(...directions[event.key]);}
   if(event.key==='Enter'&&event.target===canvas&&atWorkshop(state)){event.preventDefault();openWorkshop();return;}
-  if (event.key === 'Enter' && event.target === canvas && canUseLift(state)) {event.preventDefault();openLift();}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
 function showBoard(){

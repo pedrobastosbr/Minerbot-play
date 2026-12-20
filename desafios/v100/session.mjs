@@ -6,17 +6,18 @@ export const V100_MAX_COMMANDS=50000;
 const contexts=new WeakMap(),clone=v=>structuredClone(v),canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
 export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
-const arity={shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
+const arity={supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','timedSupply'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
+ if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
  if(Object.hasOwn(command,'mixedCargo')&&(command.type!=='step'||command.mixedCargo!==true))return false;
  if(Object.hasOwn(command,'discardRadioactive')&&(command.type!=='step'||command.discardRadioactive!==true))return false;
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
  if(Object.hasOwn(command,'pipeOff')&&(command.type!=='step'||command.pipeOff!==true))return false;
  const a=command.args,int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max,group=x=>['carry','slots'].includes(x);
- switch(command.type){case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,49);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'restartFloor':return true;default:return false;}
+ switch(command.type){case'supply':return int(a[0],0,65);case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,49);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'restartFloor':return true;default:return false;}
 }
 function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
 export const isV100Runtime=runtime=>contexts.has(runtime);
@@ -29,21 +30,48 @@ export function createV100Session(source,{contentVersion='draft-1',mode='campaig
 }
 export function mutableV100State(runtime){return context(runtime).state;}
 export function sourceV100(runtime){return clone(context(runtime).source);}
-// Transfer only on a real action. A paused frame or a blocked move never
-// changes a reserve. Both manual play and proof replay use the same clock.
-function supplyStations(state,level){
- for(const station of [level,...(level.extraChargers??[])]){
-  if(!station.receiver||station.charges>=5)continue;
-  const cart=level.crates.find(c=>c.energy>0&&world.sameCell(c,station.receiver));
-  if(!cart)continue;
+function feedingCart(level,station){
+ if(station?.receiver&&station.charges<5)return level.crates.find(c=>c.energy>0&&world.sameCell(c,station.receiver));
+}
+// Each occupied plate has its own clock. Record only completed LEDs in the
+// session so replay and proof verification never depend on wall time.
+export function stationClock(){
+ let room,last,active=false;
+ const timers=new Map();
+ return (level,now,paused,transfer)=>{
+  if(level!==room){room=level;timers.clear();}
+  const elapsed=active&&!paused?Math.max(0,now-last):0;
+  last=now;
+  active=!paused;
+  if(paused||(!level.receiver&&!level.extraChargers))return;
+  [level,...(level.extraChargers??[])].forEach((station,index)=>{
+   const cart=feedingCart(level,station);
+   if(!cart){timers.delete(station);return;}
+   let timer=timers.get(station);
+   if(timer?.cart!==cart){
+    timers.set(station,{cart,ms:0});
+    return;
+   }
+   timer.ms+=elapsed;
+   while(timer.ms>=1000){
+    if(!transfer(index)){timers.delete(station);break;}
+    timer.ms-=1000;
+    if(!feedingCart(level,station)){timers.delete(station);break;}
+   }
+  });
+ };
+}
+function supplyStation(state,level,station){
+  const cart=feedingCart(level,station);
+  if(!cart)return false;
   station.charges++;
   cart.energy--;
-  if(cart.energy||state.paid.includes(cart.deliveryId))continue;
+  if(cart.energy||state.paid.includes(cart.deliveryId))return true;
   state.paid.push(cart.deliveryId);
   if(cart.transferred)cart.protectedDeliveryIds=[...new Set([...(cart.protectedDeliveryIds??[]),cart.deliveryId])];
   if(level.completedIn==null&&world.floorCleared(state,state.floor))level.completedIn=level.actions;
   for(let i=0;i<state.floors.length-1;i++)if(world.floorCleared(state,i))state.unlocked=Math.max(state.unlocked,i+1);
- }
+  return true;
 }
 export function commandV100Session(runtime,command,callbacks={}){
  const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&command.type!=='restartFloor'))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
@@ -78,6 +106,13 @@ export function commandV100Session(runtime,command,callbacks={}){
   // Historic commands may have passed loaded cargo over an ore deposit.
   callbacks.blockLoadedOre=callbacks.blockLoadedOre===true;
  }
+ if(command.type==='supply'){
+  const level=world.current(s),index=command.args[0];
+  if(!supplyStation(s,level,index===0?level:level.extraChargers?.[index-1]))return fail('SUPPLY_INVALID','Não há energia disponível ou espaço na estação.');
+  if(upgrade)c.powered=true;
+  c.commands.push(clone(command));
+  return {ok:true,issues:[],message:'',value:1,tick:c.commands.length};
+ }
  if(command.type==='shock'){
   const live=world.current(s).hazards.some(p=>p.pipe&&world.sameCell(p,s));
   if(!live || command.args[0]>MAX_ENERGY-s.moves)return fail('SHOCK_INVALID','Descarga fora do conduíte ou acima da carga restante.');
@@ -94,7 +129,11 @@ export function commandV100Session(runtime,command,callbacks={}){
  const level=world.current(s),originX=s.x,originY=s.y,actions=level.actions??0;
  const rocks=(command.type==='step'||command.type==='useTool')?level.fragile:null;
  const previousFloor=s.floor,value=method(s,...args);
- if(world.current(s)===level&&level.actions>actions&&['step','rotate','useTool'].includes(command.type))supplyStations(s,level);
+ // Old recordings charged on actions. Mark new actions even when no LED moves.
+ if(world.current(s)===level&&level.actions>actions&&['step','rotate','useTool'].includes(command.type)&&(level.receiver||level.extraChargers?.some(station=>station.receiver))){
+  if(!callbacks.replay)command={...command,timedSupply:true};
+  else if(!command.timedSupply)for(const station of [level,...(level.extraChargers??[])])supplyStation(s,level,station);
+ }
  if(rocks&&level.fragile?.length<rocks.length){
   for(const rock of rocks)if(rock.ore&&!level.fragile.includes(rock)){
    const deposit={...rock};

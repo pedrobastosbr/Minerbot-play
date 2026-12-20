@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=15e23196b8a9';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=dbeaf5864379';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -108,6 +108,20 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(existing)existing.at={x:cmd.x,y:cmd.y};else{
     if(p.components.length>=66)return fail('Limite de componentes da fase atingido.');
     const type=cmd.componentType,props=next.profile===V100_PROFILE?defaultV100Props(cmd.componentType):{entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'push-only',cargo:null},wall:{},charger:{sessions:1}}[type];
+    if(type==='charger'){
+     if(cmd.sessions!==undefined){
+      if(!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');
+      props.sessions=cmd.sessions;
+     }
+     if(cmd.initialCharges!==undefined){
+      if(!cmd.receiver||!validInitialCharges(cmd.initialCharges))return fail('Use de 0 a 5 cargas no carregador radioativo.');
+      if(cmd.initialCharges)props.initialCharges=cmd.initialCharges;
+     }
+     if(cmd.receiver!==undefined){
+      if(next.profile!==V100_PROFILE||!['north','east','south','west'].includes(cmd.receiver))return fail('Receptor inválido.');
+      props.receiver=cmd.receiver;
+     }
+    }
     if(cmd.material!==undefined){
      if(next.profile!==V100_PROFILE||!ROCK_TYPES.includes(type)||cmd.material!==terrain[type])return fail('Material incompatível.');
      props.material=cmd.material;
@@ -152,7 +166,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    }
   }else if(cmd.type==='receiver'){
    if(next.profile!==V100_PROFILE||node?.type!=='charger'||!['none','north','east','south','west'].includes(cmd.value))return fail('Receptor inválido.');
-   if(cmd.value==='none')delete node.props.receiver;
+   if(cmd.value==='none'){
+    delete node.props.receiver;
+    delete node.props.initialCharges;
+   }
    else node.props.receiver=cmd.value;
   }else if(cmd.type==='crate'){
    const allowed=next.profile===V100_PROFILE?minerals:['bronze','silver','gold'];
@@ -197,6 +214,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(!setDeliveryGoal(next,p,node.props.deliveryId,cmd.goalId))return fail('Objetivo não encontrado.');
   }else if(cmd.type==='facing'){
    if(!(node?.type==='entry'||next.profile===V100_PROFILE&&node?.type==='shop')||!['north','east','south','west'].includes(cmd.facing))return fail('Orientação inválida.');node.props.facing=cmd.facing;
+  }else if(cmd.type==='initial-charges'){
+   if(next.profile!==V100_PROFILE||node?.type!=='charger'||!node.props.receiver||!validInitialCharges(cmd.value))return fail('Use de 0 a 5 cargas no carregador radioativo.');
+   if(cmd.value)node.props.initialCharges=cmd.value;
+   else delete node.props.initialCharges;
   }else if(cmd.type==='sessions'){
    if(node?.type!=='charger'||!Number.isInteger(cmd.sessions)||cmd.sessions<1||cmd.sessions>4)return fail('Use de 1 a 4 sessões.');node.props.sessions=cmd.sessions;
   }else if(cmd.type==='property'&&node?.type==='rupture'&&['power','interval'].includes(cmd.key)){
@@ -295,3 +316,5 @@ export function saveStudioEdit(storage,document,validate){
 export function readStudioDocuments(storage,validate){
  try{const documents=[],trashedDocuments=[],issues=[];for(let i=0;i<storage.length;i++){const key=storage.key(i);if(key?.startsWith(DRAFT_PREFIX)){const result=restoreStudioDocument(storage.getItem(key),validate);if(result.ok&&key===DRAFT_PREFIX+encodeURIComponent(result.document.source.campaignId))(isStudioDocumentTrashed(storage,result.document.source.campaignId)?trashedDocuments:documents).push(result.document);else issues.push('Um rascunho local inválido foi preservado sem abrir.');}}const activeId=storage.getItem(ACTIVE_KEY);return {ok:true,documents,trashedDocuments,activeId:documents.some(d=>d.source.campaignId===activeId)?activeId:null,issues};}catch{return {ok:false,documents:[],issues:['Armazenamento indisponível; edição em memória.']};}
 }
+
+function validInitialCharges(value){return Number.isInteger(value)&&value>=0&&value<=5;}

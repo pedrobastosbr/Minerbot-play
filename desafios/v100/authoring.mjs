@@ -55,7 +55,7 @@ export function validateV100Campaign(source){
      cells.set(key,c.type);
     }
    }
-   const fields=pipeTypes.includes(c.type)?['turns']:VEGETATION_TYPES.includes(c.type)?[]:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='ore'?['rock']:c.type==='charger'?['receiver']:c.type==='crate'?['finish','radioactive']:c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:ROCK_TYPES.includes(c.type)?['rotation','material']:VEGETATION_TYPES.includes(c.type)?['layer']:c.type==='rupture'?['power','interval']:[]))continue;
+   const fields=pipeTypes.includes(c.type)?['turns']:VEGETATION_TYPES.includes(c.type)?[]:{entry:['facing'],exit:['objectiveIds','destination'],collector:[],crate:['mobility','cargo','sockets','magnets'],wall:[],charger:['sessions'],hazard:[],wreck:['charge'],shop:[],dock:[],ore:['ore','deliveryId'],fragile:[],tool:['tool','uses']}[c.type];if(!fields||!record(c.props,fields,cp+'/props',c.type==='ore'?['rock']:c.type==='charger'?['receiver','initialCharges']:c.type==='crate'?['finish','radioactive']:c.type==='shop'?['facing']:c.type==='wreck'?['model','rotation']:ROCK_TYPES.includes(c.type)?['rotation','material']:VEGETATION_TYPES.includes(c.type)?['layer']:c.type==='rupture'?['power','interval']:[]))continue;
    const props=c.props,ref=(value)=>{id(value,cp+'/props/deliveryId',here);deliveries.add(value);};
    if(VEGETATION_TYPES.includes(c.type)&&props.layer!==undefined)one(props.layer,['below','above'],cp+'/props/layer');
    if(c.type==='entry'||c.type==='shop'&&props.facing!==undefined)one(props.facing,FACING,cp+'/props/facing');
@@ -71,6 +71,10 @@ export function validateV100Campaign(source){
    if(c.type==='crate'&&props.radioactive!==undefined){
     one(props.radioactive,[true],cp+'/props/radioactive');
     if(props.sockets.filter(Boolean).length!==2||props.magnets.length)add('VALUE_UNSUPPORTED',cp+'/props','A caixa radioativa precisa de dois encaixes.',here);
+   }
+   if(c.type==='charger'&&props.initialCharges!==undefined){
+    integer(props.initialCharges,0,5,cp+'/props/initialCharges');
+    if(!props.receiver)add('INVALID_VALUE',cp+'/props/initialCharges','Cargas iniciais exigem uma placa receptora.',here);
    }
    if(c.type==='charger'&&props.receiver!==undefined){
     one(props.receiver,FACING,cp+'/props/receiver');
@@ -123,7 +127,7 @@ export function compileV100Campaign(source){
    if(!c.props.receiver)return;
    const station=index===0?f:f.extraChargers[index-1];
    station.receiver=receiverAt(c);
-   station.charges=0;
+   station.charges=c.props.initialCharges??0;
   });
   if(wrecks.length)f.extraWrecks=wrecks.map(c=>({...c.at,...c.props}));
   addPipes(f,p.components);

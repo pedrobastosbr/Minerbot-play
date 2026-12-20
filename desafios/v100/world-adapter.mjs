@@ -1,6 +1,6 @@
 import {compileV100Campaign} from './authoring.mjs';
 import * as original from './runtime/world.mjs?v=loaded-ore';
-import {createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=loaded-ore';
+import {stationClock,createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=timed-supply';
 export * from './runtime/world.mjs?v=loaded-ore';
 let runtime=null,source=null,options=null,nonce='',lastNotice=0;
 let timing=null,timingKey=null;
@@ -43,6 +43,16 @@ function apply(type,args,callbacks){
 }
 export const step=(s,dx,dy,callbacks)=>apply('step',[dx,dy],callbacks);
 export const rotate=(s,direction=1,callbacks)=>apply('rotate',[direction],callbacks);
+const stationTick=stationClock();
+export function updateStations(room,now,paused){
+ let changed=false;
+ stationTick(room,now,paused,index=>{
+  if(apply('supply',[index])!==1)return false;
+  changed=true;
+  return true;
+ });
+ return changed;
+}
 export const shock=units=>apply('shock',[units]);
 export const charge=(s,units=1)=>apply('charge',[units]);
 export const travel=(s,destination)=>apply('travel',[destination]);

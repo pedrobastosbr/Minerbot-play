@@ -460,9 +460,9 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .rock-info{display:flex;align-items:center;gap:10px}
 .rock-info .art-wrap{width:50px;height:50px;flex:none}
 @media(max-width:700px){
- .inspector-panel:has(.variant-grid[aria-label="Material"],select[aria-label="Tipo de carregador"]) .library-grid{max-height:74px;overflow:auto}
- .inspector-panel:has(.variant-grid[aria-label="Material"],select[aria-label="Tipo de carregador"]) .library>:is(.panel-heading,p){display:none}
- .inspector-panel:has(.variant-grid[aria-label="Material"],select[aria-label="Tipo de carregador"]) .library{padding-block:4px}
+ .inspector-panel:has(.variant-grid[aria-label="Material"],.charger-preview) .library-grid{max-height:74px;overflow:auto}
+ .inspector-panel:has(.variant-grid[aria-label="Material"],.charger-preview) .library>:is(.panel-heading,p){display:none}
+ .inspector-panel:has(.variant-grid[aria-label="Material"],.charger-preview) .library{padding-block:4px}
  .variant-grid[aria-label="Material"] button{font-size:11px}
 }
 
@@ -470,3 +470,9 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .lima-glow{mix-blend-mode:screen;animation:lima-pulse 3.49s ease-in-out infinite alternate}
 @keyframes lima-pulse{from{opacity:.82}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.lima-glow{animation:none}}
+
+.charger-preview{display:flex;justify-content:center;align-items:center;min-height:80px}
+.charger-preview>.art-wrap{width:72px;height:72px;flex:none;display:block}
+.charger-preview.west{flex-direction:row-reverse}
+.charger-preview.north{flex-direction:column-reverse}
+.charger-preview.south{flex-direction:column}

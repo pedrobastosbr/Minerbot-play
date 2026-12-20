@@ -1,13 +1,14 @@
+import {drawSingleCharger} from '../v1/charger.mjs';
 import {CRUSH,crush,gravelTexture} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=community-1';
-import {shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=loaded-ore';
+import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=timed-supply';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=loaded-ore';
+import {chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=timed-supply';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -105,8 +106,6 @@ const WORKSHOP_OPEN_MS = 1000;
 let gameOverStarted = null;
 let reservePulseStarted = null;
 let energyTransfer = null;
-let stationChargeUsedAt = -Infinity;
-const stationUsage = new WeakMap();
 let dockActivatedAt = -Infinity;
 let dockActivationFloor = -1;
 let hatchOpenedAt = -Infinity;
@@ -186,15 +185,7 @@ const originalWreck = new Image();
 originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
 const burntWreck = new Image();
-const rampImage = new Image();
-// Sprite coordinates of the glass inside the center collar.
-const chargingLens={x:.5,y:.481,radius:.046};
-let chargingLensOff=null;
-rampImage.onload=()=>{
-  makeLampGlass(rampImage);
-  chargingLensOff=makeChargingLensOff();
-};
-rampImage.src = 'assets/charging-ramp-v5-compact.png';
+const chargerAtlas=energyImage;
 let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let liftTimer = null;
@@ -534,7 +525,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;stationChargeUsedAt=-Infinity;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
+function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -629,11 +620,15 @@ const pipeTicks=pipeClock();
 const pulses=new WeakMap();
 let previousPipeRoom=null;
 const poweredHazard=piece=>pulses.get(piece)?.status.powered??true;
-function updatePipes(){
+function updateTimedSystems(){
   const room=current(state);
   const paused=authoredChallenge.options.preview || authoringPaused || state.over ||
     state.completed || transition || orientationBlocked || document.hidden || document.querySelector('dialog[open]');
   const now=performance.now();
+  if(updateStations(room,now,paused)){
+    renderClock.invalidate();
+    refresh();
+  }
   if(previousPipeRoom!==room){
     for(const hazard of previousPipeRoom?.hazards??[])pulses.get(hazard)?.clock(now,true);
     previousPipeRoom=room;
@@ -653,7 +648,7 @@ function updatePipes(){
   }
 }
 function move(dx,dy){
-  updatePipes();
+  updateTimedSystems();
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
@@ -678,8 +673,6 @@ function move(dx,dy){
   const wreck = availableWreck(level,destination);
   const previousCharge = wreck?.charge;
   const previousMoves = state.moves;
-  const reserve = chargerReserve(level,destination);
-  const previousCharges = reserve?.charges;
   const previousRocks = level.fragile?.length;
   let brokenTool;
   const hazard=level.hazards.find(p=>sameCell(p,destination));
@@ -727,14 +720,10 @@ function move(dx,dy){
     contactDust={x:origin.x-dx*.5,y:origin.y-dy*.5,dx,dy,started:performance.now()};
     playSound('metalContact');
   }
-  if(reserve && reserve.charges < previousCharges){
-    stationChargeUsedAt=performance.now();
-    stationUsage.set(reserve===level?level.charger:reserve,stationChargeUsedAt);
-  }
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
   const shocked=moved&&hazard&&!pipeOff;
-  if(moved)updatePipes();
+  if(moved)updateTimedSystems();
   if(shocked){shockStarted=performance.now();playSound('surge');}
   if (moved && !state.over && (salvaged || canCharge(state))) {
     const consumed=shocked?2:1;
@@ -1102,12 +1091,10 @@ function activateTool(slot){
  const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
  const deposits=level.looseOre;
  const previousActions=level.actions;
- const previousCharges=level.charges;
  const tool=state.equipment.slots[slot];
  const position={x:state.x,y:state.y};
  let brokenTool;
  const message=useTool(state,slot,{onCrush,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
- if(level.charges<previousCharges)stationChargeUsedAt=performance.now();
  if(!sameCell(state,position)){
   steer(tracks,state.x-position.x,state.y-position.y);
   if(energyTransfer?.kind==='station')energyTransfer=null;
@@ -1483,9 +1470,8 @@ function drawEnvironment(time,rockAt){
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges,time,false,
-    level.extraChargers ? stationUsage.get(level.charger) ?? -Infinity : stationChargeUsedAt);
-  for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
+  if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
+  for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
@@ -1751,60 +1737,29 @@ function makeLampGlass(source) {
 function drawLampState(point,corner,intensity,source=lampStationImage) {
   if(intensity>=.999)return;
   const x=boardX(point.x),y=boardY(point.y);
-  const ramp=source===rampImage;
   const material=lampGlassStates.get(source);
   if(!material)return;
   const [column,row]=[[0,0],[1,0],[1,1],[0,1]][corner];
-  const sw=ramp?source.naturalWidth:source.naturalWidth/3;
+  const sw=source.naturalWidth/3;
   const sh=source.naturalHeight;
-  const inset=ramp?0:.025;
-  const scale=ramp?1:.95;
+  const inset=.025;
+  const scale=.95;
   ctx.save();
   ctx.globalAlpha=1-Math.max(0,intensity);
-  ctx.drawImage(material,(ramp?0:2*sw)+column*sw/2,row*sh/2,sw/2,sh/2,
+  ctx.drawImage(material,2*sw+column*sw/2,row*sh/2,sw/2,sh/2,
     x+tile*(inset+column*scale/2),y+tile*(inset+row*scale/2),tile*scale/2,tile*scale/2);
   ctx.restore();
 }
 
-function makeChargingLensOff() {
-  const {x,y,radius}=chargingLens;
-  const sourceSize=rampImage.naturalWidth;
-  const diameter=radius*2*sourceSize;
-  const surface=document.createElement('canvas');
-  surface.width=surface.height=Math.ceil(diameter);
-  const paint=surface.getContext('2d');
-  const center=surface.width/2;
-  paint.beginPath();
-  paint.arc(center,center,center,0,Math.PI*2);
-  paint.clip();
-  paint.filter='brightness(.23) saturate(.55)';
-  paint.drawImage(rampImage,(x-radius)*sourceSize,(y-radius)*sourceSize,diameter,diameter,0,0,surface.width,surface.height);
-  return surface;
+function drawReserveBerths(){
+  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,true);
 }
 
-function drawReserveBerths() {
-  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,0,true);
-}
-
-function drawChargingPlatform(point,charges,time,reserve=false,usedAt=stationChargeUsedAt) {
-  if(!rampImage.naturalWidth)return;
-  const x=boardX(point.x),y=boardY(point.y);
+function drawChargingPlatform(point,charges,reserve=false) {
+  if(!chargerAtlas.naturalWidth)return;
   ctx.save();
   if(reserve)ctx.filter='brightness(.70) saturate(.58)';
-  ctx.drawImage(rampImage,x,y,tile,tile);
-  ctx.restore();
-  for(let index=0;index<4;index++){
-    let lit=index<charges?1:0;
-    if(!reserve&&index===charges)lit=1-liftEase(time-usedAt,0,700);
-    drawLampState(point,index,lit,rampImage);
-  }
-  if(!chargingLensOff)return;
-  const lens=chargingLens;
-  const diameter=2*lens.radius*tile;
-  const dimAmount=charges>0?.35*(1-Math.cos(time*Math.PI*2/1800)):1;
-  ctx.save();
-  ctx.globalAlpha=dimAmount;
-  ctx.drawImage(chargingLensOff,x+(lens.x-lens.radius)*tile,y+(lens.y-lens.radius)*tile,diameter,diameter);
+  drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
   ctx.restore();
 }
 
@@ -2434,7 +2389,7 @@ function energyStations(room,time){
     if(!plate)continue;
     const base=station===room?room.charger:station;
     if(!energyImage.naturalWidth){
-      drawChargingPlatform(base,station.charges,time);
+      drawChargingPlatform(base,station.charges);
       drawStation(plate,1,'#abdc41');
       continue;
     }
@@ -2602,7 +2557,7 @@ function activeAnimation(time){
     reservePulseStarted!==null||
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
-    time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||
+    time-hatchOpenedAt<900||time-dockActivatedAt<1500||
     time-lastPulse<300||time<fractureUntil||time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
     level.crates.some(crate=>{
@@ -2613,7 +2568,7 @@ function activeAnimation(time){
 function renderLoop(time){
   frameRequest=null;
   if(document.hidden||authoringPaused)return;
-  updatePipes();
+  updateTimedSystems();
   const phone=phonePortrait();
   if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
@@ -2622,7 +2577,7 @@ function startRenderLoop(){
   if(frameRequest===null&&!document.hidden)frameRequest=requestAnimationFrame(renderLoop);
 }
 function stopRenderLoop(){
-  updatePipes();
+  updateTimedSystems();
   if(frameRequest!==null)cancelAnimationFrame(frameRequest);
   frameRequest=null;
   renderClock.invalidate();

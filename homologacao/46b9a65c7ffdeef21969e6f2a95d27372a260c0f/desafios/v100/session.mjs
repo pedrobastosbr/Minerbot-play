@@ -103,7 +103,8 @@ export function listV100Checkpoints(runtime){
 }
 export function restoreV100Checkpoint(runtime,floor){
  const c=context(runtime),checkpoint=c.checkpoints.get(floor);
- if(!c.eligible||!checkpoint)return fail('CHECKPOINT_NOT_FOUND','Ponto de retomada indisponível.');
+ // Only eligible runs create checkpoints. Replaying the prefix discards any later inspection.
+ if(!checkpoint)return fail('CHECKPOINT_NOT_FOUND','Ponto de retomada indisponível.');
  const restored=createV100Session(c.source,{contentVersion:c.contentVersion,mode:c.mode});
  if(!restored.ok)return restored;
  for(const command of c.commands.slice(0,checkpoint.commandCount)){

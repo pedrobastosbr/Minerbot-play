@@ -1,29 +1,29 @@
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=e146ef4cbf1b';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=91c16cd393af';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=e146ef4cbf1b';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=e146ef4cbf1b';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=91c16cd393af';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=91c16cd393af';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=e146ef4cbf1b';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=91c16cd393af';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=e146ef4cbf1b';
-import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=e146ef4cbf1b';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=e146ef4cbf1b';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=e146ef4cbf1b';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=91c16cd393af';
+import {createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=91c16cd393af';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=91c16cd393af';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=91c16cd393af';
 import {PHASE_THEMES,VEGETATION_TYPES,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=e146ef4cbf1b';
+import {createV100Embed} from './v100-embed.mjs?build=91c16cd393af';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=e146ef4cbf1b';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=e146ef4cbf1b';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=e146ef4cbf1b';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=e146ef4cbf1b';
-import {createServicePreviewController} from './service-preview.mjs?build=e146ef4cbf1b';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=e146ef4cbf1b';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=e146ef4cbf1b';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=e146ef4cbf1b';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=e146ef4cbf1b';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=e146ef4cbf1b';
+import {verifyWithLocalService} from './service-client.mjs?build=91c16cd393af';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=91c16cd393af';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=91c16cd393af';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=91c16cd393af';
+import {createServicePreviewController} from './service-preview.mjs?build=91c16cd393af';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=91c16cd393af';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=91c16cd393af';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=91c16cd393af';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=91c16cd393af';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=91c16cd393af';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -809,12 +809,14 @@ function renderTestCheckpoints(){
 function rewindTestToCheckpoint(){
  const status=$('test-checkpoint-status');
  const show=message=>{status.textContent=message;status.hidden=false;};
- if(!v100Test||testConfig?.options.mode!=='campaign')return;
+ if(!v100Test||testConfig?.options.mode!=='campaign')return show('Abra o desafio completo para voltar a este ponto.');
+ const point=$('test-checkpoint').selectedOptions[0];
+ if(!point)return show('Escolha um ponto de retomada.');
  const storage=managerStorage();
  const saved=loadCommunityProgress(storage,testConfig.source,testConfig.options);
  if(!saved.ok){show(saved.issues[0].message);return;}
- if(saved.runtime.state.completed)return;
- const restored=restoreV100Checkpoint(saved.runtime,Number($('test-checkpoint').value));
+ if(saved.runtime.state.completed)return show('O desafio salvo já foi concluído. A conclusão foi preservada.');
+ const restored=restoreV100Checkpoint(saved.runtime,Number(point.value));
  if(!restored.ok){show(restored.issues[0].message);return;}
  const persisted=saveCommunityProgress(storage,restored.runtime);
  if(!persisted.ok){show(persisted.issues[0].message);return;}
@@ -823,24 +825,53 @@ function rewindTestToCheckpoint(){
  proofGeneration++;
  workflowCards.delete(doc);
  v100Test.dispose();v100Test=null;
+ testConfig.pendingCheckpoint={floor:Number(point.value),commands:testSession.commandCount,label:point.textContent};
+ show('Retomando '+point.textContent+'…');
  renderTest();
- show('Ponto de retomada restaurado.');
- setTestMenu(false);
 }
 $('test-restore-checkpoint').onclick=rewindTestToCheckpoint;
 
 function renderV100Test(message){
  $('test-dialog').classList.add('native-session');
  const s=testSession.state,key=JSON.stringify([testConfig.source,testConfig.options]);testPresentation?.finish();$('legacy-test-layout').hidden=true;$('v100-test-stage').hidden=false;$('test-title').textContent=s.floors[s.floor].name;$('test-save').textContent='✓ Progresso salvo automaticamente';$('test-new').disabled=false;
- if(!v100Test||key!==v100EmbedKey){v100Test?.dispose();v100EmbedKey=key;const captured=doc,config=testConfig;v100Test=createV100Embed($('v100-test-stage'),{source:config.source,contentVersion:config.options.contentVersion,mode:config.options.mode,onFinishAction:()=>{
-  if(doc!==captured||testConfig!==config||!$('test-dialog').open||$('share-dialog').open)return;
-  if(config.options.mode==='phase-sequence')testFullChallenge();
-  else openShare();
- },onProgress:({completion})=>{
-  if(doc!==captured||testConfig!==config)return;
-  const replay=completion&&restoreV100Session(completion,{source:config.source,...config.options});
-  const saved=replay?.ok&&replay.runtime.state.completed?replay:loadCommunityProgress(managerStorage(),config.source,config.options);
-  if(saved.ok){testSession=saved.runtime;proofGeneration++;workflowCards.delete(doc);const state=testSession.state;renderTestCheckpoints();$('test-title').textContent=state.floors[state.floor].name;$('test-completion').hidden=!state.completed||testSession.mode!=='campaign';updateWorkflowStatus();updateTestModeHelp();if(state.completed&&testSession.mode==='campaign')checkAutomaticCompletion();}}});}
+ if(!v100Test||key!==v100EmbedKey){
+  v100Test?.dispose();
+  v100EmbedKey=key;
+  const captured=doc,config=testConfig;
+  v100Test=createV100Embed($('v100-test-stage'),{
+   source:config.source,contentVersion:config.options.contentVersion,mode:config.options.mode,
+   onFinishAction:()=>{
+    if(doc!==captured||testConfig!==config||!$('test-dialog').open||$('share-dialog').open)return;
+    if(config.options.mode==='phase-sequence')testFullChallenge();
+    else openShare();
+   },
+   onProgress:({commands,completion})=>{
+    if(doc!==captured||testConfig!==config)return;
+    const replay=completion&&restoreV100Session(completion,{source:config.source,...config.options});
+    const saved=replay?.ok&&replay.runtime.state.completed?replay:loadCommunityProgress(managerStorage(),config.source,config.options);
+    const pending=config.pendingCheckpoint;
+    if(pending){
+     delete config.pendingCheckpoint;
+     const status=$('test-checkpoint-status');
+     const confirmed=saved.ok&&commands===pending.commands&&saved.runtime.commandCount===commands&&saved.runtime.state.floor===pending.floor;
+     status.textContent=confirmed?'Retomado em '+pending.label+'.':'Não foi possível confirmar a retomada. Confira a fase antes de continuar.';
+     status.hidden=false;
+     if(confirmed)setTestMenu(false);
+    }
+    if(!saved.ok)return;
+    testSession=saved.runtime;
+    proofGeneration++;
+    workflowCards.delete(doc);
+    const state=testSession.state;
+    renderTestCheckpoints();
+    $('test-title').textContent=state.floors[state.floor].name;
+    $('test-completion').hidden=!state.completed||testSession.mode!=='campaign';
+    updateWorkflowStatus();
+    updateTestModeHelp();
+    if(state.completed&&testSession.mode==='campaign')checkAutomaticCompletion();
+   }
+  });
+ }
  v100Test.pause(false);$('test-completion').hidden=!s.completed||testSession.mode!=='campaign';if(s.completed&&testSession.mode==='campaign')checkAutomaticCompletion();updateWorkflowStatus();
 }
 const nativeBoards=new Map();

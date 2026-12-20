@@ -1,3 +1,4 @@
+import {CRUSH,crush,gravelTexture} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
@@ -119,6 +120,65 @@ lampStationImage.src='assets/stations-v2-compact.png';
 const rockImage = new Image();
 rockImage.onload = () => invalidateFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
+const energyImage=new Image(),limaImage=new Image();
+energyImage.onload=limaImage.onload=()=>renderClock.invalidate();
+energyImage.src='assets/energia-dupla.png';
+limaImage.src='assets/radioativo-lima.png';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const mineralImage=new Image();
+let gravelDust;
+mineralImage.onload=()=>{gravelDust=gravelTexture(mineralImage);renderClock.invalidate();};
+mineralImage.src='assets/minerais-128.png';
+const fractures=new WeakMap();
+let fractureUntil=-Infinity;
+function onCrush(rock,dx,dy){
+  if(!mineralImage.naturalWidth)return;
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=128;
+  mineralTile(sprite.getContext('2d'),rock,false,0,0,128);
+  const started=performance.now();
+  fractures.set(rock,{rock,dx,dy,sprite,started});
+  fractureUntil=started+CRUSH;
+}
+function mineralTile(context,p,loose,x,y,size){
+  const row={B:0,S:1,G:2,R:3,gravel:4,obsidian:5}[p.ore],column=loose?3:(p.x+2*p.y)%3;
+  if(p.ore==='R'&&limaImage.naturalWidth){
+    context.drawImage(limaImage,column*192,0,192,192,x,y,size,size);
+    return;
+  }
+  context.drawImage(mineralImage,column*128,row*128,128,128,x,y,size,size);
+}
+function mineralPiece(p,loose,scale=1,opacity=1){
+  const hit=fractures.get(p),ms=hit?performance.now()-hit.started:Infinity;
+  const amount=hit?liftEase(ms,185,315):1;
+  const size=tile*1.11*scale*(.28+.72*amount);
+  ctx.save();
+  ctx.translate(boardX(p.x)+tile*.5,boardY(p.y)+tile*.5);
+  ctx.save();
+  ctx.globalAlpha=opacity*amount;
+  ctx.shadowColor='#080401e0';ctx.shadowOffsetY=tile*.047;ctx.shadowBlur=tile*.055;
+  if(loose&&p.ore==='gravel'){
+    ctx.shadowColor='transparent';
+    ctx.rotate(-.43);ctx.scale(1,.66);
+    ctx.drawImage(gravelDust,-size/2,-size/2,size,size);
+  }else mineralTile(ctx,p,loose,-size/2,-size/2,size);
+  if(p.ore==='R'&&limaImage.naturalWidth){
+    const width=size*512/(loose?458:386);
+    const power=reduceMotion.matches?1:1+.18*Math.sin(performance.now()*.0018);
+    ctx.shadowColor='transparent';
+    ctx.globalCompositeOperation='screen';
+    for(let i=0;i<power;i++){
+      ctx.globalAlpha=opacity*amount*Math.min(1,power-i);
+      ctx.drawImage(limaImage,(loose?3:(p.x+2*p.y)%3)*192,192,192,192,-width/2,-width/2,width,width);
+    }
+  }
+  ctx.restore();
+  if(ms<CRUSH){
+    ctx.scale(tile,tile);
+    crush(ctx,hit.sprite,hit,ms,liftEase,transportNoise,pileColors);
+  }else if(hit)fractures.delete(p);
+  ctx.restore();
+}
 const fragileRockImage = new Image();
 fragileRockImage.onload = () => renderClock.invalidate();
 fragileRockImage.src = 'assets/fragile-rock-v1.png';
@@ -486,7 +546,7 @@ function showBoardHint(message){
 function refresh(message){
   if(message){
     status.textContent=message;
-    if(/sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
+    if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
       showBoardHint(message);
     }
   }
@@ -612,7 +672,7 @@ function move(dx,dy){
   const level = current(state);
   const linked = linkedCrate(state);
   const movingCrate = linked || level.crates.find(crate => crate.x === x + dx && crate.y === y + dy);
-  const carts=level.crates.map(cart=>({cart,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
+  const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
   const deposits = level.looseOre;
   const wasPaid = state.paid.length;
   const wreck = availableWreck(level,destination);
@@ -624,7 +684,7 @@ function move(dx,dy){
   let brokenTool;
   const hazard=level.hazards.find(p=>sameCell(p,destination));
   const pipeOff=Boolean(hazard?.interval&&!poweredHazard(hazard));
-  const message = step(state, dx, dy, {pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+  const message = step(state, dx, dy, {onCrush,pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
   if(level.fragile?.length < previousRocks){
     invalidateFloor();
     const side=dx===1?1:dx===-1?3:dy===1?2:0;
@@ -661,7 +721,7 @@ function move(dx,dy){
     hatchOpenedAt = performance.now();
     hatchUnlockSoundPending = true;
   }
-  for(const {cart,origin} of unloaded)startDelivery(cart,origin,linked?null:{dx,dy});
+  for(const {cart,origin,energy} of unloaded)startDelivery(cart.radioactive?{...cart,energy}:cart,origin,linked?null:{dx,dy});
   if(delivered&&movingCrate&&!linked){
     const {origin}=carts.find(({cart})=>cart===movingCrate);
     contactDust={x:origin.x-dx*.5,y:origin.y-dy*.5,dx,dy,started:performance.now()};
@@ -739,7 +799,7 @@ function rotate(direction=1){
 function describeCrate(crate){
   playSound('inspect');
   const fit=contactFit({...state,crate});
-  const ore=crate.empty?'Caçambinha vazia. Passe sobre minério solto para carregar.':`${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
+  const ore=crate.radioactive?(crate.empty?'Caixa radioativa vazia.':crate.energy?'Radioativo · '+crate.energy+'/5 cargas.':'Esgotado. Esvazie no coletor.'):crate.empty?'Caçambinha vazia. Passe sobre minério solto para carregar.':`${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
   status.textContent=crate.linked?`${ore} Caixa conectada.`:fit?`${ore} Ferramenta ${TOOL_NAMES[fit.tool]}, encaixe ${TOOL_NAMES[fit.socket]}.`:ore;
 }
 const workshop=document.querySelector('#workshop-dialog');
@@ -1037,14 +1097,14 @@ function activateTool(slot){
  if(!ready||interactionBusy()||workshop.open||dialog.open||phaseDialog.open||overDialog.open)return;
  const level=current(state);
  const wasDownOpen=downHatchOpen(state);
- const carts=level.crates.map(cart=>({cart,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
+ const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
  const deposits=level.looseOre;
  const previousActions=level.actions;
  const previousCharges=level.charges;
  const tool=state.equipment.slots[slot];
  const position={x:state.x,y:state.y};
  let brokenTool;
- const message=useTool(state,slot,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+ const message=useTool(state,slot,{onCrush,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
  if(level.charges<previousCharges)stationChargeUsedAt=performance.now();
  if(!sameCell(state,position)){
   steer(tracks,state.x-position.x,state.y-position.y);
@@ -1055,7 +1115,7 @@ function activateTool(slot){
   if(empty&&!cart.empty)startPickup(cart,origin,deposits,level);
  }
  const unloaded=carts.filter(({cart,empty})=>!empty&&cart.empty);
- for(const {cart,origin} of unloaded)startDelivery(cart,origin);
+ for(const {cart,origin,energy} of unloaded)startDelivery(cart.radioactive?{...cart,energy}:cart,origin);
  if(!wasDownOpen&&downHatchOpen(state)){
   hatchOpenedAt=performance.now();
   hatchUnlockSoundPending=true;
@@ -1421,13 +1481,14 @@ function drawEnvironment(time,rockAt){
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  if(level.charger)drawChargingPlatform(level.charger,level.charges,time,false,
+  if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges,time,false,
     level.extraChargers ? stationUsage.get(level.charger) ?? -Infinity : stationChargeUsedAt);
-  for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
+  for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges,time,false,stationUsage.get(pad)??-Infinity);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){
+    if(p.ore&&mineralImage.naturalWidth){mineralPiece(p,false);continue;}
     if(p.pipe && hasPipeArt)continue;
     const x=boardX(p.x),y=boardY(p.y);
     if (rockImage.naturalWidth) {
@@ -1906,16 +1967,22 @@ function drawTransportEnergy(transit,time,foreground=false) {
 }
 
 function drawOre(crate) {
+  if(crate.ore==='R'&&mineralImage.naturalWidth){
+    if(!crate.energy)ctx.filter='grayscale(1) brightness(.65)';
+    mineralTile(ctx,crate,true,-.37,-.37,.74);return;
+  }
   layer(ctx,crateImage,({B:12,S:13,G:14})[crate.ore]??12);
 }
 
 const pileColors = {
+  R: ['#142c07','#429610','#abf420','#f2ffd6'],
   B: ['#463026','#81543a','#be8256','#dfaa78'],
   S: ['#44494b','#767f82','#adb7b8','#dae0dc'],
   G: ['#554020','#956e32','#cc9e45','#edd17a'],
 };
 
 function drawOrePile(deposit, scale = 1, opacity = 1) {
+  if(mineralImage.naturalWidth)return mineralPiece(deposit,true,scale,opacity);
   const [shadow,base,face,glint]=pileColors[deposit.ore]??pileColors.S;
   const seed=deposit.x*419+deposit.y*179+state.floor*613;
   ctx.save();
@@ -1965,6 +2032,7 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
 
 const crateFinish=crate=>crate.finish??0;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
+  if(crate.radioactive&&energyImage.naturalWidth)return energyCart(crate,crateVisual,scale,doors,drop);
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
   ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
@@ -1972,8 +2040,14 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
     layer(ctx,crateImage,crateFinish(crate));
     if(doors!==null)drawCartDoors(doors);
     if(!crate.empty&&drop<1){
-      const size=(1-(doors??0)*.18)*(1-drop*.85);
-      ctx.save();ctx.scale(size,size);ctx.globalAlpha*=1-drop;
+      ctx.save();
+      if(drop>0){
+        ctx.beginPath();ctx.rect(-.27,-.27,.54,.54);ctx.clip();
+        ctx.translate(0,.19*drop);
+        const size=1-.59*drop;
+        ctx.scale(size,size);
+        ctx.globalAlpha*=1-drop*drop;
+      }
       drawOre(crate);ctx.restore();
     }
     for(let side=0;side<4;side++){
@@ -2141,41 +2215,14 @@ function startPickup(crate, origin, deposits, level) {
 }
 
 function drawPickup(crate, position, elapsed) {
-  const gatherDuration=PICKUP.filled-PICKUP.gather;
-  const fill=liftEase(elapsed,PICKUP.gather+120,gatherDuration-120);
+  // Reach the pile before opening the floor. All fragments stay in the well.
   const lift=liftEase(elapsed,100,PICKUP.approach-100)
     *(1-liftEase(elapsed,PICKUP.filled,PICKUP.end-PICKUP.filled));
   const raised={x:position.x,y:position.y-.11*lift};
   const doors=liftEase(elapsed,PICKUP.approach,180)
-    *(1-liftEase(elapsed,PICKUP.filled-150,300));
+    *(1-liftEase(elapsed,PICKUP.filled-120,260));
+  const fill=liftEase(elapsed,PICKUP.gather+35,PICKUP.filled-PICKUP.gather-35);
   drawCrate({...crate,empty:fill===0},raised,1+.04*lift,doors||null,1-fill);
-
-  // Stagger loose fragments around the rim so the load visibly rises into the tray.
-  const [,base,face,glint]=pileColors[crate.ore]??pileColors.S;
-  ctx.save();
-  ctx.translate(boardX(position.x)+tile*.5,boardY(position.y)+tile*.5);
-  ctx.scale(tile,tile);
-  for(let i=0;i<24;i++){
-    const delay=i*15;
-    const flight=(elapsed-PICKUP.gather-delay)/(gatherDuration-350);
-    if(flight<=0||flight>=1)continue;
-    const angle=transportNoise(i+410)*Math.PI*2;
-    const radius=.34+transportNoise(i+520)*.12;
-    const travel=liftEase(flight,0,1);
-    const x=Math.cos(angle)*radius*(1-travel);
-    const y=Math.sin(angle)*radius*.85*(1-travel)-.11*lift*travel-.25*Math.sin(flight*Math.PI);
-    const size=.012+transportNoise(i+640)*.024;
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(angle+flight*2);
-    ctx.globalAlpha=Math.min(1,flight*8,(1-flight)*8);
-    ctx.fillStyle=i%5===0?glint:i%2?face:base;
-    ctx.beginPath();ctx.moveTo(-size,-size*.3);ctx.lineTo(-size*.22,-size);
-    ctx.lineTo(size,-size*.44);ctx.lineTo(size*.6,size*.8);ctx.lineTo(-size*.55,size*.62);
-    ctx.closePath();ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
 }
 
 function crateAnimating(crate) {
@@ -2248,7 +2295,7 @@ function drawDeliveries(time) {
       ctx.lineWidth = 2;
       ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(11,tile * .22)}px ui-monospace,monospace`;
-      const label = `+${crate.value} CR`;
+      const label = crate.radioactive?'Caixa vazia':`+${crate.value} CR`;
       const x = boardX(crate.x) + .5 * tile;
       const y = boardY(crate.y) + (.43 - rise * .64) * tile;
       ctx.strokeText(label, x, y);
@@ -2311,6 +2358,112 @@ function updateEnergyTransfer(time) {
   }
 }
 
+// Interpolate only the presentation. The session owns both reserves.
+const reserves=new WeakMap();
+let lastPulse=-Infinity;
+function energySprite(index,size=1){
+  ctx.drawImage(energyImage,index%4*160,Math.floor(index/4)*160,160,160,-size/2,-size/2,size,size);
+}
+// Silhouettes in the 320 px Blender render. Each shard travels vertically
+// inside the open floor, at a slightly different depth. The rim never moves.
+const energyShards=[
+  [88,94,106,75,131,78,111,103,100,107],
+  [71,122,103,99,118,111,111,134,75,151],
+  [118,100,135,89,182,67,199,75,215,76,228,86,225,104,187,110,159,134,137,139,122,122],
+  [229,124,238,115,250,122,248,149,232,145],
+  [76,164,126,133,140,147,119,173,90,186],
+  [126,157,162,138,198,110,215,122,219,146,191,181,158,201,134,192,122,177],
+  [221,164,240,158,249,165,247,187,226,190],
+  [106,183,125,177,137,202,113,198],
+  [73,220,89,185,118,198,145,207,152,229,140,248,99,242,73,228],
+  [154,214,172,193,213,176,235,197,227,202,245,208,239,226,211,240,204,230,164,234],
+  [146,239,152,227,170,240,163,250,150,248]
+];
+function movingCrystals(energy,drop){
+  if(drop===0){energySprite(energy);return;}
+  ctx.save();
+  ctx.beginPath();ctx.rect(-.31,-.31,.62,.62);ctx.clip();
+  ctx.scale(1/320,1/320);
+  energyShards.forEach((points,i)=>{
+    const depth=Math.min(1,Math.max(0,(drop-.23*transportNoise(83+i))/.77));
+    if(depth===1)return;
+    ctx.save();
+    ctx.translate(0,depth*66);
+    ctx.rotate((transportNoise(29+i)-.5)*.42*depth);
+    ctx.scale(1-.58*depth,1-.58*depth);
+    ctx.beginPath();
+    for(let j=0;j<points.length;j+=2)ctx.lineTo(points[j]-160,points[j+1]-160);
+    ctx.closePath();ctx.clip();
+    ctx.globalAlpha*=1-depth**3;
+    energySprite(energy,320);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+function energyCart(cart,pose,scale,doors,drop){
+  ctx.save();
+  ctx.translate(boardX(pose.x)+tile*.5,boardY(pose.y)+tile*.5);
+  ctx.scale(tile*scale,tile*scale);
+  const energy=cart.energy??0;
+  if(doors===null){
+    energySprite(cart.empty?6:energy);
+  }else{
+    energySprite(6);
+    // The Blender frames contain the whole cart. Move only the cargo cutout,
+    // leaving the chassis, sockets and LED rail anchored to the cart.
+    ctx.save();
+    ctx.scale(1.14,1.14);
+    drawCartDoors(doors);
+    ctx.restore();
+    if(!cart.empty&&drop<1){
+      movingCrystals(energy,drop);
+      ctx.save();
+      ctx.beginPath();ctx.rect(.345,-.29,.12,.58);ctx.clip();
+      energySprite(Math.round(energy*(1-drop)));
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function energyStations(room,time){
+  for(const station of [room,...(room.extraChargers??[])]){
+    const plate=station.receiver;
+    if(!plate)continue;
+    const base=station===room?room.charger:station;
+    if(!energyImage.naturalWidth){
+      drawChargingPlatform(base,station.charges,time);
+      drawStation(plate,1,'#abdc41');
+      continue;
+    }
+    const dx=plate.x-base.x,dy=plate.y-base.y;
+    const last=reserves.get(station);
+    if(last&&last.count<station.charges&&!reduceMotion.matches)lastPulse=time;
+    const start=last&&last.count<station.charges?time:last?.start??-Infinity;
+    if(!last||last.count!==station.charges)reserves.set(station,{count:station.charges,start});
+    const t=reduceMotion.matches?1:Math.min(1,(time-start)/270);
+    ctx.save();
+    ctx.translate(boardX(base.x)+tile/2,boardY(base.y)+tile/2);
+    ctx.scale(tile,tile);
+    ctx.rotate(Math.atan2(dy,dx));
+    energySprite(8+station.charges);
+    ctx.translate(1,0);energySprite(7);
+    ctx.restore();
+    if(t<1){
+      // Travel along the connection to the LED that just received a charge.
+      ctx.save();
+      ctx.translate(boardX(base.x)+tile/2,boardY(base.y)+tile/2);
+      ctx.scale(tile,tile);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.translate(.63-.2*t,(3-station.charges)*.08*t);
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=Math.sin(Math.PI*t);
+      const glow=ctx.createRadialGradient(0,0,0,0,0,.22);
+      glow.addColorStop(0,'#f9ffd9');glow.addColorStop(.25,'#bafa42');glow.addColorStop(1,'#82ff0000');
+      ctx.fillStyle=glow;ctx.fillRect(-.22,-.22,.44,.44);
+      ctx.restore();
+    }
+  }
+}
 function frame(time) {
   // Closing a Studio test can collapse the iframe before its pause message arrives.
   if(!floorSurface.width||!floorSurface.height) return;
@@ -2369,6 +2522,8 @@ function frame(time) {
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time, current(state).theme === 'vegetation' && mossRock.naturalWidth ? () => mossRock : undefined);
   const room=current(state);
+  if(mineralImage.naturalWidth)for(const deposit of room.gravel??[])mineralPiece(deposit,true);
+  energyStations(room,time);
   const pipes=room.pipes;
   if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes,pipe=>{
     if(pipe.power==='off')return false;
@@ -2445,7 +2600,7 @@ function activeAnimation(time){
     liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
     time-hatchOpenedAt<900||time-dockActivatedAt<1500||time-stationChargeUsedAt<700||
-    time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
+    time-lastPulse<300||time<fractureUntil||time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
     level.crates.some(crate=>{
       const pose=crateVisuals.get(crate.id);

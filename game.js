@@ -1832,8 +1832,14 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
     layer(ctx,crateImage,crateFinish(crate));
     if(doors!==null)drawCartDoors(doors);
     if(!crate.empty&&drop<1){
-      const size=(1-(doors??0)*.18)*(1-drop*.85);
-      ctx.save();ctx.scale(size,size);ctx.globalAlpha*=1-drop;
+      ctx.save();
+      if(drop>0){
+        ctx.beginPath();ctx.rect(-.27,-.27,.54,.54);ctx.clip();
+        ctx.translate(0,.19*drop);
+        const size=1-.59*drop;
+        ctx.scale(size,size);
+        ctx.globalAlpha*=1-drop*drop;
+      }
       drawOre(crate);ctx.restore();
     }
     for(let side=0;side<4;side++){
@@ -2001,41 +2007,14 @@ function startPickup(crate, origin, deposits, level) {
 }
 
 function drawPickup(crate, position, elapsed) {
-  const gatherDuration=PICKUP.filled-PICKUP.gather;
-  const fill=liftEase(elapsed,PICKUP.gather+120,gatherDuration-120);
+  // Reach the pile before opening the floor. All fragments stay in the well.
   const lift=liftEase(elapsed,100,PICKUP.approach-100)
     *(1-liftEase(elapsed,PICKUP.filled,PICKUP.end-PICKUP.filled));
   const raised={x:position.x,y:position.y-.11*lift};
   const doors=liftEase(elapsed,PICKUP.approach,180)
-    *(1-liftEase(elapsed,PICKUP.filled-150,300));
+    *(1-liftEase(elapsed,PICKUP.filled-120,260));
+  const fill=liftEase(elapsed,PICKUP.gather+35,PICKUP.filled-PICKUP.gather-35);
   drawCrate({...crate,empty:fill===0},raised,1+.04*lift,doors||null,1-fill);
-
-  // Stagger loose fragments around the rim so the load visibly rises into the tray.
-  const [,base,face,glint]=pileColors[crate.ore]??pileColors.S;
-  ctx.save();
-  ctx.translate(boardX(position.x)+tile*.5,boardY(position.y)+tile*.5);
-  ctx.scale(tile,tile);
-  for(let i=0;i<24;i++){
-    const delay=i*15;
-    const flight=(elapsed-PICKUP.gather-delay)/(gatherDuration-350);
-    if(flight<=0||flight>=1)continue;
-    const angle=transportNoise(i+410)*Math.PI*2;
-    const radius=.34+transportNoise(i+520)*.12;
-    const travel=liftEase(flight,0,1);
-    const x=Math.cos(angle)*radius*(1-travel);
-    const y=Math.sin(angle)*radius*.85*(1-travel)-.11*lift*travel-.25*Math.sin(flight*Math.PI);
-    const size=.012+transportNoise(i+640)*.024;
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.rotate(angle+flight*2);
-    ctx.globalAlpha=Math.min(1,flight*8,(1-flight)*8);
-    ctx.fillStyle=i%5===0?glint:i%2?face:base;
-    ctx.beginPath();ctx.moveTo(-size,-size*.3);ctx.lineTo(-size*.22,-size);
-    ctx.lineTo(size,-size*.44);ctx.lineTo(size*.6,size*.8);ctx.lineTo(-size*.55,size*.62);
-    ctx.closePath();ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
 }
 
 function crateAnimating(crate) {

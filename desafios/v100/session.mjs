@@ -8,9 +8,10 @@ export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
 const arity={shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
+ if(Object.hasOwn(command,'discardRadioactive')&&(command.type!=='step'||command.discardRadioactive!==true))return false;
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
  if(Object.hasOwn(command,'pipeOff')&&(command.type!=='step'||command.pipeOff!==true))return false;
  const a=command.args,int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max,group=x=>['carry','slots'].includes(x);
@@ -27,6 +28,22 @@ export function createV100Session(source,{contentVersion='draft-1',mode='campaig
 }
 export function mutableV100State(runtime){return context(runtime).state;}
 export function sourceV100(runtime){return clone(context(runtime).source);}
+// Transfer only on a real action. A paused frame or a blocked move never
+// changes a reserve. Both manual play and proof replay use the same clock.
+function supplyStations(state,level){
+ for(const station of [level,...(level.extraChargers??[])]){
+  if(!station.receiver||station.charges>=5)continue;
+  const cart=level.crates.find(c=>c.energy>0&&world.sameCell(c,station.receiver));
+  if(!cart)continue;
+  station.charges++;
+  cart.energy--;
+  if(cart.energy||state.paid.includes(cart.deliveryId))continue;
+  state.paid.push(cart.deliveryId);
+  if(cart.transferred)cart.protectedDeliveryIds=[...new Set([...(cart.protectedDeliveryIds??[]),cart.deliveryId])];
+  if(level.completedIn==null&&world.floorCleared(state,state.floor))level.completedIn=level.actions;
+  for(let i=0;i<state.floors.length-1;i++)if(world.floorCleared(state,i))state.unlocked=Math.max(state.unlocked,i+1);
+ }
+}
 export function commandV100Session(runtime,command,callbacks={}){
  const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&command.type!=='restartFloor'))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
  // The first new command marks the transition, including after resuming
@@ -42,6 +59,10 @@ export function commandV100Session(runtime,command,callbacks={}){
  const busy=new Set(command.busyCrates??[]),liveBusy=callbacks.crateBusy;callbacks={...callbacks,crateBusy:cart=>{const result=liveBusy?liveBusy(cart):busy.has(cart.id)?'A caixa ainda está em animação.':null;if(result)busy.add(cart.id);return result;}};
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
+  // Preserve the old collector rule in already recorded steps.
+  if(!callbacks.replay&&world.current(s).crates.some(cart=>cart.radioactive&&!cart.empty))
+   command={...command,discardRadioactive:true};
+  callbacks.discardRadioactive=command.discardRadioactive===true;
   callbacks.autoDrill=command.autoDrill===true;
   if(command.pipeOff){
    const point={x:s.x+command.args[0],y:s.y+command.args[1]};
@@ -62,14 +83,27 @@ export function commandV100Session(runtime,command,callbacks={}){
  }
  const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor'].includes(command.type))args.push(callbacks);
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
+ // Both drill commands remove the fragile wall in the native engine. Only
+ // authored mineral walls leave a deposit, including during command replay.
+ const level=world.current(s),originX=s.x,originY=s.y,actions=level.actions??0;
+ const rocks=(command.type==='step'||command.type==='useTool')?level.fragile:null;
  const previousFloor=s.floor,value=method(s,...args);
+ if(world.current(s)===level&&level.actions>actions&&['step','rotate','useTool'].includes(command.type))supplyStations(s,level);
+ if(rocks&&level.fragile?.length<rocks.length){
+  for(const rock of rocks)if(rock.ore&&!level.fragile.includes(rock)){
+   const deposit={...rock};
+   if(rock.ore==='gravel')(level.gravel??=[]).push(deposit);
+   else level.looseOre.push(deposit);
+   callbacks.onCrush?.(deposit,rock.x-originX,rock.y-originY);
+  }
+ }
  // The blocked attempt leaves the state unchanged and stays out of old and new proof formats.
  if(value===world.LOADED_CRATE_ORE_BLOCK)return {ok:true,issues:[],message:value,value,tick:c.commands.length};
  if(restart&&world.current(s)!==restart.level){
   // Authored loose deposits can be collected by any empty cart. Reconcile the
   // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.
   const authored=c.source.phases[restart.floor-1];
-  if(authored){const prices={bronze:15,silver:25,gold:40},values=new Map(authored.components.flatMap(component=>component.props.cargo?[[component.props.cargo.deliveryId,prices[component.props.cargo.ore]]]:component.type==='ore'?[[component.props.deliveryId,prices[component.props.ore]]]:[]));const earned=restart.paid.filter(id=>!s.paid.includes(id)).reduce((sum,id)=>sum+(values.get(id)??0),0),refund=Math.min(restart.credits,earned);s.credits=restart.credits-refund;s.score=Math.max(0,restart.score-earned);s.creditDebt=restart.debt+earned-refund;if(!s.creditDebt)delete s.creditDebt;}
+  if(authored){const prices={bronze:15,silver:25,gold:40,radioactive:0},values=new Map(authored.components.flatMap(component=>component.props.cargo?[[component.props.cargo.deliveryId,prices[component.props.cargo.ore]]]:component.type==='ore'?[[component.props.deliveryId,prices[component.props.ore]]]:[]));const earned=restart.paid.filter(id=>!s.paid.includes(id)).reduce((sum,id)=>sum+(values.get(id)??0),0),refund=Math.min(restart.credits,earned);s.credits=restart.credits-refund;s.score=Math.max(0,restart.score-earned);s.creditDebt=restart.debt+earned-refund;if(!s.creditDebt)delete s.creditDebt;}
  }
 
  if(upgrade)c.powered=true;

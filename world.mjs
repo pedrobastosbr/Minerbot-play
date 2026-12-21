@@ -1,3 +1,4 @@
+import {internalRoute,consumePair,enclosed,clockwise} from './internal-pairs.mjs';
 import {restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
 import {createSession} from './engine/session.mjs?v=1';
 import {officialCampaignDefinition} from './official-campaign.mjs?v=3';
@@ -227,7 +228,7 @@ function migrateWorkshopTools(s){
 }
 function freeToolCell(s,level,p,ignore,allowRobot=false){
  return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
-  &&![...level.walls,...level.crates,...level.hazards,level.wreck,...(level.extraWrecks??[]),...(level.extraChargers??[]),level.shop,level.up,level.down,level.exit,level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
+  &&![...level.walls,...level.crates,...level.hazards,...(level.internalPortals??[]).filter(p=>!p.burnt),level.wreck,...(level.extraWrecks??[]),...(level.extraChargers??[]),level.shop,level.up,level.down,level.exit,level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
   &&!(level===current(s)&&sameCell(s,p)&&!allowRobot)
    &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
 }
@@ -499,22 +500,26 @@ function planCargoTransfer(s,cargo,dx,dy){
  const level=current(s);
  for(const cart of cargo){
   const portal={x:cart.x+dx,y:cart.y+dy};
+  const internal=internalRoute(level,portal);
+  if(internal?.error)return {error:internal.error};
   const down=downHatchOpen(s)&&sameCell(portal,level.down);
   const up=hasUpHatch(s)&&sameCell(portal,level.up);
-  if(!down&&!up)continue;
+  if(!internal&&!down&&!up)continue;
   if(cargo.size!==1)return {error:'Separe as caixas antes de teletransportar.'};
-  const destination=s.floor+(down?1:-1),arrival=s.floors[destination];
-  const receiver=down?arrival.up:arrival.down;
+  const destination=internal?s.floor:s.floor+(down?1:-1),arrival=s.floors[destination];
+  const receiver=internal?.pad??(down?arrival.up:arrival.down);
   const targetState={...s,floor:destination};
   if(!receiver||blocked(targetState,receiver.x,receiver.y))return {error:'Portal de chegada ocupado.'};
-  const reserved=[arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
+  if(internal&&sameCell(receiver,{x:s.x+dx,y:s.y+dy}))return {error:'Portal de chegada ocupado.'};
+  const reserved=[...(arrival.internalPortals??[]).filter(p=>!p.burnt),arrival.up,arrival.down,arrival.exit,arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
     DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.gravel??[]),...(arrival.looseOre??[])];
+  if(internal)reserved.push({x:s.x+dx,y:s.y+dy},arrival.receiver,...(arrival.extraChargers??[]).map(c=>c.receiver));
   // Start at twelve o'clock and skip unavailable cells clockwise.
-  const directions=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+  const directions=clockwise;
   const landing=directions.map(([x,y])=>({x:receiver.x+x,y:receiver.y+y})).find(p=>
     !blocked(targetState,p.x,p.y)&&!reserved.some(q=>sameCell(q,p)));
   if(!landing)return {error:'Sem espaço livre ao lado do portal de chegada.'};
-  return {cart,origin:{x:cart.x,y:cart.y},portal,destination,landing};
+  return {cart,origin:{x:cart.x,y:cart.y},portal,destination,landing,internal};
  }
  return null;
 }
@@ -522,6 +527,12 @@ function planCargoTransfer(s,cargo,dx,dy){
 function sendCargo(s,shipment,onToolBreak,onCargoTransfer){
  const {cart,portal,destination,landing}=shipment,level=current(s);
  releaseCart(s,cart,onToolBreak);disconnectCrate(level,cart);
+ if(shipment.internal){
+  Object.assign(cart,landing);
+  consumePair(shipment.internal);
+  onCargoTransfer?.({cart,origin:shipment.origin,portal,destination,landing,receiver:shipment.internal.pad});
+  return;
+ }
  cart.transferred=true;
  cart.protectedDeliveryIds=[...new Set([...(cart.protectedDeliveryIds??[]),cart.id,cart.deliveryId??cart.id])];
  level.crates=level.crates.filter(c=>c!==cart);
@@ -657,7 +668,7 @@ export function restartFloor(s,{onToolBreak}={}){
  const protectedIds=new Set(transferred.flatMap(cart=>cart.protectedDeliveryIds??[cart.id]));
  fresh.crates=fresh.crates.filter(cart=>!transferredIds.has(cart.id));
  const start=(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
- const reserved=[start,fresh.up,fresh.down,fresh.exit,fresh.shop,fresh.charger,...(fresh.extraChargers??[]),fresh.collector,
+ const reserved=[...(fresh.internalPortals??[]),start,fresh.up,fresh.down,fresh.exit,fresh.shop,fresh.charger,...(fresh.extraChargers??[]),fresh.collector,
    DOCK_FLOORS.includes(s.floor)&&dockPosition(s.floor),...fresh.hazards];
  for(const entry of previous.tools??[]){
   const candidates=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
@@ -776,23 +787,25 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,autoDrill=true,blockLoadedOre=true}={}){
+export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
- const pair=level.internalPortals?.filter(p=>p.letter==='A');
- if(pair?.some(p=>sameCell(p,point))){
-  const target=pair.find(p=>!sameCell(p,point));
-  if(pair.length!==2||!target||![target.x,target.y].every(Number.isInteger))return 'Par A inválido.';
+ const internal=internalRoute(level,point);
+ if(internal?.error)return internal.error;
+ if(internal&&!level.crates.some(c=>sameCell(c,point))){
   if(linkedCrate(s)||linkedGround(s))return 'Solte a carga antes.';
+  const {pad}=internal;
   if(blocked(s,x,y))return 'Passagem bloqueada.';
-  if(blocked(s,target.x,target.y))return 'Chegada ocupada.';
-  // Resolve only the entry step. Arrival never triggers the opposite endpoint.
-  s.x=target.x;s.y=target.y;s.chargeSession=null;
+  if(blocked(s,pad.x,pad.y))return 'Chegada ocupada.';
+  if(enclosed(pad,(u,v)=>blocked(s,u,v)))return 'Portal de chegada cercado.';
+  s.x=pad.x;s.y=pad.y;s.chargeSession=null;
+  consumePair(internal);
+  onInternalTravel?.(pad);
   recordMove(s);spend(s,1);settleBattery(s);
-  return s.over?'Último LED apagado.':'Portal A · mesma fase.';
+  return s.over?'Último LED apagado.':'Portal '+pad.letter+' · mesma fase.';
  }
  const undoMagnet=attachMagnet(s,crateBusy,legacyMagnet);
  const drillSlot=sideSlot(s,dx,dy),drill=s.equipment.slots[drillSlot];

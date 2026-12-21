@@ -1,6 +1,6 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=41b23052defc';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c901b61b9267';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -118,7 +118,26 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(!p||![-1,1].includes(cmd.direction))return fail('Ordem inválida.');const i=next.phases.indexOf(p),j=i+cmd.direction;if(j<0||j>=next.phases.length)return fail('A fase já está no limite da lista.');[next.phases[i],next.phases[j]]=[next.phases[j],next.phases[i]];
   }else if(cmd.type==='rename-phase'){
    if(!p||typeof cmd.name!=='string'||[...cmd.name].length<1||[...cmd.name].length>80)return fail('Use um nome de 1 a 80 caracteres.');p.name=cmd.name;
+  }else if(cmd.type==='place-pair'){
+   if(!p||next.profile!==V100_PROFILE)return fail('Escolha uma fase editável.');
+   const letter=freeLetter(p);
+   if(!letter||p.components.length>64)return fail('Sem espaço para outro par.');
+   if(!free(cmd.x,cmd.y)||!free(cmd.first?.x,cmd.first?.y)||(cmd.x===cmd.first.x&&cmd.y===cmd.first.y))return fail('Escolha duas casas livres diferentes.');
+   if(typeof cmd.singleUse!=='boolean')return fail('Modo de uso inválido.');
+   for(const {x,y} of [cmd.first,cmd]){
+    affectedId=allocate(next,'internal');
+    p.components.push({id:affectedId,type:'internal',at:{x,y},props:{letter,singleUse:cmd.singleUse}});
+   }
+  }else if(cmd.type==='internal'){
+   if(node?.type!=='internal')return fail('Selecione um portal interno.');
+   if(cmd.key==='singleUse'&&typeof cmd.value==='boolean'){
+    for(const c of p.components)if(c.type==='internal'&&c.props.letter===node.props.letter)c.props.singleUse=cmd.value;
+   }else if(cmd.key==='cover'&&['none','gravel',...minerals].includes(cmd.value)){
+    if(cmd.value==='none')delete node.props.cover;
+    else node.props.cover=cmd.value;
+   }else return fail('Configuração de portal inválida.');
   }else if(cmd.type==='place'){
+   if(cmd.componentType==='internal')return fail('Posicione as duas pontas do portal.');
    if(VEGETATION_TYPES.includes(cmd.componentType)&&p?.environment?.theme!=='vegetation')return fail('Escolha o tema Vegetação para colocar esta peça.');
    if(!p||!(next.profile===V100_PROFILE?V100_TYPES:TYPES).includes(cmd.componentType))return fail('Componente indisponível.');
    if([cmd.rock,cmd.required].some(flag=>flag!==undefined&&(cmd.componentType!=='ore'||typeof flag!=='boolean')))return fail('Configuração de minério inválida.');
@@ -171,6 +190,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
     if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
    }
   }else if(cmd.type==='duplicate-component'){
+   if(node?.type==='internal')return fail('Crie outro par pelo menu de componentes.');
    if(!node||!canPosition(node.type))return fail('Escolha uma célula livre para duplicar.');
    if(['entry','exit','collector','shop','dock'].includes(node.type)||(node.type==='charger'&&next.profile!==V100_PROFILE))return fail('Este componente é único por fase. Você pode movê-lo.');
    if(p.components.length>=66)return fail('Limite de componentes atingido.');
@@ -186,7 +206,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(next.profile===V100_PROFILE&&(node.type==='entry'||node.type==='exit'&&p.components.filter(c=>c.type==='exit').length===1))return fail('Mantenha a entrada e pelo menos uma saída.');
    if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);
    if(node.type==='ore')unlink(p,node.props.deliveryId);
-   p.components=p.components.filter(c=>c!==node);
+   p.components=p.components.filter(c=>c!==node&&!(node.type==='internal'&&c.type==='internal'&&c.props.letter===node.props.letter));
   }else if(cmd.type==='portal'){
    if(next.profile!==V100_PROFILE||!['entry','exit'].includes(node?.type))return fail('Selecione um portal.');
    if(!['module','destination','activation','cover','selected'].includes(cmd.key))return fail('Propriedade de portal inválida.');

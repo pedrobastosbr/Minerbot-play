@@ -1,7 +1,8 @@
+import {drawPairs} from './internal-art.mjs';
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=51';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=52';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -600,15 +601,15 @@ function refresh(message){
 function interactionBusy() {
   return orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null;
 }
-function beginCargoTransfer({cart,origin,portal}){
-  cargoTransits.push({cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
+function beginCargoTransfer({cart,origin,portal,receiver}){
+  cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
   crateVisuals.delete(cart.id);pickups.delete(cart.id);playSound('portalReady');
 }
 function beginTransition(before, after, message, portal) {
 
   state = before;
   prepareFloorArt(after);
-  transition = {phase:'depart', started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine||sameCell(portal,current(before).exit)};
+  transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine||sameCell(portal,current(before).exit)};
   status.textContent = transition.teleport ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
 }
@@ -672,7 +673,7 @@ function move(dx,dy){
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
   const enteringCheckpoint=hasLift(state)&&sameCell(destination,dockPosition(state.floor));
-  const enteringPair=current(state).internalPortals?.some(p=>p.letter==='A'&&sameCell(p,destination));
+  const enteringPair=current(state).internalPortals?.some(p=>sameCell(p,destination));
   const changingRoom = enteringPair || enteringCheckpoint || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'&&!sameCell(destination,current(state).charger)){
     // A blocked attempt keeps the session alive; cancel only after moving off.
@@ -693,8 +694,8 @@ function move(dx,dy){
   const previousCharge = wreck?.charge;
   const previousMoves = state.moves;
   const previousRocks = level.fragile?.length;
-  let brokenTool;
-  let message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+  let brokenTool,internalTravel=false;
+  let message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onInternalTravel:()=>{internalTravel=true;},onCargoTransfer:beginCargoTransfer});
   // Only a step onto H initiates a trip. Materializing on H must not send the robot back.
   if(enteringCheckpoint && state.floor===previousFloor && !state.over && sameCell(state,destination)){
     if(canUseLift(state)){
@@ -714,7 +715,7 @@ function move(dx,dy){
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
     steer(tracks,dx,dy);
   }
-  if (state.mine !== previousMine || state.floor !== previousFloor || (enteringPair&&!state.over&&(x!==state.x||y!==state.y))) {
+  if (state.mine !== previousMine || state.floor !== previousFloor || internalTravel) {
     if(brokenTool){
       openWorkshop(brokenTool);
       refresh(message);
@@ -776,7 +777,7 @@ function move(dx,dy){
   }
   if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
+    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
@@ -1133,7 +1134,7 @@ function activateTool(slot){
   if(tool.type==='drill')spinDrill(slot);
   playSound(tool.type);
   recordMagneticContacts(carts);
- }else{if(/^(Separe as caixas|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message))showBoardHint(message);playSound('pushDenied');}
+ }else{if(/^(Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message))showBoardHint(message);playSound('pushDenied');}
  if(brokenTool)openWorkshop(brokenTool);
  refresh(message);
 }
@@ -1332,9 +1333,7 @@ function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
   if (hasLift(state)) drawDock();
-  for(const p of level.internalPortals??[]){
-    if(p.letter==='A')drawHatch(p,false,1,'A');
-  }
+  drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)) drawHatch(level.up,true,1);
   if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
@@ -1675,13 +1674,7 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   ctx.save();
   const checkpoint=destination==='H';
   const art=checkpoint?checkpointImage:networkDockImage;
-  if(destination==='A'&&internalImage.naturalWidth){
-    ctx.save();ctx.translate(x+tile*.5,y+tile*.5);
-    if(landscape)ctx.rotate(-Math.PI/2);
-    ctx.drawImage(internalImage,-tile*.46,-tile*.46,tile*.92,tile*.92);
-    ctx.restore();
-  }else if(destination==='A')drawStation(point,2,'#91b8b0');
-  else if(art.naturalWidth){
+  if(art.naturalWidth){
     // The circular landing pad is at (200,204) in the 512 × 412 plate.
     const angle=checkpoint?(state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0)
       :point.x===COLS-1?Math.PI:0;
@@ -1732,7 +1725,7 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     if(checkpointStencil.naturalWidth)ctx.drawImage(checkpointStencil,-size/2,-size/2,size,size);
     else {ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+size+'px sans-serif';ctx.fillText('H',0,0);}
     ctx.restore();
-  }else if(destination!=='A'||!internalImage.naturalWidth)drawPortalLabel(point,destination);
+  }else drawPortalLabel(point,destination);
 }
 
 function transportNoise(index) {
@@ -1890,6 +1883,17 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
 function drawCargoTransits(time){
  for(let i=cargoTransits.length-1;i>=0;i--){
   const entry=cargoTransits[i],elapsed=time-entry.started;
+  if(entry.receiver&&elapsed>=780){
+    const {receiver,cart}=entry;
+    const appear=liftEase(elapsed,780,390),slide=liftEase(elapsed,1170,370);
+    const pos={x:receiver.x+(cart.x-receiver.x)*slide,y:receiver.y+(cart.y-receiver.y)*slide};
+    const transit={...receiver,dissolve:1-appear,beam:Math.sin(Math.PI*appear),departing:false};
+    drawTransportEnergy(transit,time);
+    ctx.save();ctx.globalAlpha=appear;drawCrate(cart,pos,Math.max(.04,appear));ctx.restore();
+    drawTransportEnergy(transit,time,true);
+    if(elapsed>=1540)cargoTransits.splice(i,1);
+    continue;
+  }
   if(elapsed>=780){cargoTransits.splice(i,1);continue;}
   const approach=liftEase(elapsed,0,230),dissolve=liftEase(elapsed,230,510);
   const x=entry.origin.x+(entry.portal.x-entry.origin.x)*approach,y=entry.origin.y+(entry.portal.y-entry.origin.y)*approach;
@@ -2275,6 +2279,7 @@ function frame(time) {
     ctx.restore();
   }
   for(const crate of current(state).crates){
+    if(cargoTransits.some(e=>e.receiver&&e.cart.id===crate.id))continue;
     if(!crateUnloading(crate,time)){
       const position=crateVisuals.get(crate.id);
       const pickup=pickups.get(crate.id);
@@ -2322,6 +2327,7 @@ const renderClock=new RenderClock();
 let frameRequest=null,gamepadConnected=false;
 function activeAnimation(time){
   const level=current(state);
+  if(level.internalPortals?.length)return true;
   return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
     mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     reservePulseStarted!==null||

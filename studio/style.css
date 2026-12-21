@@ -477,3 +477,4 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .charger-preview.west{flex-direction:row-reverse}
 .charger-preview.north{flex-direction:column-reverse}
 .charger-preview.south{flex-direction:column}
+.cell.pair-target{outline:2px dashed #74e9ff;outline-offset:-3px;z-index:3}

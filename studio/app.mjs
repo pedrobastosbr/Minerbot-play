@@ -1,29 +1,30 @@
+import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=41b23052defc';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c901b61b9267';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=41b23052defc';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=41b23052defc';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=c901b61b9267';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=c901b61b9267';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=41b23052defc';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=c901b61b9267';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=41b23052defc';
-import {portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=41b23052defc';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=41b23052defc';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=41b23052defc';
-import {chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=41b23052defc';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=c901b61b9267';
+import {portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=c901b61b9267';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=c901b61b9267';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=c901b61b9267';
+import {freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
+import {createV100Embed} from './v100-embed.mjs?build=c901b61b9267';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=41b23052defc';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=41b23052defc';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=41b23052defc';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=41b23052defc';
-import {createServicePreviewController} from './service-preview.mjs?build=41b23052defc';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=41b23052defc';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=41b23052defc';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=41b23052defc';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=41b23052defc';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=41b23052defc';
+import {verifyWithLocalService} from './service-client.mjs?build=c901b61b9267';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=c901b61b9267';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=c901b61b9267';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=c901b61b9267';
+import {createServicePreviewController} from './service-preview.mjs?build=c901b61b9267';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=c901b61b9267';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=c901b61b9267';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=c901b61b9267';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=c901b61b9267';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=c901b61b9267';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -50,6 +51,7 @@ const groupTool=group=>'group:'+group.icon;
 const browsingGroup=()=>paletteGroups.find(group=>groupTool(group)===tool);
 const placementGroup=()=>browsingGroup()??groupFor(placementChoice(tool)?.type);
 function componentLabel(node){
+ if(node.type==='internal')return 'Portal '+node.props.letter+(node.props.cover?' · oculto':'');
  if(node.type==='exit'&&node.props.cover)return 'Saída oculta · '+rockVariants.find(v=>(v.ore??v.material)===node.props.cover)?.label;
  if(node.type==='ore'){
   const metal=oreVariants.find(v=>v.ore===node.props.ore).label;
@@ -168,7 +170,18 @@ function pipePreview(host,type,options){
  render();
  return {dispose(){for(const image of pipeImages)image.removeEventListener('load',render);canvas.remove();}};
 }
+const pairImage=new Image();
+pairImage.src='../assets/portal-interno-a.png';
 function previewComponent(host,type,options){
+ if(type==='internal'){
+  const canvas=element('canvas',{'aria-hidden':'true'});
+  canvas.width=canvas.height=160;
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  host.append(canvas);
+  const draw=()=>drawInternal(canvas.getContext('2d'),pairImage,{letter:options.letter??'A'},80,80,160,0,options.open!==false);
+  if(pairImage.naturalWidth)draw();else pairImage.addEventListener('load',draw,{once:true});
+  return;
+ }
  if(options.radioactive||options.receiver){
   const sprite=element('span',{'aria-hidden':'true',class:'energy-art'});
   const cargo=options.cargo?.ore;
@@ -239,9 +252,10 @@ function exitArtwork(source,destination){
  if(destination?.kind==='phase')return {number:source.phases.findIndex(phase=>phase.id===destination.phaseId)+2};
  return {final:true};
 }
-function putArt(cell,type,cargo,props={},source=doc.source,currentPhase=phaseId){cell.classList.toggle('placed-tool',type==='tool');const label=cell.getAttribute('aria-label')??'A1',options={asset:name=>'../assets/'+name,at:{x:label.charCodeAt(0)-65,y:parseInt(label.slice(1),10)-1}};Object.assign(options,props);if(type==='crate')options.cargo=cargo;if(type==='exit'){options.open=props.activation==='always'||(!props.activation&&!source.phases.find(p=>p.id===currentPhase)?.objectives.length&&currentPhase!==BASE_SELECTION);Object.assign(options,exitArtwork(source,props.destination??(currentPhase===BASE_SELECTION?{kind:'phase',phaseId:source.phases[0].id}:undefined)));}if(type==='entry'){const index=source.phases.findIndex(p=>p.id===currentPhase);options.number=index+1;options.open=true;}if(type==='exit'&&options.cover){
+function putArt(cell,type,cargo,props={},source=doc.source,currentPhase=phaseId){cell.classList.toggle('placed-tool',type==='tool');const label=cell.getAttribute('aria-label')??'A1',options={asset:name=>'../assets/'+name,at:{x:label.charCodeAt(0)-65,y:parseInt(label.slice(1),10)-1}};Object.assign(options,props);if(type==='crate')options.cargo=cargo;if(type==='exit'){options.open=props.activation==='always'||(!props.activation&&!source.phases.find(p=>p.id===currentPhase)?.objectives.length&&currentPhase!==BASE_SELECTION);Object.assign(options,exitArtwork(source,props.destination??(currentPhase===BASE_SELECTION?{kind:'phase',phaseId:source.phases[0].id}:undefined)));}if(type==='entry'){const index=source.phases.findIndex(p=>p.id===currentPhase);options.number=index+1;options.open=true;}if(type==='internal')options.open=!source.phases.find(p=>p.id===currentPhase)?.components.some(c=>c.type==='internal'&&c.props.letter===props.letter&&c.props.cover);
+ if((type==='internal'||type==='exit')&&options.cover){
   previewComponent(cell,'ore',{ore:options.cover,rock:true,at:options.at});
-  const mark=element('span',{'aria-hidden':'true'},options.final?'EXIT':String(options.number).padStart(2,'0'));
+  const mark=element('span',{'aria-hidden':'true'},type==='internal'?options.letter:options.final?'EXIT':String(options.number).padStart(2,'0'));
   mark.style.cssText='position:absolute;bottom:1px;right:1px;background:#11212b;color:#83edff;font:bold 11px monospace;padding:2px;border-radius:4px';
   if(cell.hasAttribute('data-cell'))cell.append(mark);
   return;
@@ -299,7 +313,11 @@ function render(){$('test-phase').disabled=phaseId===BASE_SELECTION;
  drawEditor(validation);renderProperties();renderIssues(validation);updateWorkflowStatus();pruneComponentPreviews();
 }
 function selectPhase(id){phaseId=id;try{saveEditorView(localStorage,doc,id);}catch{}selectedId=null;selectedCell=null;tool='select';document.querySelector('.phase-panel').classList.remove('expanded');$('toggle-phases').setAttribute('aria-expanded','false');render();}
+let pairFirst=null,pairSingle=false;
+function cancelPair(){pairFirst=null;tool='select';render();announce('Criação do par cancelada.');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tool==='internal')cancelPair();});
 function drawEditor(validation){
+ if(tool!=='internal')pairFirst=null;
  const p=phase(),board=$('editor-board'),base=isV100(doc.source)?officialBase():standardBasePhase(doc.source.phases[0].id).initialState;v100BasePreview?.dispose();v100BasePreview=null;board.replaceChildren();const vegetation=p?.environment?.theme==='vegetation';
  board.style.backgroundImage=vegetation?"url('../assets/moss-floor.png')":p?"url('../assets/mine-floor-v2.png')":"url('../assets/base-warehouse-v2.png')";
  board.classList.toggle('ignore-plants',plantPlacement()||(!['select','erase','move'].includes(tool))||(tool==='move'&&isPlant(p?.components.find(c=>c.id===selectedId))));
@@ -312,6 +330,11 @@ function drawEditor(validation){
    cell.setAttribute('aria-label',coordinate+' · Receptor da estação'+(component?' · '+componentLabel(component):''));
    if(!component&&tool==='select')cell.onclick=()=>cellClick(station.at.x,station.at.y,{detail:0});
   }
+  if(tool==='internal'&&pairFirst?.x===x&&pairFirst.y===y){
+   previewComponent(cell,'internal',{letter:freeLetter(p)});
+   cell.classList.add('pair-target');
+  }
+  if(component?.type==='internal'&&component.id!==selectedId&&p.components.some(c=>c.id===selectedId&&c.type==='internal'&&c.props.letter===component.props.letter))cell.classList.add('pair-target');
   if(component){
    const props=pipeTypes.includes(component.type)
     ? {...component.props,connected:fit(p.components,component).connected}
@@ -351,6 +374,14 @@ function plantPoint(clientX,clientY){
 function cellClick(x,y,event,plant){
  const p=phase();if(!p)return;
  const node=plant??p.components.find(c=>!isPlant(c)&&c.at.x===x&&c.at.y===y);
+ if(tool==='internal'){
+  if(!freeLetter(p))return announce('Todos os quatro pares já estão em uso.',true);
+  if(node||p.components.some(c=>{const r=receiverAt(c);return r&&r.x===x&&r.y===y;}))return announce('Escolha uma casa livre.',true);
+  if(!pairFirst){pairFirst={x,y};render();announce('Escolha a segunda ponta do par '+freeLetter(p)+'.');return;}
+  const result=doc.execute({type:'place-pair',phaseId,first:pairFirst,x,y,singleUse:pairSingle});
+  if(result.ok){tool='select';selectedId=result.componentId;selectedCell={x,y};announce('Par '+freeLetter(p)+' criado.');}
+  applyEdit(result);return;
+ }
  const freePoint=()=>event.detail?plantPoint(event.clientX,event.clientY):{x,y};if(tool==='select'||browsingGroup()){if(node)tool='select';selectedId=node?.id??null;selectedCell=plant?null:{x,y};if(selectedId&&matchMedia('(max-width:700px)').matches)document.body.classList.add('components-open');render();return;}if(tool==='erase'){if(node)edit({type:'remove',phaseId,componentId:node.id});return;}if(tool==='move'){if(!selectedId){if(node){selectedId=node.id;render();}else announce('Selecione o componente que deseja mover.',true);}else edit({type:'move',phaseId,componentId:selectedId,...(isPlant(p.components.find(c=>c.id===selectedId))?freePoint():{x,y})});return;}
  const choice=placementChoice(tool);const result=edit({type:'place',phaseId,componentType:choice?.type??tool,...(tool==='charger'?chargerDefaults():tool==='exit'&&isV100(doc.source)?{portal:portalPlacement}:{}),...(choice?.model?{model:choice.model}:{}),...(choice?.toolType?{toolType:choice.toolType}:{}),...(choice?.ore?{ore:choice.ore,...orePlacement}:{}),...(choice?.material?{material:choice.material}:{}),...(plantPlacement()?freePoint():{x,y})});if(result.ok){
  if(isV100(doc.source)&&placementGroup()&&!plantPlacement()){
@@ -598,9 +629,30 @@ function portalPanel(container,p,node){
  field(container,'Posição do módulo',select(props.module??'auto',[['auto','Automático'],['north','Norte'],['east','Leste'],['south','Sul'],['west','Oeste']],value=>change('module',value)));
  if(!node)container.append(button('Colocar no tabuleiro',()=>{$('close-components').click();$('phase-title').focus();},{class:'mobile-components primary'}));
 }
+function internalPanel(container,p,node){
+ const letter=node?.props.letter??freeLetter(p);
+ $('inspector-title').textContent=letter?'Portal interno · '+letter:'Quatro pares em uso';
+ if(!letter){container.append(element('p',{class:'help-card'},'Remova um par para liberar uma letra.'),button('Cancelar',cancelPair));return;}
+ const change=(key,value)=>edit({type:'internal',phaseId,componentId:node.id,key,value});
+ const row=element('label',{class:'property-switch-row'},'Uso único');
+ row.append(propertySwitch('pair-single','Uso único',node?.props.singleUse??pairSingle,value=>{
+  if(node)change('singleUse',value);else pairSingle=value;
+ }));
+ container.append(row,element('p',{class:'muted'},'No uso único, a primeira travessia de uma caixa ou do robô queima as duas pontas.'));
+ if(!node){
+  container.append(element('p',{class:'help-card'},pairFirst?'Escolha a segunda casa do par '+letter+'.':'Escolha duas casas livres para o par '+letter+'.'),
+   button('Cancelar',cancelPair),button('Colocar no tabuleiro',()=>$('close-components').click(),{class:'mobile-components primary'}));
+  return;
+ }
+ const other=p.components.find(c=>c.type==='internal'&&c.props.letter===letter&&c.id!==node.id);
+ field(container,'Rocha sobre esta ponta',select(node.props.cover??'none',[['none','Nenhuma'],['gravel','Cascalho'],...oreVariants.map(v=>[v.ore,v.label])],value=>change('cover',value)));
+ if(other)container.append(button('Ir à outra ponta · '+String.fromCharCode(65+other.at.x)+(other.at.y+1),()=>{selectedId=other.id;tool='select';render();}));
+ if(node.props.cover||other?.props.cover)container.append(element('p',{class:'help-card'},'As duas pontas ficam desligadas até a broca quebrar a última cobertura.'));
+}
 function renderProperties(){
  const container=$('properties'),actions=$('component-actions');container.replaceChildren();actions.replaceChildren();actions.hidden=true;const p=phase(),node=p?.components.find(c=>c.id===selectedId);$('inspector-kicker').textContent=node?'COMPONENTE SELECIONADO':'PROPRIEDADES';$('inspector-title').textContent=node?componentLabel(node):p?'Fase selecionada':'Base padrão';
  if(!p){container.append(element('p',{class:'help-card'},'A base é um modelo fixo. A saída leva à primeira fase editável, preservando energia e equipamento.'));return;}
+ if(tool==='internal'){internalPanel(container,p);return;}
  if(tool==='exit'&&isV100(doc.source)){
   $('inspector-kicker').textContent='COLOCAR COMPONENTE';
   $('inspector-title').textContent='Portal de saída';
@@ -675,6 +727,7 @@ function renderProperties(){
  else if(node.type==='exit'&&!isV100(doc.source)){const destination=node.props.destination;container.append(element('p',{class:'help-card'},destination.kind==='complete'?'Última saída: conclui o desafio.':'Destino: '+(doc.source.phases.find(p=>p.id===destination.phaseId)?.name??'Próxima fase')));container.append(element('p',{class:'muted'},'Abre após cumprir todos os objetivos desta fase.'));
  }else if(node.type==='collector'){container.append(element('p',{class:'help-card'},p.objectives.reduce((n,o)=>n+o.deliveryIds.length,0)+' entrega(s) obrigatória(s). Selecione uma caixa ou uma rocha para configurar a entrega.'));}
  if(isV100(doc.source)){
+  if(node.type==='internal')internalPanel(container,p,node);
   if(['entry','exit'].includes(node.type))portalPanel(container,p,node);
   const property=(key,value)=>edit({type:'property',phaseId,componentId:node.id,key,value});
   if(pipeTypes.includes(node.type)){
@@ -713,7 +766,7 @@ function renderProperties(){
   if(node.type==='tool'){field(container,'Ferramenta',select(node.props.tool,V100_TOOLS.map(k=>[k,V100_TOOL_LABELS[k]]),value=>property('tool',value)));if(node.props.tool==='magnet')container.append(element('p',{class:'muted'},'Ímã permanente · 5 LEDs da bateria por passo com carga.'));else field(container,'Usos restantes',input(node.props.uses,value=>property('uses',Number(value)),{type:'number',min:0,max:5}));}
   if(['shop','dock','hazard','fragile'].includes(node.type))container.append(element('p',{class:'help-card'},{shop:'Compra, instalação e reparo. Entrada exclusiva pelo lado escolhido acima.',dock:'Dock original: ative para viajar entre as fases liberadas.',hazard:'Conduíte original: entrar custa ao menos dois LEDs.',fragile:'Rocha original removível com o perfurador.'}[node.type]));
  }
- container.append(element('p',{class:'details-id advanced-only'},'ID: '+node.id));actions.hidden=false;actions.append(button('Mover',()=>{tool='move';render();}),button('Remover',()=>edit({type:'remove',phaseId,componentId:node.id})));
+ container.append(element('p',{class:'details-id advanced-only'},'ID: '+node.id));actions.hidden=false;actions.append(button('Mover',()=>{tool='move';render();}),button(node.type==='internal'?'Remover par':'Remover',()=>edit({type:'remove',phaseId,componentId:node.id})));
 }
 function issuePhase(issue){
  const index=issue.path?.match(/^\/phases\/(\d+)(?:\/|$)/)?.[1];
@@ -1159,6 +1212,7 @@ for(const choice of componentPalette){
   const grouped=group&&isV100(doc.source);
   const active=grouped?placementGroup()===group:tool===choice.key;
   tool=active?'select':grouped?groupTool(group):choice.key;
+  if(choice.type==='internal'){pairFirst=null;pairSingle=false;selectedId=null;selectedCell=null;}
   if(choice.type==='exit')portalPlacement=null;
   if(grouped||choice.type==='charger'||choice.type==='exit'){selectedId=null;selectedCell=null;}
   render();
@@ -1523,7 +1577,7 @@ $('manager-trash').onclick=()=>{trashMode=!trashMode;refreshManager();};
 $('manager-service-filter').onchange=drawManager;$('manager-service-refresh').onclick=refreshManager;
 $('toggle-components').onclick=()=>{document.body.classList.toggle('components-open');render();};
 $('close-components').onclick=()=>{document.body.classList.remove('components-open');render();};
-$('library').addEventListener('click',event=>{if(matchMedia('(max-width:700px)').matches&&tool!=='charger'&&event.target.closest('[data-type]')&&!groupFor(event.target.closest('[data-type]').dataset.componentType)){document.body.classList.remove('components-open');$('toggle-components').setAttribute('aria-expanded','false');$('phase-title').focus();}});
+$('library').addEventListener('click',event=>{if(matchMedia('(max-width:700px)').matches&&tool!=='charger'&&tool!=='internal'&&event.target.closest('[data-type]')&&!groupFor(event.target.closest('[data-type]').dataset.componentType)){document.body.classList.remove('components-open');$('toggle-components').setAttribute('aria-expanded','false');$('phase-title').focus();}});
 $('manager-filter').onchange=drawManager;$('manager-sort').onchange=drawManager;
 for(const item of document.querySelectorAll('[data-manager-state]'))item.onclick=()=>{$('manager-filter').value=item.dataset.managerState;drawManager();};
 window.addEventListener('storage',event=>{if(event.key?.startsWith('minerbot-studio:')){workflowCards.delete(doc);readyShares.delete(doc);updateWorkflowStatus();if(isTrashed(doc.source.campaignId)){clearTest();showCampaigns();}else if(!$('manager-view').hidden)refreshManager();announce('Uma alteração local chegou de outra aba. Sua edição atual foi mantida.',true);}});

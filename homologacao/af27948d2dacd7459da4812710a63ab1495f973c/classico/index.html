@@ -9,22 +9,36 @@
   <meta name="theme-color" content="#171c1c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>HOMOLOGAÇÃO · a3a3e815 · Minerbot · Laboratório</title>
+  <title>HOMOLOGAÇÃO · af27948d · Minerbot · Laboratório</title>
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="stylesheet" href="style.css?v=36">
   <style>#workshop-dialog [hidden]{display:none!important}#drop-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#drop-controls button{width:32px;min-height:32px;padding:4px}#workshop-open-robot{margin-top:8px}</style>
   <style id="portrait-layout">
+    main {
+      --board-top:env(safe-area-inset-top);
+      --board-bottom:calc(env(safe-area-inset-bottom) + 68px);
+    }
     /* Keep the 6 × 11 mine upright even inside a wide desktop/test viewport. */
     body main > .mine-stage {
       width:100%!important;
-      max-width:calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 68px) * 6 / 11)!important;
-      max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 68px);
+      max-width:calc((100dvh - var(--board-top) - var(--board-bottom)) * 6 / 11)!important;
+      max-height:calc(100dvh - var(--board-top) - var(--board-bottom));
       justify-self:center;
     }
   </style>
   <style>
-    main{padding-bottom:calc(env(safe-area-inset-bottom) + 68px)}
+    main{padding-bottom:var(--board-bottom)}
+    /* Use the same fixed viewport as the action menu. On installed iOS the
+       status bar can be missing from both 100dvh and the reported top inset. */
+    body main[data-phone-bleed] > .mine-stage {
+      --board-top:max(env(safe-area-inset-top), clamp(0px, var(--installed-screen-height, 0px) - 100dvh, 10dvh));
+      position:fixed;
+      inset:var(--board-top) 0 var(--board-bottom);
+      margin-inline:auto;
+      max-width:none!important;
+      max-height:none;
+    }
     .floating-menu{
       --action-size:clamp(36px,11vw,46px);
       position:fixed;z-index:7;left:50%;bottom:max(10px,env(safe-area-inset-bottom));

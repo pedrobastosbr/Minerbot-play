@@ -8,10 +8,11 @@ export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
 const arity={supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','timedSupply','clockwise'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
+ if(Object.hasOwn(command,'home')&&(command.type!=='step'||command.home!==true))return false;
  if(Object.hasOwn(command,'clockwise')&&(command.type!=='step'||command.clockwise!==true))return false;
  if(Object.hasOwn(command,'mixedCargo')&&(command.type!=='step'||command.mixedCargo!==true))return false;
  if(Object.hasOwn(command,'discardRadioactive')&&(command.type!=='step'||command.discardRadioactive!==true))return false;
@@ -75,6 +76,7 @@ function supplyStation(state,level,station){
   return true;
 }
 export function commandV100Session(runtime,command,callbacks={}){
+ if(command?.type==='travel'&&!callbacks.replay)return fail('DIRECT_TRAVEL','Entre no portal H para voltar à Base.');
  const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&command.type!=='restartFloor'))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
  // The first new command marks the transition, including after resuming
  // an old save. Its prefix must replay with the original single-use magnet.
@@ -90,6 +92,9 @@ export function commandV100Session(runtime,command,callbacks={}){
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
   const level=world.current(s);
+  // Old replays retain their original explicit travel commands.
+  if(!callbacks.replay&&level.dock)command={...command,home:true};
+  callbacks.home=command.home===true;
   // Only older sequential campaigns ever used the four relative landing cells.
   if(!callbacks.replay&&!level.portals&&level.crates.length)command={...command,clockwise:true};
   callbacks.legacyLanding=callbacks.replay&&!command.clockwise&&!level.portals;

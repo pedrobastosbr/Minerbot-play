@@ -1,8 +1,10 @@
 import {drawPairs} from './internal-art.mjs';
+import {drawHomePortal} from './desafios/v1/phase-portal.mjs?v=3';
+import {drawSingleCharger} from './desafios/v1/charger.mjs';
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=52';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=53';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -211,7 +213,7 @@ const crushedWreck = new Image();
 const burntWreck = new Image();
 const scenery = new Map([
   [floorImage, 'assets/mine-floor-v2-compact.png'],
-  [baseFloorImage, 'assets/base-warehouse-v2-compact.png'],
+  [baseFloorImage, 'assets/base-industrial.png'],
   [crushedWreck, 'assets/wreck-crushed.png'],
   [burntWreck, 'assets/wreck-burnt.png'],
   [mossFloor, 'assets/moss-floor-compact.png'],
@@ -238,6 +240,9 @@ function prepareFloorArt(destination) {
   prepareArt(mossRock,'high');
   prepareArt(cavePlants,'high');
 }
+const baseChargerAtlas = new Image();
+baseChargerAtlas.onload=()=>invalidateFloor();
+baseChargerAtlas.src='assets/energia-dupla.png';
 const chargerAtlas = new Image();
 chargerAtlas.onload=()=>invalidateFloor();
 chargerAtlas.src='assets/carregador-5.png';
@@ -317,13 +322,7 @@ function buildFloor() {
   const terrain = base ? baseFloorImage :
     (useMossFloor && mossFloor.naturalWidth ? mossFloor : floorImage);
   if (base && terrain.naturalWidth) {
-    // Sample the concrete interior; the old paint layout is outside this crop.
-    if(mainView.hasAttribute('data-phone-bleed')){
-      const cropWidth=terrain.width*.76,cropHeight=terrain.height*.64;
-      const scale=Math.max(sceneWidth/cropWidth,sceneHeight/cropHeight);
-      const sw=sceneWidth/scale,sh=sceneHeight/scale;
-      ground.drawImage(terrain,terrain.width*.12+(cropWidth-sw)/2,terrain.height*.08+(cropHeight-sh)/2,sw,sh,sceneX,sceneY,sceneWidth,sceneHeight);
-    }else ground.drawImage(terrain,terrain.width*.12,terrain.height*.08,terrain.width*.76,terrain.height*.64,0,0,width,height);
+    ground.drawImage(terrain,sceneX,sceneY,sceneWidth,sceneHeight);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
     const artWidth = terrain.width * scale;
@@ -345,7 +344,7 @@ function buildFloor() {
         (x - size / 2) * tile, (y - size / 2) * tile, size * tile, size * tile);
     }
   }
-  if(base)drawBaseArchitecture(ground,level);
+  if(base)drawBaseArchitecture(ground);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     if (level.charger) drawStationStones(ground, level.charger, [[.06, .65, .075], [.01, .75, .04]]);
@@ -354,137 +353,51 @@ function buildFloor() {
 }
 
 
-function drawBaseArchitecture(ground,level) {
-  const dock=dockPosition(0);
-  const charger=level.charger;
-  const collector=level.collector;
-  const shop=level.shop;
-  const exit=level.down;
-  ground.save();
-  ground.scale(tile,tile);
-
-  function slab(x,y,w,h,color,edge) {
-    ground.beginPath();
-    ground.roundRect(x,y,w,h,.11);
-    ground.fillStyle=color;
-    ground.fill();
-    ground.strokeStyle=edge;
-    ground.lineWidth=.028;
-    ground.stroke();
+function drawBaseArchitecture(g) {
+  g.save();
+  g.scale(tile,tile);
+  // Contact shadows under the fixed equipment stay in the cached terrain.
+  const base=current(state);
+  for(const p of [...BASE_RETURNS,base.down,base.shop,base.charger,...base.extraChargers,base.collector]){
+    const x=p.x+.48,y=p.y+.57;
+    const shade=g.createRadialGradient(x,y,.29,x,y,.72);
+    shade.addColorStop(0,'#01090dee');shade.addColorStop(1,'#01090d00');
+    g.fillStyle=shade;g.fillRect(x-.72,y-.72,1.44,1.44);
   }
-
-  // Each plinth extends just beyond its machine and leaves its approach clear.
-  slab(charger.x-.17,charger.y-.16,2.34,2.31,'#3e352ecf','#8a7559');
-  slab(shop.x-.16,shop.y-.15,1.34,1.65,'#353b36cd','#81745b');
-  slab(dock.x-.18,dock.y-.17,1.35,1.35,'#303a39cb','#607571');
-  slab(exit.x-.21,exit.y-.23,1.44,1.44,'#303d40cc','#74817a');
-  slab(collector.x-.19,collector.y-.19,1.44,2.91,'#3337319e','#75684c');
-
-  // Embedded seams divide the pads while the perimeter reads as one installation.
-  ground.strokeStyle='#221f1b';
-  ground.lineWidth=.027;
-  ground.beginPath();
-  ground.moveTo(charger.x+1,charger.y-.15);
-  ground.lineTo(charger.x+1,charger.y+2.15);
-  ground.moveTo(charger.x-.15,charger.y+1);
-  ground.lineTo(charger.x+2.15,charger.y+1);
-  ground.stroke();
-
-  function conduit(points) {
-    if(pipeStraight.naturalWidth&&pipeElbow.naturalWidth){
-      const elbows=new Map();
-      for(let i=1;i<points.length-1;i++){
-        const [x,y]=points[i],a=points[i-1],b=points[i+1];
-        const u=[a[0]-x,a[1]-y],v=[b[0]-x,b[1]-y];
-        if(Math.abs(u[0]*v[0]+u[1]*v[1])>.00001)continue;
-        if(Math.min(Math.hypot(...u),Math.hypot(...v))<.28)continue;
-        const sides=[u,v].map(([dx,dy])=>Math.round(Math.atan2(dy,dx)/(Math.PI/2)+4)%4);
-        for(let k=0;k<4;k++)if(sides.includes(k)&&sides.includes((k+1)%4)){elbows.set(i,k);break;}
-      }
-      for(let i=1;i<points.length;i++){
-        const [x,y]=points[i-1],[ex,ey]=points[i];
-        const dx=ex-x,dy=ey-y,distance=Math.hypot(dx,dy);
-        const start=elbows.has(i-1)?.19:0,end=elbows.has(i)?.19:0;
-        const length=Math.max(.03,distance-start-end),count=Math.max(1,Math.ceil(length/.52)),piece=length/count;
-        ground.save();ground.translate(x,y);ground.rotate(Math.atan2(dy,dx));
-        for(let j=0;j<count;j++)ground.drawImage(pipeStraight,start+j*piece-.008,-.085,piece+.016,.17);
-        ground.restore();
-      }
-      for(const [i,k] of elbows){
-        ground.save();ground.translate(...points[i]);ground.rotate(k*Math.PI/2);
-        ground.drawImage(pipeElbow,-.091,-.091,.28,.28);ground.restore();
-      }
-      return;
-    }
-    ground.beginPath();
-    points.forEach(([x,y],index)=>index?ground.lineTo(x,y):ground.moveTo(x,y));
-    ground.lineJoin='round';
-    ground.lineCap='round';
-    ground.strokeStyle='#191c19';
-    ground.lineWidth=.13;
-    ground.stroke();
-    ground.strokeStyle='#886647';
-    ground.lineWidth=.042;
-    ground.stroke();
-  }
-  conduit([[.69,charger.y+1.9],[.69,charger.y-.35],[.45,charger.y-.62],[.45,dock.y+.46],[dock.x-.18,dock.y+.46]]);
-  conduit([[shop.x+1.12,shop.y+.52],[5.53,shop.y+.52],[5.53,collector.y+.53],[collector.x+1.16,collector.y+.53]]);
-  conduit([[exit.x+.56,exit.y-.22],[exit.x+.56,.48],[5.45,.48],[5.45,collector.y+.1]]);
-
-  // Worn guidance marks frame the entrances and the ore handling lane.
-  ground.strokeStyle='#d5a451a0';
-  ground.lineWidth=.048;
-  ground.setLineDash([.16,.045,.052,.065]);
-  ground.beginPath();
-  ground.moveTo(charger.x-.14,charger.y-.34);
-  ground.lineTo(charger.x+2.13,charger.y-.34);
-  ground.moveTo(shop.x-.14,shop.y+1.29);
-  ground.lineTo(shop.x+.12,shop.y+1.29);
-  ground.moveTo(shop.x+.88,shop.y+1.29);
-  ground.lineTo(shop.x+1.14,shop.y+1.29);
-  ground.moveTo(collector.x-.16,collector.y+1.14);
-  ground.lineTo(collector.x-.16,collector.y+2.66);
-  ground.moveTo(collector.x+1.15,collector.y+1.14);
-  ground.lineTo(collector.x+1.15,collector.y+2.66);
-  ground.stroke();
-  ground.setLineDash([]);
-
-  for(const [x,y,r,color] of [
-    [charger.x+.56,charger.y+.53,2.35,'#d4a05a58'],
-    [shop.x+.5,shop.y+.63,1.27,'#71b7a84a'],
-    [dock.x+.5,dock.y+.5,1.35,'#80bbb137'],
-    [exit.x+.5,exit.y+.55,1.46,'#7aacc650'],
-    [collector.x+.53,collector.y+.83,1.34,'#db9f4c36']
-  ]){
-    const pool=ground.createRadialGradient(x,y,0,x,y,r);
-    pool.addColorStop(0,color);
-    pool.addColorStop(1,'#0000');
-    ground.fillStyle=pool;
-    ground.fillRect(x-r,y-r,r*2,r*2);
-  }
-
-  // Rock overhangs stay at the frame, outside the centers of walkable cells.
-  if(rockImage.naturalWidth){
-    for(let row=0;row<=ROWS;row++){
-      const ripple=Math.sin(row*3.7)*.12;
-      drawRock(-.19+ripple,row+.06,.91+Math.cos(row*2.7)*.37,row*1.7);
-      drawRock(COLS+.15+ripple,row-.19,1.02+Math.sin(row*4.3)*.37,row*2.3);
-    }
-    for(let col=0;col<=COLS;col++){
-      drawRock(col+.4,-.17+Math.sin(col*3)*.18,1.28,col*2.5);
-      drawRock(col+.2,ROWS+.24+Math.cos(col*4)*.08,.89,col*1.6);
+  // Painted corners and inset rails leave the approach lanes walkable.
+  function zone(x,y,w,h,title,paint) {
+    g.globalAlpha=1;g.fillStyle='#08161c70';
+    g.beginPath();g.roundRect(x,y,w,h,.08);g.fill();
+    g.strokeStyle='#a2c7d247';g.lineWidth=.016;g.stroke();
+    g.fillStyle=paint;g.globalAlpha=.86;
+    g.font='900 .17px "Arial Narrow", sans-serif';
+    g.textAlign='center';
+    g.save();
+    g.shadowColor='#000';g.shadowBlur=tile*.035;
+    g.fillText(title,x+w/2,y-.105,w-.04);
+    g.restore();
+    for(const i of [0,1])for(const j of [0,1]){
+      g.save();g.translate(x+i*w,y+j*h);g.scale(1-i*2,1-j*2);
+      g.fillRect(0,0,.21,.035);g.fillRect(0,0,.035,.21);
+      g.restore();
     }
   }
-  ground.restore();
-
-  function drawRock(x,y,size,angle) {
-    ground.save();
-    ground.translate(x,y);
-    ground.rotate(angle);
-    ground.filter='brightness(.79) saturate(.72)';
-    ground.drawImage(rockImage,-size/2,-size/2,size,size);
-    ground.restore();
+  zone(.89,2.91,1.14,4.18,'RETORNO','#ffb494');
+  zone(3.08,2.94,.84,4.1,'CARGA','#ffce78');
+  zone(3.97,3.91,1.01,1.18,'COLETOR','#ffce78');
+  zone(.92,7.92,2.16,2.16,'RECARGA','#8fe1dd');
+  zone(3.87,7.87,1.26,1.12,'OFICINA','#f8cf86');
+  zone(5.02,3.66,.96,1.43,'MINA','#ffce78');
+  for(let y=3;y<=6;y++){
+    g.strokeStyle='#dbbd795c';g.lineWidth=.023;
+    g.setLineDash([.085,.065]);g.strokeRect(3.2,y+.16,.6,.68);
   }
+  g.setLineDash([]);
+  for(let i=0;i<3;i++){
+    g.beginPath();g.moveTo(4.31,5.58+i*.18);g.lineTo(4.5,5.48+i*.18);g.lineTo(4.69,5.58+i*.18);
+    g.strokeStyle='#ffcc72bf';g.lineWidth=.053;g.stroke();
+  }
+  g.restore();
 }
 
 function drawFloorStencil(ground, hatch, destination, used, approach) {
@@ -672,10 +585,10 @@ function move(dx,dy){
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
-  const enteringCheckpoint=hasLift(state)&&sameCell(destination,dockPosition(state.floor));
+  const enteringCheckpoint=checkpointAt(state,destination);
   const enteringPair=current(state).internalPortals?.some(p=>sameCell(p,destination));
   const changingRoom = enteringPair || enteringCheckpoint || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
-  if(energyTransfer?.kind==='station'&&!sameCell(destination,current(state).charger)){
+  if(energyTransfer?.kind==='station'){
     // A blocked attempt keeps the session alive; cancel only after moving off.
     updateEnergyTransfer(performance.now());
   }
@@ -723,7 +636,7 @@ function move(dx,dy){
     beginTransition(before, state, message, destination);
     return;
   }
-  if(energyTransfer?.kind==='station'&&!sameCell(state,level.charger)){
+  if(energyTransfer?.kind==='station'&&(state.x!==x||state.y!==y)){
     energyTransfer=null;
     updateBattery();
   }
@@ -1150,7 +1063,7 @@ function renderCampaignGuide(){
   const phases=matches=>floors.flatMap((level,index)=>matches(level,index)?[number(index)]:[]).join(', ');
   const sections=[
     ['Oficinas', floors.flatMap((level,index)=>level.shop?[
-      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (acima do dock de teletransporte)'}.`
+      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (acima do portal H)'}.`
     ]:[])],
     ['Ferramentas à venda nas oficinas', Object.entries({
       bar:'Acopla e puxa caixas com encaixe quadrado.',
@@ -1165,7 +1078,7 @@ function renderCampaignGuide(){
       `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
       'A partir da fase 11, as estações comuns oferecem uma recarga; fases com checkpoint oferecem duas.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
-      `Fases ${DOCK_FLOORS.slice(1).map(number).join(', ')} — entre no H para voltar à Base. O H da Base leva ao último checkpoint usado. A viagem custa até 10 LEDs.`,
+      `Fases ${DOCK_FLOORS.slice(1).map(number).join(', ')} — entre no H para voltar à Base. A Base guarda os quatro últimos destinos. Empurre uma caixa para o H ativo e retire-a na faixa CARGA da Base. A viagem custa até 10 LEDs.`,
       `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
       'Fase 11 — use o encaixe quadrado para puxar a caixa vazia para fora da borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
@@ -1340,7 +1253,6 @@ function drawEnvironment(time,rockAt){
     drawHatch(level.down,false,progress);
   }
   if(level.shop){
-    if(state.mine===1&&state.floor===0)drawReserveBerths();
     drawWorkshop(level.shop);
   }
   for(const deposit of level.looseOre??[])drawOrePile(deposit);
@@ -1349,8 +1261,9 @@ function drawEnvironment(time,rockAt){
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  if(level.charger)drawChargingPlatform(level.charger,level.charges);
-  for(const pad of level.extraChargers??[])drawChargingPlatform(pad,pad.charges);
+  const platform=state.mine===1&&state.floor===0?drawBaseCharger:drawChargingPlatform;
+  if(level.charger)platform(level.charger,level.charges);
+  for(const pad of level.extraChargers??[])platform(pad,pad.charges);
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
@@ -1594,26 +1507,35 @@ function drawWreck(time, wreck=current(state).wreck) {
   ctx.restore();
 }
 
-function drawReserveBerths(){
-  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,true);
+function drawBaseCharger(point,charges){
+  if(!baseChargerAtlas.naturalWidth)return;
+  ctx.save();
+  ctx.translate(boardX(point.x)+tile/2,boardY(point.y)+tile/2);
+  ctx.rotate(point.y===current(state).charger.y?-Math.PI/2:Math.PI/2);
+  drawSingleCharger(ctx,baseChargerAtlas,-tile/2,-tile/2,tile,charges);
+  ctx.restore();
 }
 
-function drawChargingPlatform(point,charges,reserve=false) {
+function drawChargingPlatform(point,charges) {
   if(!chargerAtlas.naturalWidth)return;
   // The four corner lights and the last LED share the same frame transition.
   const frame=Math.max(0,Math.min(5,Math.trunc(charges)||0));
   const unit=tile/272;
   ctx.save();
-  if(reserve)ctx.filter='brightness(.70) saturate(.58)';
   ctx.drawImage(chargerAtlas,(frame%3)*272,Math.floor(frame/3)*208,272,208,
     boardX(point.x),boardY(point.y)+32*unit,tile,208*unit);
   ctx.restore();
 }
 
 function drawDock(){
-  const point=dockPosition(state.floor);
-  const active=checkpointTarget(state)!==null;
-  drawHatch(point,false,active?1:0,'H');
+  const points=state.floor===0?BASE_RETURNS:[dockPosition(state.floor)];
+  for(const point of points){
+    const target=checkpointTarget(state,point);
+    const side=state.floor===0?'west':[19,29].includes(state.floor)?'north':'east';
+    drawHomePortal(ctx,checkpointImage,checkpointStencil,boardX(point.x),boardY(point.y),
+      tile,side,target!==null,performance.now(),landscape);
+    if(target>0)drawPortalLabel({...point,x:point.x-240/390},target+1);
+  }
 }
 
 const portalLabelArt = new Map();
@@ -1672,15 +1594,13 @@ function drawPhasePortalLed(time,opening){
 function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   const x=boardX(point.x),y=boardY(point.y);
   ctx.save();
-  const checkpoint=destination==='H';
-  const art=checkpoint?checkpointImage:networkDockImage;
+  const art=networkDockImage;
   if(art.naturalWidth){
     // The circular landing pad is at (200,204) in the 512 × 412 plate.
-    const angle=checkpoint?(state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0)
-      :point.x===COLS-1?Math.PI:0;
+    const angle=state.mine===1&&state.floor===0?-Math.PI/2:point.x===COLS-1?Math.PI:0;
     ctx.save();
     ctx.translate(x+tile*.5,y+tile*.5);ctx.rotate(angle);
-    const size=tile/(checkpoint?460:390);
+    const size=tile/390;
     ctx.scale(size,size);
     ctx.drawImage(art,-200,-204,512,412);
     if(opening>0&&Number.isInteger(destination))drawPhasePortalLed(performance.now(),opening);
@@ -1718,14 +1638,7 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     }
   }
   ctx.restore();
-  if(checkpoint){
-    ctx.save();ctx.translate(x+tile*.5,y+tile*.5);
-    if(landscape)ctx.rotate(-Math.PI/2);
-    const size=tile*.16;
-    if(checkpointStencil.naturalWidth)ctx.drawImage(checkpointStencil,-size/2,-size/2,size,size);
-    else {ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+size+'px sans-serif';ctx.fillText('H',0,0);}
-    ctx.restore();
-  }else drawPortalLabel(point,destination);
+  drawPortalLabel(point,destination);
 }
 
 function transportNoise(index) {
@@ -2459,7 +2372,13 @@ stage.addEventListener('pointerup', event => {
     }
     const rx = boardX(visual.x) + .5 * tile, ry = boardY(visual.y) + .5 * tile;
     if (Math.abs(start.x - rx) <= tile / 2 && Math.abs(start.y - ry) <= tile / 2 && Math.abs(end.x - rx) <= tile / 2 && Math.abs(end.y - ry) <= tile / 2) rotate();
-    else if (sameCell(cell,current(state).charger)) {
+    else if(checkpointAt(state,cell)){
+      const target=checkpointTarget(state,cell);
+      status.textContent=target===null?'Volte pelo H de uma fase para ativar este retorno.':
+        target===0?'Entre no H para voltar ou empurre uma caixa para a Base.':
+        'Retorno à fase '+String(target+1).padStart(2,'0')+'.';
+    }
+    else if (chargerReserve(current(state),cell)) {
       playSound('inspect');
       status.textContent = 'Suba na estação para recarregar enquanto houver sessões disponíveis.';
     }

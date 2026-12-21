@@ -1,11 +1,11 @@
-import {drawPhasePortal} from './phase-portal.mjs?v=2';
+import {drawHomePortal,drawPhasePortal} from './phase-portal.mjs?v=3';
 import {drawSingleCharger} from './charger.mjs';
 import {layer,plateFor} from './mc07.mjs?v=1';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 // Drawing routines extracted verbatim from prototype/game.js (v100).
 // Session control and time-to-command conversion remain outside this renderer.
 import {batteryLevel,MAX_ENERGY,CRATE_SOCKETS} from './runtime/battery.mjs';
-import {linkedCrate,linkedGround,mineExitOpen,sameCell,canCharge,dockPosition,dockActive,workshopEntrance as legacyWorkshopEntrance,BASE_RESERVE_BERTHS} from './runtime/world.mjs';
+import {linkedCrate,linkedGround,mineExitOpen,sameCell,canCharge,workshopEntrance as legacyWorkshopEntrance,BASE_RESERVE_BERTHS} from './runtime/world.mjs';
 import {TOOLS} from './runtime/equipment.mjs';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './v100-sound.mjs';
 function workshopEntrance(s){
@@ -29,7 +29,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  const document=board.ownerDocument,win=document.defaultView;
  const canvas=document.createElement('canvas');canvas.className='v100-canvas';canvas.setAttribute('aria-hidden','true');Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',zIndex:'10',pointerEvents:'none'});board.append(canvas);
  // Extend the transparent drawing area, never the logical grid cell or hit target.
- const portalPreview=component==='entry'||component==='exit';
+ const portalPreview=['entry','exit','dock'].includes(component);
  const bleed=portalPreview ? .32 : 0;
  if(portalPreview){
   const span=(100+200*bleed)+'%';
@@ -46,14 +46,14 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  const lampGlassStates=new WeakMap(),portalLabelArt=new Map(),groundArt=new Map();
  const UNLOAD={climbEnd:420,openStart:650,openEnd:950,dropStart:920,dropEnd:1320,closeStart:1390,closeEnd:1680,settleStart:1720,end:2050};
  const pileColors={B:['#463026','#81543a','#be8256','#dfaa78'],S:['#44494b','#767f82','#adb7b8','#dae0dc'],G:['#554020','#956e32','#cc9e45','#edd17a']};
- let contactDust=null;const ready=true,chargeTransferUntil=0,dockActivationFloor=-1,dockActivatedAt=-Infinity,liftTimer=null;
+ let contactDust=null;const ready=true,chargeTransferUntil=0;
  // A Studio thumbnail renders just one component. Avoid allocating full-size
  // battery and lamp surfaces for every cell in the dashboard.
  function load(name,ready=()=>{}){
   const img=new win.Image();
   if(component){
    if(name==='mc07-v1.png'&&component!=='crate')return img;
-   if((name==='mb-family-v6-compact.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2-compact.png'||name==='base-warehouse-v2-compact.png')return img;
+   if((name==='mb-family-v6-compact.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2-compact.png'||name==='base-industrial.png')return img;
    if(name==='stations-v2-compact.png'&&!['entry','exit'].includes(component))return img;
    if(name==='energia-dupla.png'&&component!=='charger')return img;
   }
@@ -61,8 +61,10 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
   img.src=asset(name);
   return img;
  }
+ const homeArt=component==='dock'&&load('checkpoint-base.png');
+ const homeStencil=component==='dock'&&load('checkpoint-stencil.png');
  const hazardImage=load('electric-conduit-v1.png'),wreckImage=load('minerbot-wreck-v1.png'),workshopImage=load('workshop-garage-v2.png'),networkDockImage=load('network-dock-v1.png');
- const floorImage=load('mine-floor-v2-compact.png'),baseFloorImage=load('base-warehouse-v2-compact.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('mc07-v1.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),chargerAtlas=load('energia-dupla.png');
+ const floorImage=load('mine-floor-v2-compact.png'),baseFloorImage=load('base-industrial.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('mc07-v1.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),chargerAtlas=load('energia-dupla.png');
  const current=s=>s.floors[s.floor];
 function drawStationStones(ground, station, stones) {
   for (const [dx, dy, size] of stones) {
@@ -728,40 +730,13 @@ function drawWorkshopRoof(point,time){
  ctx.fillStyle='#e7d9b4';ctx.globalAlpha=.78;ctx.fill('evenodd');
  ctx.restore();
 }
-function drawDock(time) {
-  const active=dockActive(state);
-  const elapsed=state.floor===dockActivationFloor?time-dockActivatedAt:Infinity;
-  const warm=active?liftEase(elapsed,200,1200):0;
-  const dock=dockPosition(state.floor);
-  if(networkDockImage.naturalWidth){
-    // Keep the landing disk centered; orient the small extension toward clear floor.
-    const angle=state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0;
-    ctx.save();ctx.translate(boardX(dock.x)+tile*.5,boardY(dock.y)+tile*.5);
-    ctx.rotate(angle);ctx.scale(tile,tile);
-    ctx.drawImage(networkDockImage,-.45,-.46,1.14,.92);
-    const pending=active&&(warm<.999||liftTimer!==null);
-    const lamp=(x,colour,alpha)=>{
-      if(alpha<=0)return;
-      const y=-.115,r=.019;
-      const glow=ctx.createRadialGradient(x,y,0,x,y,r*2.4);
-      glow.addColorStop(0,`rgba(${colour},${alpha*.7})`);glow.addColorStop(1,`rgba(${colour},0)`);
-      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*2.4,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=`rgba(${colour},${alpha})`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    };
-    lamp(.525,'255,187,73',pending?.55+.35*Math.sin(time/140):0);
-    lamp(.578,'113,255,95',warm);
-    ctx.restore();return;
-  }
-  drawStation(dock,2,'#91b8b0');
-  for(let corner=0;corner<4;corner++)drawLampState(dock,corner,warm);
-}
 function drawReserveBerths(){
   for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,true);
 }
  function terrain(){
   const base=Boolean(state.floors[state.floor].studioBase),art=base?baseFloorImage:floorImage;
   ctx.fillStyle=base?'#3f3c36':'#38312b';ctx.fillRect(0,0,width,height);
-  if(art.naturalWidth){if(base)ctx.drawImage(art,art.width*.12,art.height*.08,art.width*.76,art.height*.64,0,0,width,height);else{const scale=Math.max(width/art.width,height/art.height),w=art.width*scale,h=art.height*scale;ctx.drawImage(art,(width-w)/2,(height-h)/2,w,h);}}
+  if(art.naturalWidth){if(base)ctx.drawImage(art,0,0,width,height);else{const scale=Math.max(width/art.width,height/art.height),w=art.width*scale,h=art.height*scale;ctx.drawImage(art,(width-w)/2,(height-h)/2,w,h);}}
   const light=ctx.createRadialGradient(width*.44,height*.36,0,width*.5,height*.5,Math.max(width,height)*.7);light.addColorStop(0,base?'#15131404':'#15131418');light.addColorStop(1,base?'#14151636':'#1415168c');ctx.fillStyle=light;ctx.fillRect(0,0,width,height);
  }
  function environment(time){const level=state.floors[state.floor];
@@ -782,7 +757,10 @@ function drawReserveBerths(){
    ctx.translate((pixelWidth/sceneDpr-w)/2,(pixelHeight/sceneDpr-h)/2);
   }
   if(energyTransfer){const p=Math.max(0,Math.min(1,(time-energyTransfer.started-250)/(energyTransfer.duration-250)));energyTransfer.displayMoves=energyTransfer.startMoves-Math.floor(energyTransfer.count*p);const received=Math.floor(energyTransfer.count*p);if(received>(energyTransfer.received??0))playChargeTick(p);energyTransfer.received=received;if(p===1){playSound('chargeFull');energyTransfer=null;}}
-  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(portalPreview){cellWidth=width;cellHeight=height;const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawHatch(point,component==='entry',componentOptions.open?1:0,destination,componentOptions.module,componentOptions.at?.x);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??5);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='dock'){const p=dockPosition(state.floor);ctx.save();ctx.translate(-p.x*tile,-p.y*tile);drawDock(time);ctx.restore();}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
+  if(component){ctx.clearRect(0,0,width,height);tile=Math.min(width,height);cellWidth=cellHeight=tile;const point={x:0,y:0};if(component==='dock'){
+   const side=componentOptions.module??(componentOptions.at?.x===5?'west':'east');
+   drawHomePortal(ctx,homeArt,homeStencil,0,0,tile,side,true,time);
+  }else if(portalPreview){cellWidth=width;cellHeight=height;const destination=component==='exit'&&componentOptions.final?'EXIT':componentOptions.number??0;drawHatch(point,component==='entry',componentOptions.open?1:0,destination,componentOptions.module,componentOptions.at?.x);}else if(component==='collector')drawStation(point,1,'#e9ba61');else if(component==='charger')drawChargingPlatform(point,componentOptions.sessions??5);else if(component==='crate')drawCrate({id:'preview',x:0,y:0,pushOnly:componentOptions.mobility!=='official',sockets:componentOptions.sockets,magnets:componentOptions.magnets,ore:componentOptions.ore??'B',finish:componentOptions.finish,empty:Boolean(componentOptions.empty)},point);else if(component==='hazard')drawHazard(point,time);else if(component==='wreck'){current(state).wreck={...point,charge:componentOptions.charge??22,model:componentOptions.model,rotation:componentOptions.rotation};drawWreck(time);}else if(component==='shop'){current(state).shop={...point,facing:componentOptions.facing??'east'};drawWorkshopRoof(point,time);}else if(component==='ore')drawOrePile({...point,ore:{bronze:'B',silver:'S',gold:'G'}[componentOptions.ore]??'S'});else if(component==='tool')image.naturalWidth&&paintTool(ctx,image,componentOptions.tool??'magnet',tile);else if((component==='wall'||component==='fragile')&&rockImage.naturalWidth){const p=componentOptions.at??{x:0,y:0};ctx.save();ctx.translate(tile/2,tile/2);ctx.rotate(((p.x*7+p.y*3)%5-2)*.18+(componentOptions.rotation??0)*Math.PI/180);ctx.scale((p.x+p.y)%2?1:-1,1);ctx.drawImage(rockImage,-tile*.49,-tile*.49,tile*.98,tile*.98);ctx.restore();}return;}
   if(!component)updateSoundscape({powered:!paused&&!state.over&&!state.completed&&!transition,moving:!paused&&Math.hypot(state.x-visual.x,state.y-visual.y)>.07,charge:!paused&&energyTransfer?Math.max(0,Math.min(1,(time-energyTransfer.started)/energyTransfer.duration)):null,reservePulse:!paused&&!state.over&&batteryLevel(state.moves).onReserve?reserveAlertPulse(time):null});
   visual.x+=(state.x-visual.x)*ease;visual.y+=(state.y-visual.y)*ease;const delta=((state.turns-visual.turns+6)%4)-2;visual.turns+=delta*ease;
   updateRobotTracks(t,dt);terrain();environment(time);

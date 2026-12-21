@@ -1,5 +1,5 @@
 import {drawPairs} from '../../internal-art.mjs';
-import {drawPhasePortal} from '../v1/phase-portal.mjs?v=2';
+import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from '../v1/charger.mjs';
 import {CRUSH,crush,gravelTexture} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
@@ -10,7 +10,7 @@ import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuth
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,dockActive,liftEnergyCost,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
+import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -36,7 +36,7 @@ floorImage.onload = () => {floorReady = true;invalidateFloor();};
 floorImage.src = 'assets/mine-floor-v2-compact.png';
 const baseFloorImage = new Image();
 baseFloorImage.onload = () => invalidateFloor();
-baseFloorImage.src = 'assets/base-warehouse-v2-compact.png';
+baseFloorImage.src = 'assets/base-industrial.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
@@ -50,6 +50,10 @@ pipeStraight.src = 'assets/pipe-straight-v1.png';
 pipeElbow.src = 'assets/pipe-elbow-v1.png';
 const hazardImage = new Image();
 hazardImage.src = 'assets/electric-conduit-v1.png';
+const homeArt=new Image(),homeStencil=new Image();
+homeArt.onload=homeStencil.onload=()=>renderClock.invalidate();
+homeArt.src='assets/checkpoint-base.png';
+homeStencil.src='assets/checkpoint-stencil.png';
 const networkDockImage = new Image();
 networkDockImage.src = 'assets/network-dock-v1.png';
 const crateImage = new Image();
@@ -110,8 +114,6 @@ const WORKSHOP_OPEN_MS = 1000;
 let gameOverStarted = null;
 let reservePulseStarted = null;
 let energyTransfer = null;
-let dockActivatedAt = -Infinity;
-let dockActivationFloor = -1;
 let hatchOpenedAt = -Infinity;
 let hatchUnlockSoundPending = false;
 const stationImage = new Image();let stationReady=false;
@@ -197,7 +199,6 @@ const burntWreck = new Image();
 const chargerAtlas=energyImage;
 let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
-let liftTimer = null;
 let ready = false;
 
 function resize() {
@@ -270,13 +271,7 @@ function buildFloor() {
   const vegetation = level.theme === 'vegetation';
   const terrain = base ? baseFloorImage : vegetation && mossFloor.naturalWidth ? mossFloor : floorImage;
   if (base && terrain.naturalWidth) {
-    // Sample the concrete interior; the old paint layout is outside this crop.
-    if(mainView.hasAttribute('data-phone-bleed')){
-      const cropWidth=terrain.width*.76,cropHeight=terrain.height*.64;
-      const scale=Math.max(sceneWidth/cropWidth,sceneHeight/cropHeight);
-      const sw=sceneWidth/scale,sh=sceneHeight/scale;
-      ground.drawImage(terrain,terrain.width*.12+(cropWidth-sw)/2,terrain.height*.08+(cropHeight-sh)/2,sw,sh,sceneX,sceneY,sceneWidth,sceneHeight);
-    }else ground.drawImage(terrain,terrain.width*.12,terrain.height*.08,terrain.width*.76,terrain.height*.64,0,0,width,height);
+    ground.drawImage(terrain,sceneX,sceneY,sceneWidth,sceneHeight);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
     const artWidth = terrain.width * scale;
@@ -534,7 +529,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;dockActivatedAt=-Infinity;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
+function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -556,14 +551,14 @@ function refresh(message){
   else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || performance.now()-dockActivatedAt<1500;
+  return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
 }
 function beginCargoTransfer({cart,origin,portal,receiver}){
   cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
   crateVisuals.delete(cart.id);pickups.delete(cart.id);playSound('portalReady');
 }
 function beginTransition(before, after, message, portal) {
-  cancelLiftDelay();
+
   state = before;
   transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
   status.textContent = transition.teleport && !after.completed ? 'Teletransporte: convertendo o robô em energia…' : message;
@@ -595,7 +590,7 @@ function updateTransition(time) {
     if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
     }else if(state.mine===1&&state.floor===9&&before.floor===8){
-      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do dock.');
+      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do portal H.');
     }else if(state.mine===1&&state.floor===10&&before.floor===9){
       showBoardHint('Use o encaixe quadrado para puxar a caixa para fora da borda.');
     }
@@ -662,7 +657,7 @@ function move(dx,dy){
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
-  const changingRoom = current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
+  const changingRoom = homeTarget(state,destination)!==null || current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'){
     // A blocked attempt keeps the session alive; cancel only after moving off.
     updateEnergyTransfer(performance.now());
@@ -671,8 +666,6 @@ function move(dx,dy){
   const previousMine = state.mine;
   const previousFloor = state.floor;
   const wasDownOpen = downHatchOpen(state);
-  const wasOnLift = canUseLift(state);
-  const wasDockActive = dockActive(state);
   const {x, y} = state;
   const level = current(state);
   const linked = linkedCrate(state);
@@ -750,16 +743,10 @@ function move(dx,dy){
   if (salvaged && !energyTransfer) chargeTransferUntil = performance.now() + 1050;
   if (wreck && !near(state, wreck)) chargeTransferUntil = 0;
 
-  if (state.over || !canUseLift(state)) cancelLiftDelay();
   if(brokenTool){
     openWorkshop(brokenTool);
     refresh(message);
     return;
-  }
-  const enteredLift = !state.over && !wasOnLift && canUseLift(state);
-  if (enteredLift) {
-    if(!wasDockActive){dockActivatedAt=performance.now();dockActivationFloor=state.floor;}
-    startLiftDelay(!wasDockActive);
   }
   refresh(message);
   if (state.over) return;
@@ -768,8 +755,7 @@ function move(dx,dy){
     playSound('move');
     return;
   }
-  if (enteredLift) status.textContent = 'Plataforma acionada. O painel já vai abrir.';
-  else if (!linked && linkedCrate(state)) playSound('connect');
+  if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
     if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
@@ -973,12 +959,12 @@ bindModelPicker(document.querySelector('#robot-model'),()=>{
  renderClock.invalidate();
 });
 function openRobotInventory(){
- if(!ready||interactionBusy()||dialog.open||phaseDialog.open||overDialog.open||workshop.open)return;
+ if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
 document.querySelector('#open-inventory-mobile').addEventListener('click',openRobotInventory);
 function openWorkshop(brokenTool,inventoryOnly=false){
- if(dialog.open||phaseDialog.open||overDialog.open)return;
+ if(phaseDialog.open||overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
  robotInventoryOpen=inventoryOnly&&!brokenTool;
  workshop.toggleAttribute('data-portable',robotInventoryOpen);
@@ -986,7 +972,6 @@ function openWorkshop(brokenTool,inventoryOnly=false){
  document.querySelector('#workshop-balance').hidden=robotInventoryOpen;
  breakNotice=brokenTool??null;
  selectedTool=brokenTool?{group:'slots',index:brokenTool.slot}:null;
- if(brokenTool)cancelLiftDelay();
  workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
  document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
  document.querySelector('#carry-inventory').hidden=Boolean(brokenTool)||!robotInventoryOpen;
@@ -1095,7 +1080,7 @@ function controlWorkshop(input){
 }
 
 function activateTool(slot){
- if(!ready||interactionBusy()||workshop.open||dialog.open||phaseDialog.open||overDialog.open)return;
+ if(!ready||interactionBusy()||workshop.open||phaseDialog.open||overDialog.open)return;
  const level=current(state);
  const wasDownOpen=downHatchOpen(state);
  const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
@@ -1128,97 +1113,6 @@ function activateTool(slot){
  refresh(message);
 }
 
-const dialog = document.querySelector('#lift-dialog');
-const liftFloors = document.querySelector('#lift-floors');
-const liftMessage = document.querySelector('#lift-message');
-
-function cancelLiftDelay() {
-  if (liftTimer === null) return;
-  clearTimeout(liftTimer);
-  liftTimer = null;
-  status.textContent = 'Abertura do painel cancelada.';
-}
-function startLiftDelay(activating=false) {
-  playSound(activating?'dockOn':'liftStart');
-  liftTimer = setTimeout(() => {
-    liftTimer = null;
-    updateLabel();
-    if (canUseLift(state) && !overDialog.open) openLift();
-  }, LIFT_DELAY_MS);
-}
-function renderLiftFloors() {
-  document.querySelector('#lift-floor').textContent = String(state.floor + 1).padStart(2, '0');
-  document.querySelector('#lift-balance').textContent = `${state.credits} CR`;
-
-  const keys = document.createDocumentFragment();
-  for (const floor of DOCK_FLOORS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.floor = floor;
-      const number = document.createElement('strong');
-      number.textContent = String(floor + 1).padStart(2, '0');
-      button.append(number);
-
-      const currentFloor = floor === state.floor;
-      const available = floor < state.floors.length;
-      const powered = available && dockActive(state,floor);
-      button.disabled = currentFloor || !powered;
-      let description;
-      if (currentFloor) {
-        button.setAttribute('aria-current', 'true');
-        description = 'andar atual';
-      } else if (powered) {
-        const leds = liftEnergyCost(state.floor, floor);
-        const cost = document.createElement('span');
-        cost.textContent = `${leds} ${leds === 1 ? 'LED' : 'LEDs'}`;
-        button.append(cost);
-        description = cost.textContent;
-      } else {
-        description = 'dock desativado';
-
-      }
-      button.setAttribute('aria-label', `Andar ${floor + 1}, ${description}`);
-      keys.append(button);
-  }
-  liftFloors.replaceChildren(keys);
-
-}
-function openLift() {
-  if (interactionBusy() || !dockActive(state) || state.over || dialog.open || workshop.open || liftTimer !== null) return;
-  if (!canUseLift(state)) {
-    status.textContent = 'Entre no dock de teletransporte para escolher um andar.';
-    playSound('inspect');
-    return;
-  }
-  renderLiftFloors();
-  liftMessage.textContent = '';
-  dialog.showModal();
-  status.textContent = 'Painel de teletransporte pronto.';
-  playSound('liftReady');
-}
-document.querySelector('#lift-close').addEventListener('click',()=>{playSound('uiBack');dialog.close();});
-liftFloors.addEventListener('click', event => {
-  const button = event.target.closest('button[data-floor]');
-  if (!button || button.disabled) return;
-  if (interactionBusy()) return;
-  const before = structuredClone(state);
-  const previous = state.floor;
-  let brokenTool;
-  const message = travel(state, Number(button.dataset.floor),{onToolBreak:tool=>{brokenTool=tool;}});
-  if (previous !== state.floor) {
-    dialog.close();
-    if(brokenTool){
-      openWorkshop(brokenTool);
-      refresh(message);
-    }
-    beginTransition(before,state,message,dockPosition(before.floor));
-    return;
-  } else {
-    playSound('bump');
-    liftMessage.textContent = message;
-  }
-  refresh(message);
-});
 const overDialog=document.querySelector('#restart-dialog');
 const phaseDialog=document.querySelector('#phase-dialog');
 const phaseButtons=document.querySelector('#phase-buttons');
@@ -1230,7 +1124,7 @@ function renderCampaignGuide(){
   const phases=matches=>floors.flatMap((level,index)=>matches(level,index)?[number(index)]:[]).join(', ');
   const sections=[
     ['Oficinas', floors.flatMap((level,index)=>level.shop?[
-      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (acima do dock de teletransporte)'}.`
+      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (próxima ao portal H)'}.`
     ]:[])],
     ['Ferramentas à venda nas oficinas', Object.entries({
       bar:'Acopla e puxa caixas com encaixe quadrado.',
@@ -1245,7 +1139,7 @@ function renderCampaignGuide(){
       `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
       'As luzes de cada estação indicam as recargas disponíveis nesta fase.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
-      `Fases ${DOCK_FLOORS.map(number).join(', ')} — docks de teletransporte. Ative cada dock ao pisar na plataforma. A viagem custa até 10 LEDs.`,
+      `Fases ${DOCK_FLOORS.filter(Boolean).map(number).join(', ')} — entre no H para voltar à Base. Os quatro retornos guardam os últimos destinos. A viagem custa até 10 LEDs.`,
       `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
       'Use o encaixe quadrado para puxar uma caixa presa na borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
@@ -1269,7 +1163,7 @@ renderCampaignGuide();
 
 function openPhaseDialog(showGuide){
   if(interactionBusy()&&!state.over)return;
-  cancelLiftDelay();dialog.close();overDialog.close();
+  overDialog.close();
   const floors=state.mine===1?state.floors:newGame().floors;
   const fragment=document.createDocumentFragment();
   for(const [index,level]of floors.entries()){
@@ -1294,7 +1188,7 @@ phaseButtons.addEventListener('click',event=>{
   let brokenTool;
   const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
   if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
-  transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
+  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());syncVisuals();invalidateFloor();refresh(message);
   phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
@@ -1318,11 +1212,11 @@ if(studioTest){
   });
 }
 document.querySelector('#reset-phase').addEventListener('click',()=>{
-  transition=null;cancelLiftDelay();pointer=null;
+  transition=null;pointer=null;
   let brokenTool;
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
   gameOverStarted=null;gameOverOverlay.hidden=true;
-  phaseDialog.close();overDialog.close();dialog.close();
+  phaseDialog.close();overDialog.close();
   Object.assign(tracks,makeDrive());
   syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
@@ -1331,8 +1225,8 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
 overDialog.addEventListener('cancel',e=>e.preventDefault());
 function showChallengeCompletion(){
   if(!gameOverOverlay.hidden&&gameOverOverlay.dataset.result==='completed')return;
-  cancelLiftDelay();pointer=null;
-  overDialog.close();dialog.close();
+  pointer=null;
+  overDialog.close();
   const duration=missionDuration();
   const seconds=duration===null?null:Math.floor(duration/1000);
   const time=seconds===null?'Tempo indisponível':`Tempo corrido · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
@@ -1354,7 +1248,7 @@ function showChallengeCompletion(){
   completionRestart.focus({preventScroll:true});
 }
 function showGameOver(){
-  dialog.close();overDialog.close();cancelLiftDelay();pointer=null;
+  overDialog.close();pointer=null;
   energyTransfer=null;chargeTransferUntil=0;
   if(gameOverStarted!==null)return;
   gameOverStarted=performance.now();
@@ -1366,9 +1260,9 @@ function showGameOver(){
   document.querySelector('#restart').focus({preventScroll:true});
 }
 function restart(){
-  transition=null;cancelLiftDelay();gameOverStarted=null;gameOverOverlay.hidden=true;
+  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
-  state=restartAuthoringOperation();overDialog.close();dialog.close();syncVisuals();invalidateFloor();
+  state=restartAuthoringOperation();overDialog.close();syncVisuals();invalidateFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
@@ -1455,7 +1349,7 @@ function liftEase(elapsed, start, duration) {
 function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
-  if (hasLift(state)) drawDock(time);
+  if (hasLift(state)) drawHomePads(time);
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)){
     const back=returnPortal(state);
@@ -1469,15 +1363,6 @@ function drawEnvironment(time,rockAt){
   }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
     drawHatch(level.down,false,progress);
-  }
-  if (liftTimer !== null && !networkDockImage.naturalWidth) {
-    const dock = dockPosition(state.floor);
-    const x = boardX(dock.x);
-    const y = boardY(dock.y);
-
-    ctx.fillStyle = `rgba(245, 187, 90, ${.55 + Math.sin(time / 145) * .35})`;
-    ctx.fillRect(x + tile * .08, y + tile * .07, tile * .15, tile * .035);
-    ctx.fillRect(x + tile * .77, y + tile * .07, tile * .15, tile * .035);
   }
   if(level.shop){
     if(state.mine===1&&state.floor===0)drawReserveBerths();
@@ -1782,32 +1667,14 @@ function drawChargingPlatform(point,charges,reserve=false) {
   ctx.restore();
 }
 
-function drawDock(time) {
-  const active=dockActive(state);
-  const elapsed=state.floor===dockActivationFloor?time-dockActivatedAt:Infinity;
-  const warm=active?liftEase(elapsed,200,1200):0;
-  const dock=dockPosition(state.floor);
-  if(networkDockImage.naturalWidth){
-    // Keep the landing disk centered; orient the small extension toward clear floor.
-    const angle=state.floor===0?Math.PI:[19,29].includes(state.floor)?-Math.PI/2:0;
-    ctx.save();ctx.translate(boardX(dock.x)+tile*.5,boardY(dock.y)+tile*.5);
-    ctx.rotate(angle);ctx.scale(tile,tile);
-    ctx.drawImage(networkDockImage,-.45,-.46,1.14,.92);
-    const pending=active&&(warm<.999||liftTimer!==null);
-    const lamp=(x,colour,alpha)=>{
-      if(alpha<=0)return;
-      const y=-.115,r=.019;
-      const glow=ctx.createRadialGradient(x,y,0,x,y,r*2.4);
-      glow.addColorStop(0,`rgba(${colour},${alpha*.7})`);glow.addColorStop(1,`rgba(${colour},0)`);
-      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*2.4,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=`rgba(${colour},${alpha})`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    };
-    lamp(.525,'255,187,73',pending?.55+.35*Math.sin(time/140):0);
-    lamp(.578,'113,255,95',warm);
-    ctx.restore();return;
+function drawHomePads(time){
+  const base=state.floor===0;
+  for(const point of base?HOME_PADS:[current(state).dock]){
+    const target=homeTarget(state,point);
+    const side=base?'west':point.module??(point.x===COLS-1?'west':'east');
+    drawHomePortal(ctx,homeArt,homeStencil,boardX(point.x),boardY(point.y),tile,side,target!==null,time,landscape);
+    if(target>0)drawPortalLabel({...point,x:point.x-240/390},target+1);
   }
-  drawStation(dock,2,'#91b8b0');
-  for(let corner=0;corner<4;corner++)drawLampState(dock,corner,warm);
 }
 
 // Conventional hatches retain their original compact platform beneath the blue field.
@@ -2561,9 +2428,9 @@ function activeAnimation(time){
   return level.pipes?.some(piece=>piece.power==='pulse')||!ready||gamepadConnected||transition!==null||workshopArrival!==null||
     energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     reservePulseStarted!==null||
-    liftTimer!==null||cargoTransits.length>0||deliveries.length>0||pickups.size>0||
+    cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
-    time-hatchOpenedAt<900||time-dockActivatedAt<1500||
+    time-hatchOpenedAt<900||
     time-lastPulse<300||time<fractureUntil||time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
     level.crates.some(crate=>{
@@ -2670,7 +2537,6 @@ stage.addEventListener('pointerup', event => {
     const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
     if(start.touch){
       if(atWorkshop(state)&&sameCell(cell,current(state).shop)){openWorkshop();return;}
-      if(canUseLift(state)&&sameCell(cell,dockPosition(state.floor))){openLift();return;}
       const rect=stage.getBoundingClientRect();
       rotate(start.screenX<rect.left+rect.width/2?-1:1);
       return;
@@ -2680,7 +2546,6 @@ stage.addEventListener('pointerup', event => {
       else refresh('Suba no DOCK para comprar e instalar ferramentas.');
       return;
     }
-    if(hasLift(state)&&sameCell(cell,dockPosition(state.floor))){openLift();return;}
     const tapped=current(state).crates.find(c=>c.x===cell.x&&c.y===cell.y);
     if(tapped){describeCrate(tapped);return;}
     const wreck = wreckAt(current(state),cell);
@@ -2702,7 +2567,7 @@ stage.addEventListener('pointerup', event => {
 for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
 for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
 stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
-document.querySelector('#reset').addEventListener('click',()=>{if(interactionBusy())return;cancelLiftDelay();updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
+document.querySelector('#reset').addEventListener('click',()=>{if(interactionBusy())return;updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
 const soundButton = document.querySelector('#sound');
 function updateSoundButton() {
   const enabled=!soundMuted();
@@ -2729,7 +2594,7 @@ function setPanelOpen(open) {
 }
 panelButton.addEventListener('click',()=>{
   if(!panel.hidden){setPanelOpen(false);return;}
-  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open||dialog.open)return;
+  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open)return;
   techPinInput.value='';
   techPinError.textContent='';
   techPinDialog.showModal();
@@ -2783,8 +2648,8 @@ function updateGamepad(time){
     return;
   }
   gamepadConnected=true;
-  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: dock / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':dialog.open?'dock':state.completed&&!gameOverOverlay.hidden?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':state.completed&&!gameOverOverlay.hidden?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='completed'){
@@ -2799,8 +2664,8 @@ function updateGamepad(time){
     return;
   }
   if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
-  if(context==='restart'||context==='dock'||context==='phases'){
-    const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:dialog;
+  if(context==='restart'||context==='phases'){
+    const modal=context==='phases'?phaseDialog:overDialog;
     if(input.cancel){
       if(context==='restart'&&state.completed)return;
       playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;
@@ -2819,7 +2684,6 @@ function updateGamepad(time){
   if(input.tool!==null){activateTool(input.tool);return;}
   if(input.dock){
     if(atWorkshop(state))openWorkshop();
-    else if(canUseLift(state))openLift();
     else activateTool(state.equipment.slots.findIndex(isSpecial));
     return;
   }
@@ -2834,7 +2698,7 @@ window.addEventListener('keydown', event => {
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
     return;
   }
-  if(interactionBusy()||dialog.open||overDialog.open||phaseDialog.open||workshop.open)return;
+  if(interactionBusy()||overDialog.open||phaseDialog.open||workshop.open)return;
   if(event.key==='Escape'&&!panel.hidden){
     setPanelOpen(false);
     panelButton.focus({preventScroll:true});
@@ -2853,7 +2717,6 @@ window.addEventListener('keydown', event => {
   const directions = {ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0]};
   if (directions[event.key]) {event.preventDefault();moveInView(...directions[event.key]);}
   if(event.key==='Enter'&&event.target===canvas&&atWorkshop(state)){event.preventDefault();openWorkshop();return;}
-  if (event.key === 'Enter' && event.target === canvas && canUseLift(state)) {event.preventDefault();openLift();}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
 function showBoard(){

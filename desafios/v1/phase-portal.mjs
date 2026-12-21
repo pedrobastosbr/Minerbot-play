@@ -60,3 +60,43 @@ export function drawPhasePortal(ctx,art,x,y,tile,up,opening,side,column,time){
   }
   ctx.restore();
 }
+
+// Home checkpoints use the same footprint as the yellow phase portal.
+// Only the housing rotates. The H stays upright even on a west-facing pad.
+export function drawHomePortal(ctx,art,stencil,x,y,tile,side,active,time,landscape=false){
+  if(!art.naturalWidth)return;
+  ctx.save();
+  ctx.translate(x+tile/2,y+tile/2);
+  ctx.save();
+  ctx.rotate(angles[side]??0);
+  ctx.scale(tile/390,tile/390);
+  ctx.drawImage(art,-200,-204,512,412);
+  if(active)drawPhasePortalLed(ctx,time,1);
+  ctx.restore();
+  if(landscape)ctx.rotate(-Math.PI/2);
+  ctx.scale(tile,tile);
+  if(active){
+    const pulse=.8+.2*Math.sin(time/380);
+    const glow=ctx.createRadialGradient(0,0,.07,0,0,.42);
+    glow.addColorStop(0,'#05232a99');
+    glow.addColorStop(.55,'#22c8fc70');
+    glow.addColorStop(1,'#009cfa00');
+    ctx.fillStyle=glow;
+    ctx.fillRect(-.42,-.42,.84,.84);
+    ctx.shadowColor='#12cfff';ctx.shadowBlur=tile*.09*pulse;
+    ctx.strokeStyle='#9ef5ff';ctx.lineWidth=.018;
+    ctx.beginPath();ctx.arc(0,0,.267,0,2*Math.PI);ctx.stroke();
+    ctx.strokeStyle='#ecffff';ctx.lineWidth=.025;
+    for(let i=0;i<3;i++){
+      const a=i*2*Math.PI/3+time/1300;
+      ctx.beginPath();ctx.arc(0,0,.313,a,a+1.22);ctx.stroke();
+    }
+  }
+  ctx.shadowBlur=0;
+  if(stencil.naturalWidth)ctx.drawImage(stencil,-.122,-.122,.244,.244);
+  else{
+    ctx.fillStyle='white';ctx.font='900 .23px sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('H',0,0);
+  }
+  ctx.restore();
+}

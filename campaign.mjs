@@ -6,12 +6,22 @@ export const MINE_DEPTH = 50;
 export const DOCK_FLOORS = [0,9,19,29,39,49];
 export const chargeLimit=index=>index===0?4:index<10||DOCK_FLOORS.includes(index)?2:1;
 const BASE_CHARGER = {x:1,y:8};
-export const BASE_RESERVE_BERTHS = [{x:2,y:8},{x:1,y:9},{x:2,y:9}];
-export const BASE_DOWN = {x:3,y:1};
+export const BASE_RESERVE_BERTHS = [{x:2,y:8},{x:2,y:9},{x:1,y:9}];
+export function baseChargers(saved=[]){
+  return BASE_RESERVE_BERTHS.map(({x,y})=>{
+    // The former rightmost bay moved to the upper right.
+    const previous=x===2&&y===8?saved.find(p=>p.x===3&&p.y===9):null;
+    const left=(saved.find(p=>p.x===x&&p.y===y)??previous)?.charges;
+    return {x,y,charges:Number.isInteger(left)?Math.max(0,Math.min(4,left)):4};
+  });
+}
+export const BASE_DOWN = {x:5,y:4};
 export const BASE_CRATE = {x:4,y:6};
 export const WORKSHOP = {x:4,y:8};
 export const WORKSHOP_10 = {x:0,y:7};
-const BASE_DOCK = {x:1,y:5};
+const BASE_DOCK = {x:1,y:6};
+export const BASE_RETURNS = [BASE_DOCK,{x:1,y:5},{x:1,y:4},{x:1,y:3}];
+export const BASE_FREIGHT = [4,5,3,6].map(y=>({x:3,y}));
 export const CHARGER_LAYOUT = [BASE_CHARGER,{"x":2,"y":1},null,{"x":3,"y":7},null,{"x":1,"y":8},null,{"x":4,"y":3},{"x":5,"y":7},{"x":5,"y":7},{"x":1,"y":2},{"x":3,"y":7},{"x":3,"y":4},{"x":4,"y":9},null,{"x":1,"y":4},{"x":0,"y":7},{"x":5,"y":7},{"x":3,"y":3},{"x":0,"y":9},{"x":3,"y":2},{"x":3,"y":6},{"x":4,"y":8},{"x":2,"y":9},{"x":2,"y":7},{"x":1,"y":9},{"x":4,"y":7},{"x":4,"y":7},{"x":1,"y":8},{"x":1,"y":8},{"x":5,"y":7},{"x":5,"y":10},{"x":4,"y":10},{"x":5,"y":4},{"x":5,"y":7},{"x":4,"y":9},{"x":5,"y":5},{"x":5,"y":10},{"x":0,"y":4},{"x":4,"y":7}];
 export const STATIONS = {
   lift: {x:5,y:9},
@@ -62,7 +72,7 @@ function floor(name, crates, props) {
 
 export function mineOne() {
   const levels = [
-    floor('01 · BASE', [crate('base-ore',BASE_CRATE.x,BASE_CRATE.y,'B')], {collector:STATIONS.pool, charger:STATIONS.charger}),
+    floor('01 · BASE', [crate('base-ore',BASE_CRATE.x,BASE_CRATE.y,'B')], {collector:STATIONS.pool, charger:STATIONS.charger, extraChargers:baseChargers()}),
     floor('02 · GALERIA', [crate('gallery-ore',2,3,'S')], {
       collector:STATIONS.cargo, walls:[{x:3,y:5},{x:2,y:5}], wreck:{x:0,y:2,charge:12}
     }),

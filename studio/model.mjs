@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c901b61b9267';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=8a2465c95c99';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -143,7 +143,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if([cmd.rock,cmd.required].some(flag=>flag!==undefined&&(cmd.componentType!=='ore'||typeof flag!=='boolean')))return fail('Configuração de minério inválida.');
    if(cmd.ore!==undefined&&(cmd.componentType!=='ore'||!minerals.includes(cmd.ore)))return fail('Minério indisponível.');
    if(cmd.toolType!==undefined&&(next.profile!==V100_PROFILE||cmd.componentType!=='tool'||!V100_TOOLS.includes(cmd.toolType)))return fail('Ferramenta indisponível.');
-   const unique=['entry','collector'].includes(cmd.componentType)||cmd.componentType==='exit'&&next.profile!==V100_PROFILE;
+   const unique=['entry','collector','dock'].includes(cmd.componentType)||cmd.componentType==='exit'&&next.profile!==V100_PROFILE;
    const existing=unique?p.components.find(c=>c.type===cmd.componentType):null;
    if(!canPosition(cmd.componentType,existing?.id))return fail('Escolha uma célula livre na grade.');
    if(existing)existing.at={x:cmd.x,y:cmd.y};else{
@@ -208,7 +208,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(node.type==='ore')unlink(p,node.props.deliveryId);
    p.components=p.components.filter(c=>c!==node&&!(node.type==='internal'&&c.type==='internal'&&c.props.letter===node.props.letter));
   }else if(cmd.type==='portal'){
-   if(next.profile!==V100_PROFILE||!['entry','exit'].includes(node?.type))return fail('Selecione um portal.');
+   if(next.profile!==V100_PROFILE||!['entry','exit','dock'].includes(node?.type))return fail('Selecione um portal.');
    if(!['module','destination','activation','cover','selected'].includes(cmd.key))return fail('Propriedade de portal inválida.');
    if(cmd.key==='selected'?(!Array.isArray(cmd.value)||cmd.value.length>66||node.props.activation!=='selected'):typeof cmd.value!=='string')return fail('Valor de portal inválido.');
    if(cmd.key==='module'){

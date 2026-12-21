@@ -515,11 +515,26 @@ function routeAt(s,point){
  }
  return null;
 }
-function planCargoTransfer(s,cargo,dx,dy,legacyLanding){
+export const HOME_PADS=[6,5,4,3].map(y=>({x:1,y}));
+const freightLane=[4,5,3,6].map(y=>({x:3,y}));
+export function homeTarget(s,p){
+ if(s.floor!==0)return sameCell(current(s).dock,p)?0:null;
+ const slot=HOME_PADS.findIndex(q=>sameCell(q,p));
+ return slot<0?null:s.homeLinks?.[slot]??null;
+}
+
+function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home){
  if(!cargo)return null;
  const level=current(s);
  for(const cart of cargo){
   const portal={x:cart.x+dx,y:cart.y+dy};
+  if(home&&homeTarget(s,portal)===0){
+   if(!dockActive(s))return {error:'Ative o H com o robô antes de enviar caixas.'};
+   if(cargo.size!==1)return {error:'Separe as caixas antes de teletransportar.'};
+   const landing=freightLane.find(p=>!blocked({...s,floor:0},p.x,p.y));
+   if(!landing)return {error:'Faixa de carga cheia na Base.'};
+   return {cart,origin:{x:cart.x,y:cart.y},portal,destination:0,landing,freight:true};
+  }
   const internal=internalRoute(level,portal);
   if(internal?.error)return {error:internal.error};
   const route=internal?{floor:s.floor,pad:internal.pad}:routeAt(s,portal);
@@ -531,6 +546,7 @@ function planCargoTransfer(s,cargo,dx,dy,legacyLanding){
   if(internal&&sameCell(receiver,{x:s.x+dx,y:s.y+dy}))return {error:'Portal de chegada ocupado.'};
   const reserved=[...(arrival.internalPortals??[]).filter(p=>!p.burnt),arrival.up,arrival.down,arrival.exit,...(arrival.portals??[]),arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
     DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
+  if(home&&destination===0)reserved.push(...HOME_PADS);
   if(!legacyLanding)reserved.push(...(arrival.gravel??[]));
   if(internal)reserved.push({x:s.x+dx,y:s.y+dy},arrival.receiver,...(arrival.extraChargers??[]).map(c=>c.receiver));
   // Start at twelve o'clock and skip unavailable cells clockwise.
@@ -636,7 +652,7 @@ function processStations(s,cargo,onToolBreak){
  }
  if(hasLift(s)&&sameCell(s,dockPosition(s.floor))&&s.floor>0&&!dockActive(s)){
   s.docks=[...new Set([...(s.docks??[]),0,s.floor])].sort((a,b)=>a-b);
-  message+=' Dock ativado.';
+  message+=' Portal H ativado.';
  }
  return message;
 }
@@ -750,23 +766,27 @@ export function inspectFloor(s,destination,{onToolBreak}={}){
  return `Fase ${destination+1} aberta para inspeção. Bateria completa.`;
 }
 
-export function travel(s,destination,{hatch=false,onToolBreak}={}){
+export function travel(s,destination,{hatch=false,home=false,onToolBreak}={}){
  if(pilot(s))return 'Use a saída da fase para avançar.';
  if(s.over)return 'Bateria esgotada.';
- if(!hatch&&!canUseLift(s))return 'Entre no dock de teletransporte.';
+ if(home&&homeTarget(s,s)!==destination)return 'Retorno indisponível.';
+ if(!hatch&&!home&&!canUseLift(s))return 'Entre no portal H.';
  const route=hatch?routeAt(s,s):null;
  if(hatch&&route?.floor!==destination)return 'Teletransporte indisponível.';
  if(!Number.isInteger(destination)||destination<0||destination>=s.floors.length||(!hatch&&destination>s.unlocked))return 'Andar ainda fechado.';
- if(!hatch&&!dockActive(s,destination))return 'Dock de destino ainda desativado.';
+ if(!hatch&&!dockActive(s,destination))return 'Portal H de destino ainda desativado.';
  if(destination===s.floor)return 'Andar atual.';
  const cost=hatch?1:liftEnergyCost(s.floor,destination);
  const arrival=s.floors[destination];
- const landing=hatch?route.pad:dockPosition(destination);
+ const landing=hatch?route.pad:home&&destination===0?HOME_PADS[0]:dockPosition(destination);
  const remaining=MAX_ENERGY-s.moves;
  if(cost>remaining||(cost===remaining&&!(chargerReserve(arrival,landing)?.charges>0)))return 'Bateria insuficiente.';
  if(blocked({...s,floor:destination},landing.x,landing.y))return 'Chegada ocupada.';
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
+ if(home&&destination===0){
+  s.homeLinks=[...new Set([s.floor,...(s.homeLinks??[])])].slice(0,HOME_PADS.length);
+ }
  if(!hatch)recordMove(s);
  if(route&&!route.back&&arrival.portals){
   (s.returns??={})[destination]={floor:s.floor,x:s.x,y:s.y};
@@ -801,7 +821,7 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false}={}){
+export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
@@ -899,7 +919,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
    if(failure===LOADED_CRATE_ORE_BLOCK&&typeof undoMagnet==='function')undoMagnet();
    return failure;
   }
-  shipment=planCargoTransfer(s,cargo,dx,dy,legacyLanding);
+  shipment=planCargoTransfer(s,cargo,dx,dy,legacyLanding,home);
   if(shipment?.error){
    if(!legacyLanding&&typeof undoMagnet==='function')undoMagnet();
    return shipment.error;
@@ -934,10 +954,12 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  if(waste)for(const member of connectedCrates(level,waste))releaseCart(s,member,onToolBreak);
  const disposal=waste?discardEnergy(waste,level):'';
  const message=processStations(s,cargo,onToolBreak)+disposal;
+ const target=home?homeTarget(s,s):null;
+ if(target!==null)return travel(s,target,{home:true,onToolBreak});
  if(route)return travel(s,route.floor,{hatch:true,onToolBreak});
  // Delivery releases the cart even though the magnet is still usable.
  const magnetic=(legacyMagnet||!linked||linked.linked)&&attachMagnet(s,crateBusy,legacyMagnet);
- return [rock?'Rocha removida.':'',shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
+ return [rock?'Rocha removida.':'',shipment?.freight?'Caixa recebida na Base.':shipment?'Caixa teletransportada.':'',message,charging?'Carregando bateria.':'',broken,magnetic?'Ímã acoplado.':''].filter(Boolean).join(' ').trim()
   || `${MAX_ENERGY-s.moves} LEDs.`;
 }
 

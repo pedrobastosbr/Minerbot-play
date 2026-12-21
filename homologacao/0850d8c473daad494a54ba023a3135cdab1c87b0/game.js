@@ -1,7 +1,7 @@
 import {storage as localStorage} from './preview-storage.mjs';
 import {slatePainter} from './slate.mjs';
 import {drawPairs} from './internal-art.mjs';
-import {drawHomePortal} from './desafios/v1/phase-portal.mjs?v=3';
+import {drawHomePortal,drawPhasePortal} from './desafios/v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from './desafios/v1/charger.mjs';
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
@@ -246,12 +246,9 @@ function prepareFloorArt(destination) {
   prepareArt(mossRock,'high');
   prepareArt(cavePlants,'high');
 }
-const baseChargerAtlas = new Image();
-baseChargerAtlas.onload=()=>invalidateFloor();
-baseChargerAtlas.src='assets/energia-dupla.png';
 const chargerAtlas = new Image();
 chargerAtlas.onload=()=>invalidateFloor();
-chargerAtlas.src='assets/carregador-5.png';
+chargerAtlas.src='assets/energia-dupla.png';
 let mineArrival = null;
 let chargeTransferUntil = 0;
 let ready = false;
@@ -1530,23 +1527,17 @@ function drawWreck(time, wreck=current(state).wreck) {
 }
 
 function drawBaseCharger(point,charges){
-  if(!baseChargerAtlas.naturalWidth)return;
+  if(!chargerAtlas.naturalWidth)return;
   ctx.save();
   ctx.translate(boardX(point.x)+tile/2,boardY(point.y)+tile/2);
   ctx.rotate(point.y===current(state).charger.y?-Math.PI/2:Math.PI/2);
-  drawSingleCharger(ctx,baseChargerAtlas,-tile/2,-tile/2,tile,charges);
+  drawSingleCharger(ctx,chargerAtlas,-tile/2,-tile/2,tile,charges);
   ctx.restore();
 }
 
 function drawChargingPlatform(point,charges) {
   if(!chargerAtlas.naturalWidth)return;
-  // The four corner lights and the last LED share the same frame transition.
-  const frame=Math.max(0,Math.min(5,Math.trunc(charges)||0));
-  const unit=tile/272;
-  ctx.save();
-  ctx.drawImage(chargerAtlas,(frame%3)*272,Math.floor(frame/3)*208,272,208,
-    boardX(point.x),boardY(point.y)+32*unit,tile,208*unit);
-  ctx.restore();
+  drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
 }
 
 function drawDock(){
@@ -1597,51 +1588,29 @@ function drawPortalLabel(point,destination){
 }
 
 // Coordinates relative to the landing pad, in network-dock-v1 pixels.
-function drawPhasePortalLed(time,opening){
-  const step=time/350;
-  const x=214+24*(Math.floor(step)%3),y=-48;
-  ctx.save();
-  ctx.globalAlpha=opening*(.8+.2*Math.sin(Math.PI*(step%1)));
-  const halo=ctx.createRadialGradient(x,y,4,x,y,21);
-  halo.addColorStop(0,'#59faff');
-  halo.addColorStop(.28,'#00cfffad');
-  halo.addColorStop(1,'#008bff00');
-  ctx.fillStyle=halo;
-  ctx.fillRect(x-21,y-21,42,42);
-  ctx.fillStyle='#bcffff';
-  ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
-  ctx.restore();
-}
-
 function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   const x=boardX(point.x),y=boardY(point.y);
+  const side=state.mine===1&&state.floor===0?'north':point.x===COLS-1?'west':'east';
+  if(!networkDockImage.naturalWidth)drawStation(point,2,'#91b8b0');
+  else if(Number.isInteger(destination)){
+    drawPhasePortal(ctx,networkDockImage,x,y,tile,up,opening,side,point.x,performance.now());
+  }else drawExitPortal(x,y,side,up,opening);
+  drawPortalLabel(point,destination);
+}
+
+function drawExitPortal(x,y,side,up,opening){
   ctx.save();
-  const art=networkDockImage;
-  if(art.naturalWidth){
-    // The circular landing pad is at (200,204) in the 512 × 412 plate.
-    const angle=state.mine===1&&state.floor===0?-Math.PI/2:point.x===COLS-1?Math.PI:0;
-    ctx.save();
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.rotate(angle);
-    const size=tile/390;
-    ctx.scale(size,size);
-    ctx.drawImage(art,-200,-204,512,412);
-    if(opening>0&&Number.isInteger(destination))drawPhasePortalLed(performance.now(),opening);
-    ctx.restore();
-  }else drawStation(point,2,'#91b8b0');
+  ctx.translate(x+tile*.5,y+tile*.5);
+  ctx.save();
+  ctx.rotate(side==='north'?-Math.PI/2:side==='west'?Math.PI:0);
+  ctx.scale(tile/390,tile/390);
+  ctx.drawImage(networkDockImage,-200,-204,512,412);
+  ctx.restore();
   if(opening>0){
-    const time=performance.now(),phasePortal=Number.isInteger(destination);
-    const pulse=phasePortal?.72+.28*Math.sin(time/340):.7+.3*Math.sin(time/600);
+    const time=performance.now(),pulse=.7+.3*Math.sin(time/600);
     const active=opening*pulse;
-    const scale=tile*(phasePortal?(460/390)*(.69+.045*pulse):.62);
-    ctx.translate(x+tile*.5,y+tile*.5);ctx.scale(scale,scale);
+    ctx.scale(tile*.62,tile*.62);
     ctx.globalCompositeOperation='lighter';
-    if(phasePortal){
-      const halo=ctx.createRadialGradient(0,0,.18,0,0,.51);
-      halo.addColorStop(0,'rgba(0,160,255,0)');
-      halo.addColorStop(.45,`rgba(16,169,255,${active*.62})`);
-      halo.addColorStop(1,'rgba(0,122,255,0)');
-      ctx.fillStyle=halo;ctx.fillRect(-.51,-.51,1.02,1.02);
-    }
     const glow=ctx.createRadialGradient(0,0,.02,0,0,.37);
     glow.addColorStop(0,`rgba(161,247,255,${active*.48})`);
     glow.addColorStop(.65,`rgba(37,160,205,${active*.33})`);
@@ -1660,7 +1629,6 @@ function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
     }
   }
   ctx.restore();
-  drawPortalLabel(point,destination);
 }
 
 function transportNoise(index) {

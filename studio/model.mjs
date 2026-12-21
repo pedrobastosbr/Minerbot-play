@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=b770d03f40bb';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=a04d595fef00';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -173,6 +173,17 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(typeof cmd.title!=='string'||[...cmd.title].length<1||[...cmd.title].length>100||typeof cmd.description!=='string'||[...cmd.description].length>2000)return fail('Revise título e descrição.');
    next.title=cmd.title;next.description=cmd.description;
   }else if(cmd.type==='add-phase'){if(next.phases.length>=maxPhases)return fail('O desafio aceita até 50 fases.');starterPhase(next);
+  }else if(cmd.type==='reset-phase'){
+   if(!p||next.profile!==V100_PROFILE)return fail('Escolha uma fase editável do Studio v100.');
+   const entry=p.components.find(c=>c.type==='entry');
+   const exits=p.components.filter(c=>c.type==='exit');
+   const exit=exits.find(c=>!c.props.fixed)??exits[0];
+   if(!entry||!exit)return fail('Mantenha a entrada e pelo menos uma saída.');
+   entry.props={facing:entry.props.facing};
+   exit.props={objectiveIds:[]};
+   p.components=[entry,exit];
+   p.objectives=[];
+   p.environment={dark:false,requiresMagneticDelivery:false};
   }else if(cmd.type==='duplicate-phase'){
    if(!p||next.phases.length>=maxPhases)return fail('Não foi possível duplicar esta fase.');
    const ids=[p.id,...p.components.map(c=>c.id),...p.objectives.map(o=>o.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.components.filter(c=>c.type==='ore').map(c=>c.props.deliveryId)],used=allIds(next),map=new Map();
@@ -259,7 +270,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    }
    if(type==='tool'&&cmd.toolType!==undefined)Object.assign(props,{tool:cmd.toolType,uses:cmd.toolType==='magnet'?1:5});
     if(type==='crate')props.mobility='push-only';if(type==='ore'){if(cmd.rock)props.rock=true;props.deliveryId=allocate(next,'delivery');if(cmd.ore!==undefined)props.ore=cmd.ore;}const c={id:allocate(next,type),type,at:{x:cmd.x,y:cmd.y},props};p.components.push(c);affectedId=c.id;
-    if(type==='ore'&&cmd.required!==false)ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
+    if(type==='ore'&&cmd.required!==false&&p.components.some(c=>c.type==='collector'))ensureGoal(next,p).deliveryIds.push(c.props.deliveryId);
     if(type==='collector')for(const o of p.objectives)o.collectorId=c.id;
    }
    if(cmd.preset){
@@ -282,6 +293,14 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   }else if(cmd.type==='remove'){
    if(!node)return fail('Selecione um componente.');
    if(next.profile===V100_PROFILE&&(node.type==='entry'||node.type==='exit'&&p.components.filter(c=>c.type==='exit').length===1))return fail('Mantenha a entrada e pelo menos uma saída.');
+   if(next.profile===V100_PROFILE&&node.type==='collector'){
+    p.objectives=[];
+    if(p.environment)p.environment.requiresMagneticDelivery=false;
+    for(const c of p.components)if(c.type==='exit'&&c.props.activation==='selected'){
+     delete c.props.activation;
+     delete c.props.selected;
+    }
+   }
    if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);
    if(node.type==='ore')unlink(p,node.props.deliveryId);
    p.components=p.components.filter(c=>c!==node&&!(node.type==='internal'&&c.type==='internal'&&c.props.letter===node.props.letter));

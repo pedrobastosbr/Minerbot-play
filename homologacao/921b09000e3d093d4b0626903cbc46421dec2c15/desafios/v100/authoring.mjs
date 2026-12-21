@@ -114,8 +114,12 @@ export function validateV100Campaign(source){
    if(pair.length&&(pair.length!==2||pair[0].props.singleUse!==pair[1].props.singleUse))
     add('INTERNAL_PAIR_INVALID',path+'/components','O par '+letter+' precisa de duas pontas com o mesmo modo de uso.',ctx);
   }
-  for(const type of ['entry','collector'])if(p.components.filter(c=>c?.type===type).length!==1)add('COMPONENT_CARDINALITY',path+'/components','A fase precisa de exatamente um componente do tipo '+type+'.',ctx);
-  for(const type of ['shop','dock'])if(p.components.filter(c=>c?.type===type).length>1)add('COMPONENT_CARDINALITY',path+'/components','Use no máximo um componente do tipo '+type+'.',ctx);
+  for(const type of ['entry','collector','shop','dock']){
+   const count=p.components.filter(c=>c?.type===type).length;
+   const required=type==='entry'||(type==='collector'&&p.objectives.length>0);
+   if(required&&count!==1)add('COMPONENT_CARDINALITY',path+'/components','A fase precisa de exatamente um componente do tipo '+type+'.',ctx);
+   else if(count>1)add('COMPONENT_CARDINALITY',path+'/components','Use no máximo um componente do tipo '+type+'.',ctx);
+  }
   const claimed=new Set();for(const [j,o]of p.objectives.entries()){const op=path+'/objectives/'+j;if(!record(o,['id','type','collectorId','deliveryIds'],op))continue;id(o.id,op+'/id',ctx);one(o.type,['delivery'],op+'/type');if(!p.components.some(c=>c.id===o.collectorId&&c.type==='collector'))add('OBJECTIVE_COLLECTOR_NOT_FOUND',op,'Coletor do objetivo não encontrado.',ctx);if(!Array.isArray(o.deliveryIds)||o.deliveryIds.length<1||o.deliveryIds.length>66){add('ARRAY_LIMIT',op,'Objetivo precisa de entregas.');continue;}for(const d of o.deliveryIds){if(!deliveries.has(d))add('OBJECTIVE_DELIVERY_NOT_FOUND',op,'Entrega não encontrada.',ctx);if(claimed.has(d))add('DELIVERY_REUSED',op,'Entrega repetida.',ctx);claimed.add(d);}}
   if(p.components.some(c=>c.type==='crate'&&!c.props.radioactive&&c.props.cargo?.ore==='radioactive'&&claimed.has(c.props.cargo.deliveryId)))
    add('ENERGY_SETUP',path+'/components','Uma caixa comum não fornece energia para o objetivo.',ctx);

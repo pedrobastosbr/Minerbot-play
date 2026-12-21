@@ -478,3 +478,6 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .charger-preview.north{flex-direction:column-reverse}
 .charger-preview.south{flex-direction:column}
 .cell.pair-target{outline:2px dashed #74e9ff;outline-offset:-3px;z-index:3}
+.placement-actions{display:grid;gap:8px;margin-top:10px}
+.placement-actions button,.module-auto{min-height:36px}
+.module-auto{background:none;color:inherit;font-size:12px}

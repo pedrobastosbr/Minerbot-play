@@ -1,31 +1,31 @@
 import {storage as localStorage} from './../preview-storage.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=8a2465c95c99';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=494b035224a3';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=8a2465c95c99';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=8a2465c95c99';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=494b035224a3';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=494b035224a3';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=8a2465c95c99';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=494b035224a3';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=8a2465c95c99';
-import {portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=8a2465c95c99';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=8a2465c95c99';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=8a2465c95c99';
-import {freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=8a2465c95c99';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=494b035224a3';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=494b035224a3';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=494b035224a3';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=494b035224a3';
+import {defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
+import {createV100Embed} from './v100-embed.mjs?build=494b035224a3';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=8a2465c95c99';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=8a2465c95c99';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=8a2465c95c99';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=8a2465c95c99';
-import {createServicePreviewController} from './service-preview.mjs?build=8a2465c95c99';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=8a2465c95c99';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=8a2465c95c99';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=8a2465c95c99';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=8a2465c95c99';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=8a2465c95c99';
+import {verifyWithLocalService} from './service-client.mjs?build=494b035224a3';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=494b035224a3';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=494b035224a3';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=494b035224a3';
+import {createServicePreviewController} from './service-preview.mjs?build=494b035224a3';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=494b035224a3';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=494b035224a3';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=494b035224a3';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=494b035224a3';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=494b035224a3';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -34,8 +34,7 @@ const componentPalette=V100_TYPES.flatMap(type=>type==='wreck'?
   {key:type+':'+model,type,model,label:'Robô '+name.toLowerCase()}):
  type==='tool'?V100_TOOLS.map(toolType=>({key:'tool:'+toolType,type,toolType,label:toolPaletteLabels[toolType]})):[{key:type,type,label:labels[type]}]);
 const placementChoice=key=>componentPalette.find(choice=>choice.key===key)??rockVariants.find(choice=>choice.key===key);
-const chargerPlacement={sessions:1};
-const orePlacement={rock:true,required:true};
+
 const oreVariants=[['bronze','Bronze'],['silver','Prata'],['gold','Ouro'],['radioactive','Radioativo']]
  .map(([ore,label])=>({key:'ore:'+ore,type:'ore',ore,label}));
 const rockVariants=[...oreVariants,
@@ -149,7 +148,7 @@ function focusEditor(){const target=tool==='select'||tool==='move'?selectedCell?
 function selectDocument(next){
  if(isTrashed(next.source.campaignId)){announce('Restaure este desafio pela lixeira antes de abrir.',true);showCampaigns();return;}
  trashMode=false;rememberEditor();hideManager();
- if(next!==doc){doc=next;const context=editorContexts.get(doc);try{phaseId=context?.phaseId??readEditorView(localStorage,doc);}catch{phaseId=doc.source.phases[0].id;}if(phaseId!==BASE_SELECTION&&!doc.source.phases.some(p=>p.id===phaseId))phaseId=doc.source.phases[0].id;selectedId=context?.selectedId??null;selectedCell=context?.selectedCell??null;tool=context?.tool??'select';document.querySelector('.phase-panel').classList.toggle('expanded',context?.expanded??false);$('toggle-phases').setAttribute('aria-expanded',String(context?.expanded??false));clearTest();}
+ if(next!==doc){pairFirst=null;doc=next;const context=editorContexts.get(doc);try{phaseId=context?.phaseId??readEditorView(localStorage,doc);}catch{phaseId=doc.source.phases[0].id;}if(phaseId!==BASE_SELECTION&&!doc.source.phases.some(p=>p.id===phaseId))phaseId=doc.source.phases[0].id;selectedId=context?.selectedId??null;selectedCell=context?.selectedCell??null;tool=context?.tool??'select';document.querySelector('.phase-panel').classList.toggle('expanded',context?.expanded??false);$('toggle-phases').setAttribute('aria-expanded',String(context?.expanded??false));clearTest();}
  render();persist();document.querySelector('.workspace').scrollTop=editorContexts.get(doc)?.scroll??0;focusEditor();
 }
 function edit(command){const result=doc.execute(command);applyEdit(result);return result;}
@@ -313,8 +312,91 @@ function render(){$('test-phase').disabled=phaseId===BASE_SELECTION;
  }}document.querySelector('.library .panel-heading .muted').textContent=Array.from($('library').children).filter(b=>!b.hidden).length+' opções';$('migrate-v100').hidden=isV100(source);$('phase-add').disabled=source.phases.length>=(isV100(source)?49:50);
  drawEditor(validation);renderProperties();renderIssues(validation);updateWorkflowStatus();pruneComponentPreviews();
 }
-function selectPhase(id){phaseId=id;try{saveEditorView(localStorage,doc,id);}catch{}selectedId=null;selectedCell=null;tool='select';document.querySelector('.phase-panel').classList.remove('expanded');$('toggle-phases').setAttribute('aria-expanded','false');render();}
-let pairFirst=null,pairSingle=false;
+function selectPhase(id){pairFirst=null;phaseId=id;try{saveEditorView(localStorage,doc,id);}catch{}selectedId=null;selectedCell=null;tool='select';document.querySelector('.phase-panel').classList.remove('expanded');$('toggle-phases').setAttribute('aria-expanded','false');render();}
+let pairFirst=null;
+// Transient settings belong to the open document and phase, never to a save.
+const placementSettings=new WeakMap();
+function settings(){
+ let phases=placementSettings.get(doc);
+ if(!phases)placementSettings.set(doc,phases=new Map());
+ if(!phases.has(phaseId))phases.set(phaseId,{
+  pieces:new Map(),charger:{sessions:1},ore:{rock:true,required:true},pair:{singleUse:false,covers:[]}
+ });
+ return phases.get(phaseId);
+}
+const uniquePiece=type=>['entry','shop','dock','collector'].includes(type);
+function placementNode(p){
+ const choice=placementChoice(tool);
+ if(!choice)return;
+ const {type,model,toolType}=choice;
+ if(['charger','exit','internal','ore','fragile','wall'].includes(type))return;
+ const existing=uniquePiece(type)&&p.components.find(c=>c.type===type);
+ const pieces=settings().pieces;
+ const original=existing?JSON.stringify(existing.props):null;
+ if(!pieces.has(tool)||pieces.get(tool).original!==original){
+  const props=structuredClone(existing?.props??defaultV100Props(type));
+  if(type==='crate'){
+   props.mobility='push-only';
+   if(!isV100(doc.source)){delete props.sockets;delete props.magnets;}
+  }
+  if(model)props.model=model;
+  if(toolType)Object.assign(props,{tool:toolType,uses:toolType==='magnet'?1:5});
+  pieces.set(tool,{id:'@'+phaseId+':'+tool,type,props,preset:true,original});
+ }
+ const node=pieces.get(tool);
+ node.at=existing?.at??{x:2,y:5};
+ if(node.goalId&&!['default','none'].includes(node.goalId)&&!p.objectives.some(o=>o.id===node.goalId))node.goalId='none';
+ return node;
+}
+function changePiece(node,cmd){
+ if(!node.preset)return edit(cmd);
+ const previousTool=tool;
+ const {props}=node;
+ if(cmd.type==='crate'){
+  props.cargo=cmd.ore==='empty'?null:{ore:cmd.ore};
+  node.goalId=!props.cargo||cmd.ore==='radioactive'&&!props.radioactive?'none':cmd.goalId;
+ }else if(cmd.type==='crate-finish'||cmd.type==='crate-socket'){
+  const error=configureCrate(node,cmd,doc.source.profile,()=>{node.goalId='none';});
+  if(error)return announce(error.message,true);
+ }else if(cmd.type==='facing')props.facing=cmd.facing;
+ else if(cmd.type==='portal')node.props=portalSettings(props,cmd.key,cmd.value);
+ else if(cmd.type==='variant')tool=cmd.value;
+ else if(cmd.type==='property'){
+  if(cmd.key==='model')tool=cmd.value==='original'?'wreck':'wreck:'+cmd.value;
+  else if(cmd.key==='tool')tool='tool:'+cmd.value;
+  else{
+   if(['charge','uses'].includes(cmd.key)&&(!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>(cmd.key==='charge'?53:5))){
+    announce('Quantidade inválida.',true);renderProperties();pruneComponentPreviews();return;
+   }
+   props[cmd.key]=cmd.value;
+   if(cmd.key==='turns')node.manualRotation=true;
+  }
+ }
+ if(previousTool!==tool)render();
+ else{renderProperties();pruneComponentPreviews();}
+}
+function placementActions(container){
+ const actions=element('div',{class:'placement-actions'});
+ actions.append(button('Restaurar padrão',()=>{
+  const state=settings();
+  if(tool==='internal'){state.pair={singleUse:false,covers:[]};pairFirst=null;}
+  else if(tool==='charger')state.charger={sessions:1};
+  else if(tool==='exit')delete state.exit;
+  else if(placementGroup()?.icon==='wall')state.ore={rock:true,required:true};
+  else{
+   const node=state.pieces.get(tool);
+   if(node)uniformCrates.get(doc)?.delete(node.id);
+   state.pieces.delete(tool);
+   if(node&&uniquePiece(node.type))placementNode(phase()).props=defaultV100Props(node.type);
+  }
+  render();
+ }));
+ actions.append(button('Colocar no tabuleiro',()=>{
+  $('close-components').click();$('phase-title').focus();
+ },{class:'mobile-components primary'}));
+ container.append(actions);
+}
+
 function cancelPair(){pairFirst=null;tool='select';render();announce('Criação do par cancelada.');}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tool==='internal')cancelPair();});
 function drawEditor(validation){
@@ -375,25 +457,60 @@ function plantPoint(clientX,clientY){
 function cellClick(x,y,event,plant){
  const p=phase();if(!p)return;
  const node=plant??p.components.find(c=>!isPlant(c)&&c.at.x===x&&c.at.y===y);
- if(tool==='internal'){
+ if(tool==='internal'&&!node){
   if(!freeLetter(p))return announce('Todos os quatro pares já estão em uso.',true);
-  if(node||p.components.some(c=>{const r=receiverAt(c);return r&&r.x===x&&r.y===y;}))return announce('Escolha uma casa livre.',true);
+  if(p.components.some(c=>{const r=receiverAt(c);return r&&r.x===x&&r.y===y;}))return announce('Escolha uma casa livre.',true);
   if(!pairFirst){pairFirst={x,y};render();announce('Escolha a segunda ponta do par '+freeLetter(p)+'.');return;}
-  const result=doc.execute({type:'place-pair',phaseId,first:pairFirst,x,y,singleUse:pairSingle});
-  if(result.ok){tool='select';selectedId=result.componentId;selectedCell={x,y};announce('Par '+freeLetter(p)+' criado.');}
+  const result=doc.execute({type:'place-pair',phaseId,first:pairFirst,x,y,singleUse:settings().pair.singleUse,covers:settings().pair.covers});
+  if(result.ok){pairFirst=null;announce('Par '+freeLetter(p)+' criado.');}
   applyEdit(result);return;
  }
- const freePoint=()=>event.detail?plantPoint(event.clientX,event.clientY):{x,y};if(tool==='select'||browsingGroup()){if(node)tool='select';selectedId=node?.id??null;selectedCell=plant?null:{x,y};if(selectedId&&matchMedia('(max-width:700px)').matches)document.body.classList.add('components-open');render();return;}if(tool==='erase'){if(node)edit({type:'remove',phaseId,componentId:node.id});return;}if(tool==='move'){if(!selectedId){if(node){selectedId=node.id;render();}else announce('Selecione o componente que deseja mover.',true);}else edit({type:'move',phaseId,componentId:selectedId,...(isPlant(p.components.find(c=>c.id===selectedId))?freePoint():{x,y})});return;}
- const choice=placementChoice(tool);const result=edit({type:'place',phaseId,componentType:choice?.type??tool,...(tool==='charger'?chargerDefaults():tool==='exit'&&isV100(doc.source)?{portal:portalPlacement}:{}),...(choice?.model?{model:choice.model}:{}),...(choice?.toolType?{toolType:choice.toolType}:{}),...(choice?.ore?{ore:choice.ore,...orePlacement}:{}),...(choice?.material?{material:choice.material}:{}),...(plantPlacement()?freePoint():{x,y})});if(result.ok){
- if(isV100(doc.source)&&placementGroup()&&!plantPlacement()){
-  selectedId=null;selectedCell=null;
- }else{
-  selectedId=result.componentId??phase().components.find(c=>!isPlant(c)&&c.at.x===x&&c.at.y===y)?.id??null;
-  if(tool==='charger'||tool==='exit')tool='select';
-  if(plantPlacement()){selectedCell=null;tool='select';}
-  else selectedCell={x,y};
+ const freePoint=()=>event.detail?plantPoint(event.clientX,event.clientY):{x,y};
+ if(tool==='select'||browsingGroup()||(node&&placementChoice(tool)&&!plantPlacement())){
+  if(node){tool='select';pairFirst=null;}
+  selectedId=node?.id??null;selectedCell=plant?null:{x,y};
+  if(selectedId&&matchMedia('(max-width:700px)').matches)document.body.classList.add('components-open');
+  render();$('properties').scrollTop=0;return;
  }
- render();}}
+ if(tool==='erase'){
+  if(node)edit({type:'remove',phaseId,componentId:node.id});
+  return;
+ }
+ if(tool==='move'){
+  if(!selectedId){
+   if(node){selectedId=node.id;render();}
+   else announce('Selecione o componente que deseja mover.',true);
+  }else{
+   const moving=p.components.find(c=>c.id===selectedId);
+   edit({type:'move',phaseId,componentId:selectedId,...(isPlant(moving)?freePoint():{x,y})});
+  }
+  return;
+ }
+ const choice=placementChoice(tool),type=choice?.type??tool;
+ if(type==='exit'&&isV100(doc.source)&&doc.source.phases.length===1&&p.components.some(c=>c.type==='exit')){
+  return announce('Esta fase já tem uma saída. Selecione a peça para editá-la.',true);
+ }
+ const draft=placementNode(p);
+ let preset;
+ if(draft&&!['collector','hazard'].includes(type)){
+  preset={type,props:{...draft.props},goalId:draft.goalId};
+  if(pipeTypes.includes(type)&&!draft.manualRotation)delete preset.props.turns;
+ }
+ const result=doc.execute({type:'place',phaseId,componentType:type,preset,
+  ...(tool==='charger'?chargerDefaults():tool==='exit'&&isV100(doc.source)?{portal:settings().exit}:{}),
+  ...(choice?.ore?{ore:choice.ore,...settings().ore}:{}),
+  ...(choice?.material?{material:choice.material}:{}),...(plantPlacement()?freePoint():{x,y})});
+ if(result.ok){
+  selectedId=null;selectedCell=null;
+  // Never silently change an automatic or final destination between placements.
+  const reusableExit=settings().exit?.fixed&&settings().exit.destination?.kind==='phase';
+  if(uniquePiece(type)||type==='exit'&&!reusableExit){
+   settings().pieces.delete(tool);
+   tool='select';selectedId=result.componentId;selectedCell={x,y};
+  }
+ }
+ applyEdit(result);
+}
 function propertySwitch(id,label,checked,onchange){
  const toggle=element('input',{id,type:'checkbox',role:'switch',class:'property-switch','aria-label':label,title:label});
  toggle.checked=checked;
@@ -421,9 +538,9 @@ function rockPanel(container,p,node){
  if(choice.material){
   container.append(element('p',{class:'help-card'},choice.material==='obsidian'?'Indestrutível. Bloqueia o robô e as caixas.':'Após perfurar, só o robô passa. O cascalho não rende minério.'));
  }else{
-  const rock=node?!!node.props.rock:orePlacement.rock;
+  const rock=node?!!node.props.rock:settings().ore.rock;
   const goal=node?p.objectives.find(g=>g.deliveryIds.includes(node.props.deliveryId)):null;
-  const required=node?!!goal:orePlacement.required;
+  const required=node?!!goal:settings().ore.required;
   const pair=(label,values,index,change)=>{
    const grid=element('div',{class:'variant-grid rock-options',role:'group','aria-label':label});
    container.append(element('h3',{class:'rock-heading'},label),grid);
@@ -431,12 +548,12 @@ function rockPanel(container,p,node){
   };
   pair('Estado inicial',['Rocha intacta','Minério triturado'],rock?0:1,i=>{
    if(node)edit({type:'ore-state',phaseId,componentId:node.id,rock:i===0});
-   else{orePlacement.rock=i===0;render();}
+   else{settings().ore.rock=i===0;render();}
   });
   const link=goalId=>edit({type:'ore-delivery',phaseId,componentId:node.id,goalId});
   pair('Objetivo da fase',['Opcional','Obrigatório'],required?1:0,i=>{
    if(node)link(i?'default':'none');
-   else{orePlacement.required=!!i;render();}
+   else{settings().ore.required=!!i;render();}
   });
   if(goal&&p.objectives.length>1)field(container,'Vínculo',select(goal.id,p.objectives.map((g,i)=>[g.id,'Objetivo '+(i+1)]),link));
   const info=element('div',{class:'help-card rock-info'});
@@ -446,9 +563,7 @@ function rockPanel(container,p,node){
     required?'Entregue no coletor para liberar a saída.':'A entrega no coletor é opcional.')));
   container.append(info);
  }
- if(!node)container.append(button('Colocar no tabuleiro',()=>{
-  document.body.classList.remove('components-open');$('phase-title').focus();
- },{class:'mobile-components primary'}));
+
 }
 function deliveryField(container,phase,currentGoal,onchange){
  const choices=[['none','Sem vínculo'],['default','Coletor da fase'],...phase.objectives.map((goal,index)=>[goal.id,'Objetivo '+(index+1)+' · coletor da fase'])];
@@ -464,7 +579,7 @@ function renderCrateSockets(container,node){
   const id=side===null?'crate-socket-all':'crate-socket-'+side;
   const choices=value===null?[['','Escolha um encaixe'],...socketChoices]:socketChoices;
   const control=select(value??'',choices,next=>{
-   edit({type:'crate-socket',phaseId,componentId:node.id,side,value:next});
+   changePiece(node,{type:'crate-socket',phaseId,componentId:node.id,side,value:next});
    $(id)?.focus({preventScroll:true});
   });
   control.id=id;
@@ -479,7 +594,7 @@ function renderCrateSockets(container,node){
   if(checked)crates.add(node.id);
   else crates.delete(node.id);
   uniformCrates.set(doc,crates);
-  renderProperties();
+  renderProperties();pruneComponentPreviews();
  }));
  section.append(row);
  container.append(section);
@@ -505,12 +620,18 @@ function renderVariants(container,label,variants,active,onchange,rock=false){
 const facingOptions=['north','east','south','west'];
 const facingLabels=['Norte ↑','Leste →','Sul ↓','Oeste ←'];
 function rotateControl(container,label,value,onrotate){
- const row=element('div',{class:'rotation-control'});
+ const row=element('div',{class:'rotation-control',role:'group','aria-label':label});
  row.append(element('span',{},label+' · '+value),button('↻ Girar 90°',()=>{
   onrotate();
-  container.querySelector('.rotation-control button')?.focus({preventScroll:true});
+  container.querySelector('.rotation-control[aria-label="'+label+'"] button')?.focus({preventScroll:true});
  }));
  container.append(row);
+}
+function rotateModule(container,node,props,change){
+ const side=props.module??(node?.at?.x===5?'west':'east');
+ const index=facingOptions.indexOf(side);
+ rotateControl(container,'Módulo',facingLabels[index],()=>change('module',facingOptions[(index+1)%4]));
+ if(props.module)container.append(button('Posição automática',()=>change('module','auto'),{class:'module-auto'}));
 }
 function rotateFacing(container,node,label){
  const index=facingOptions.indexOf(node.props.facing??'east');
@@ -518,14 +639,14 @@ function rotateFacing(container,node,label){
   const offsets=[[0,-1],[1,0],[0,1],[-1,0]];
   for(let step=1;step<4;step++){
    const next=(index+step)%4,[dx,dy]=offsets[next],{x,y}=node.at;
-   if(node.type==='shop'&&(x+dx<0||x+dx>5||y+dy<0||y+dy>10))continue;
-   edit({type:'facing',phaseId,componentId:node.id,facing:facingOptions[next]});
+   if(node.type==='shop'&&!node.preset&&(x+dx<0||x+dx>5||y+dy<0||y+dy>10))continue;
+   changePiece(node,{type:'facing',phaseId,componentId:node.id,facing:facingOptions[next]});
    return;
   }
  });
 }
 function chargerDefaults(){
- return isV100(doc.source)?chargerPlacement:{sessions:Math.min(chargerPlacement.sessions,chargerSessionLimit(doc.source.profile))};
+ return isV100(doc.source)?settings().charger:{sessions:Math.min(settings().charger.sessions,chargerSessionLimit(doc.source.profile))};
 }
 function chargerPanel(container,p,node){
  const props=node?.props??chargerDefaults();
@@ -545,8 +666,8 @@ function chargerPanel(container,p,node){
   });
   const change=value=>{
    if(node)return edit({type:'receiver',phaseId,componentId:node.id,value});
-   if(value==='none'){delete chargerPlacement.receiver;delete chargerPlacement.initialCharges;}
-   else chargerPlacement.receiver=value;
+   if(value==='none'){delete settings().charger.receiver;delete settings().charger.initialCharges;}
+   else settings().charger.receiver=value;
    renderProperties();pruneComponentPreviews();
   };
   const row=element('label',{class:'property-switch-row'},'Radioativo');
@@ -558,12 +679,12 @@ function chargerPanel(container,p,node){
   }));
   container.append(row);
   if(props.receiver){
-   const direction=select(props.receiver,facingOptions.map((v,i)=>[v,facingLabels[i]]),change);
-   for(const option of direction.options)option.disabled=!allowed.includes(option.value);
-   field(container,'Posição do receptor',direction);
+   const index=facingOptions.indexOf(props.receiver);
+   const next=[1,2,3].map(step=>facingOptions[(index+step)%4]).find(side=>allowed.includes(side));
+   rotateControl(container,'Receptor',facingLabels[index],()=>next?change(next):announce('Sem outro lado livre.',true));
    field(container,'Cargas iniciais',select(String(props.initialCharges??0),[0,1,2,3,4,5].map(n=>[String(n),n===1?'1 carga':n+' cargas']),value=>{
     if(node)return edit({type:'initial-charges',phaseId,componentId:node.id,value:Number(value)});
-    chargerPlacement.initialCharges=Number(value);
+    settings().charger.initialCharges=Number(value);
     renderProperties();pruneComponentPreviews();
    }));
    container.append(element('p',{class:'help-card'},'A reserva funciona mesmo sem caixa. A placa aceita qualquer caixa, mas só recebe energia de uma caixa radioativa com minério radioativo.'));
@@ -572,11 +693,11 @@ function chargerPanel(container,p,node){
  }
  field(container,'Sessões disponíveis',select(String(props.sessions),Array.from({length:chargerSessionLimit(doc.source.profile)},(_,i)=>i+1).map(n=>[String(n),n===1?'1 sessão':n+' sessões']),value=>{
   if(node)return edit({type:'sessions',phaseId,componentId:node.id,sessions:Number(value)});
-  chargerPlacement.sessions=Number(value);
+  settings().charger.sessions=Number(value);
   renderProperties();pruneComponentPreviews();
  }));
 }
-let portalPlacement;
+
 function portalPanel(container,p,node){
  const source=doc.source;
  const entry=node?.type==='entry';
@@ -589,17 +710,26 @@ function portalPanel(container,p,node){
  if(!hasExit)choices.push(['complete','EXIT · concluir campanha']);
  choices.push(...targets);
  if(!node&&!choices.length){
-  container.append(element('p',{class:'help-card'},'Esta fase já tem EXIT. Adicione outra fase para criar mais destinos.'));
+  const exit=other.find(c=>c.props.destination.kind==='complete');
+  container.append(element('p',{class:'help-card'},'Esta fase já tem EXIT. Adicione outra fase para criar mais destinos.'),
+   button('Editar saída existente',()=>{tool='select';selectedId=exit.id;selectedCell=exit.at;render();}));
   return;
  }
- if(!node&&!portalPlacement){
-  const preferred=choices.find(([v])=>v==='auto')??targets.find(([v])=>!other.some(c=>v==='phase:'+c.props.destination.phaseId))??choices[0];
-  portalPlacement=portalSettings({},'destination',preferred[0]);
+ const saved=settings().exit;
+ if(!node&&saved?.selected){
+  const available=new Set(p.objectives.flatMap(o=>o.deliveryIds));
+  saved.selected=saved.selected.filter(id=>available.has(id));
+  if(!available.size){delete saved.activation;delete saved.selected;}
  }
- const props=node?.props??portalPlacement;
+ const savedKey=!saved?.fixed?'auto':saved.destination.kind==='complete'?'complete':'phase:'+saved.destination.phaseId;
+ if(!node&&(!saved||!choices.some(([key])=>key===savedKey))){
+  const preferred=choices.find(([v])=>v==='auto')??targets.find(([v])=>!other.some(c=>v==='phase:'+c.props.destination.phaseId))??choices[0];
+  settings().exit=portalSettings(saved??{},'destination',preferred[0]);
+ }
+ const props=node?.props??settings().exit;
  const change=(key,value)=>{
-  if(node)return edit({type:'portal',phaseId,componentId:node.id,key,value});
-  portalPlacement=portalSettings(props,key,value);
+  if(node)return changePiece(node,{type:'portal',phaseId,componentId:node.id,key,value});
+  settings().exit=portalSettings(props,key,value);
   renderProperties();pruneComponentPreviews();
  };
  const destination=props.fixed?props.destination:automatic?{kind:'phase',phaseId:automatic.id}:{kind:'complete'};
@@ -627,8 +757,7 @@ function portalPanel(container,p,node){
   field(container,'Rocha sobre o portal',select(props.cover??'none',[['none','Nenhuma'],['gravel','Cascalho'],...oreVariants.map(v=>[v.ore,v.label])],value=>change('cover',value)));
   if(props.cover)container.append(element('p',{class:'muted'},'A broca revela o portal. A condição de ativação continua valendo.'));
  }
- field(container,'Posição do módulo',select(props.module??'auto',[['auto','Automático'],['north','Norte'],['east','Leste'],['south','Sul'],['west','Oeste']],value=>change('module',value)));
- if(!node)container.append(button('Colocar no tabuleiro',()=>{$('close-components').click();$('phase-title').focus();},{class:'mobile-components primary'}));
+ rotateModule(container,node,props,change);
 }
 function internalPanel(container,p,node){
  const letter=node?.props.letter??freeLetter(p);
@@ -636,13 +765,18 @@ function internalPanel(container,p,node){
  if(!letter){container.append(element('p',{class:'help-card'},'Remova um par para liberar uma letra.'),button('Cancelar',cancelPair));return;}
  const change=(key,value)=>edit({type:'internal',phaseId,componentId:node.id,key,value});
  const row=element('label',{class:'property-switch-row'},'Uso único');
- row.append(propertySwitch('pair-single','Uso único',node?.props.singleUse??pairSingle,value=>{
-  if(node)change('singleUse',value);else pairSingle=value;
+ row.append(propertySwitch('pair-single','Uso único',node?.props.singleUse??settings().pair.singleUse,value=>{
+  if(node)change('singleUse',value);else settings().pair.singleUse=value;
  }));
  container.append(row,element('p',{class:'muted'},'No uso único, a primeira travessia de uma caixa ou do robô queima as duas pontas.'));
  if(!node){
+  const {covers}=settings().pair;
+  for(const i of [0,1])field(container,'Rocha · ponta '+(i+1),select(covers[i]??'none',
+   [['none','Nenhuma'],['gravel','Cascalho'],...oreVariants.map(v=>[v.ore,v.label])],
+   value=>{if(value==='none')delete covers[i];else covers[i]=value;}));
   container.append(element('p',{class:'help-card'},pairFirst?'Escolha a segunda casa do par '+letter+'.':'Escolha duas casas livres para o par '+letter+'.'),
-   button('Cancelar',cancelPair),button('Colocar no tabuleiro',()=>$('close-components').click(),{class:'mobile-components primary'}));
+   button('Cancelar',cancelPair));
+  placementActions(container);
   return;
  }
  const other=p.components.find(c=>c.type==='internal'&&c.props.letter===letter&&c.id!==node.id);
@@ -651,65 +785,78 @@ function internalPanel(container,p,node){
  if(node.props.cover||other?.props.cover)container.append(element('p',{class:'help-card'},'As duas pontas ficam desligadas até a broca quebrar a última cobertura.'));
 }
 function renderProperties(){
- const container=$('properties'),actions=$('component-actions');container.replaceChildren();actions.replaceChildren();actions.hidden=true;const p=phase(),node=p?.components.find(c=>c.id===selectedId);$('inspector-kicker').textContent=node?'COMPONENTE SELECIONADO':'PROPRIEDADES';$('inspector-title').textContent=node?componentLabel(node):p?'Fase selecionada':'Base padrão';
+ const container=$('properties'),actions=$('component-actions');
+ container.replaceChildren();actions.replaceChildren();actions.hidden=true;
+ const p=phase(),choice=placementChoice(tool),group=placementGroup();
+ const placing=p&&(choice||group);
+ const node=placing?placementNode(p):p?.components.find(c=>c.id===selectedId);
+ $('inspector-kicker').textContent=placing?'COLOCAR COMPONENTE':node?'COMPONENTE SELECIONADO':'PROPRIEDADES';
+ $('inspector-title').textContent=placing?(choice?.label??group.label):node?componentLabel(node):p?'Fase selecionada':'Base padrão';
  if(!p){container.append(element('p',{class:'help-card'},'A base é um modelo fixo. A saída leva à primeira fase editável, preservando energia e equipamento.'));return;}
- if(tool==='internal'){internalPanel(container,p);return;}
+ if(tool==='internal'){
+  const letter=freeLetter(p);
+  if(letter){
+   const preview=element('div',{class:'charger-preview','aria-hidden':'true'});
+   preview.append(artwork('internal',{letter}));container.append(preview);
+  }
+  internalPanel(container,p);return;
+ }
  if(tool==='exit'&&isV100(doc.source)){
-  $('inspector-kicker').textContent='COLOCAR COMPONENTE';
-  $('inspector-title').textContent='Portal de saída';
   portalPanel(container,p);
+  if(container.querySelector('.portal-preview'))placementActions(container);
   return;
  }
  if(tool==='charger'){
-  $('inspector-kicker').textContent='COLOCAR COMPONENTE';
-  $('inspector-title').textContent=labels.charger;
-  chargerPanel(container,p);
-  container.append(button('Colocar no tabuleiro',()=>{
-   $('close-components').click();
-   $('phase-title').focus();
-  },{class:'mobile-components primary'}));
-  return;
+  chargerPanel(container,p);placementActions(container);return;
  }
- const group=placementGroup();
  if(group&&isV100(doc.source)){
-  $('inspector-kicker').textContent='COLOCAR COMPONENTE';
-  $('inspector-title').textContent=group.label;
-  if(group.icon==='wall')return rockPanel(container,p);
-  renderVariants(container,'Variante',group.variants,tool,choice=>{
-   const armed=tool!==choice.key;
-   tool=armed?choice.key:groupTool(group);
-   selectedCell=null;
-   const closePanel=armed&&matchMedia('(max-width:700px)').matches;
-   if(closePanel)document.body.classList.remove('components-open');
-   render();
-   if(closePanel)$('phase-title').focus();
-  });
-  return;
+  if(group.icon==='wall'){
+   rockPanel(container,p);
+   if(choice)placementActions(container);
+   return;
+  }
+  if(!choice){
+   renderVariants(container,'Variante',group.variants,tool,v=>{tool=v.key;render();});
+   return;
+  }
+ }
+ if(placing&&!node){
+  const preview=element('div',{class:'charger-preview'});preview.append(artwork(choice.type));
+  container.append(preview,element('p',{class:'help-card'},'Escolha uma casa no tabuleiro para colocar a peça.'));
+  placementActions(container);return;
  }
  const plants=p.components.filter(isPlant);
- if(plants.length&&(!node||isPlant(node))){
+ if(!placing&&plants.length&&(!node||isPlant(node))){
   field(container,'Planta no tabuleiro',select(node?.id??'',[['','Selecione uma planta'],...plants.map((plant,index)=>[
    plant.id,(index+1)+'. '+componentLabel(plant)
   ])],id=>{selectedId=id||null;selectedCell=null;tool='select';render();}));
  }
  if(!node){field(container,'Nome da fase',input(p.name,name=>edit({type:'rename-phase',phaseId,name}),{maxlength:80}));if(isV100(doc.source)){field(container,'Tema da fase',select(p.environment?.theme??'classic',Object.entries(PHASE_THEMES),value=>edit({type:'theme',phaseId,value})));for(const [key,label]of [['dark','Fase escura'],['requiresMagneticDelivery','Entrega com carrinhos unidos']]){const row=element('label',{class:'property-switch-row'},label);row.append(propertySwitch('switch-'+key,label,Boolean(p.environment?.[key]),value=>edit({type:'environment',phaseId,key,value})));container.append(row);}}container.append(element('p',{class:'help-card'},'Selecione na grade para mover, configurar ou remover. Somente saídas automáticas acompanham a ordem das fases.'));container.append(element('p',{class:'details-id advanced-only'},'ID estável: '+p.id));return;}
+ if(!['entry','exit','dock','charger','ore','wall','fragile'].includes(node.type)||!isV100(doc.source)&&['entry','exit','wall'].includes(node.type)){
+  const preview=element('div',{class:'charger-preview','aria-hidden':'true'});
+  preview.append(artwork(node.type,{...node.props,at:node.at,open:!node.props.cover}));
+  container.append(preview);
+ }
+ if(placing&&uniquePiece(node.type)&&p.components.some(c=>c.type===node.type)){
+  container.append(element('p',{class:'muted'},'Escolha uma casa para reposicionar a peça única desta fase.'));
+ }
  if(node.type==='crate'){
-  const currentGoal=p.objectives.find(o=>o.deliveryIds.includes(node.props.cargo?.deliveryId));
+  const currentGoal=node.preset?(node.goalId&&node.goalId!=='none'?{id:node.goalId}:null):p.objectives.find(o=>o.deliveryIds.includes(node.props.cargo?.deliveryId));
   const finishes=FINISHES.map((name,i)=>[String(i),name]);
   if(isV100(doc.source))finishes.push(['radioactive','Caixa radioativa']);
   const finish=select(node.props.radioactive?'radioactive':String(node.props.finish??0),finishes,value=>{
-   edit({type:'crate-finish',phaseId,componentId:node.id,value:value==='radioactive'?value:Number(value)});
+   changePiece(node,{type:'crate-finish',phaseId,componentId:node.id,value:value==='radioactive'?value:Number(value)});
    $('crate-finish')?.focus({preventScroll:true});
   });
   finish.id='crate-finish';
   field(container,'Acabamento',finish);
-  field(container,'Conteúdo',select(node.props.cargo?.ore??'empty',[['bronze','● Bronze'],['silver','● Prata'],['gold','● Ouro'],['empty','Caixa vazia'],...(isV100(doc.source)?[['radioactive','● Radioativo']]:[])],ore=>edit({type:'crate',phaseId,componentId:node.id,ore,goalId:currentGoal?.id??(node.props.cargo?'none':'default')})));
+  field(container,'Conteúdo',select(node.props.cargo?.ore??'empty',[['bronze','● Bronze'],['silver','● Prata'],['gold','● Ouro'],['empty','Caixa vazia'],...(isV100(doc.source)?[['radioactive','● Radioativo']]:[])],ore=>changePiece(node,{type:'crate',phaseId,componentId:node.id,ore,goalId:currentGoal?.id??(node.props.cargo?'none':'default')})));
   const radioactiveOre=node.props.cargo?.ore==='radioactive';
   if(radioactiveOre&&node.props.radioactive){
    field(container,'Abastecimento obrigatório',propertySwitch('energy-required','Abastecimento obrigatório',!!currentGoal,required=>
-    edit({type:'crate',phaseId,componentId:node.id,ore:'radioactive',goalId:required?'default':'none'})));
-  }else if(node.props.cargo&&!radioactiveOre)deliveryField(container,p,currentGoal,goalId=>edit({type:'crate',phaseId,componentId:node.id,ore:node.props.cargo.ore,goalId}));
-  if(p.components.some(c=>{const plate=receiverAt(c);return plate?.x===node.at.x&&plate.y===node.at.y;}))
+    changePiece(node,{type:'crate',phaseId,componentId:node.id,ore:'radioactive',goalId:required?'default':'none'})));
+  }else if(node.props.cargo&&!radioactiveOre)deliveryField(container,p,currentGoal,goalId=>changePiece(node,{type:'crate',phaseId,componentId:node.id,ore:node.props.cargo.ore,goalId}));
+  if(!placing&&p.components.some(c=>{const plate=receiverAt(c);return plate?.x===node.at.x&&plate.y===node.at.y;}))
    container.append(element('p',{class:'muted'},node.props.radioactive&&radioactiveOre?'Na placa · 5 cargas. A transferência começa na primeira ação.':'Na placa · sem carga de energia.'));
   if(node.props.radioactive)container.append(element('p',{class:'help-card'},'Dois encaixes. Só o radioativo gera cinco cargas. Entregue os outros metais no coletor.'));
   else if(isV100(doc.source)){
@@ -717,23 +864,26 @@ function renderProperties(){
    const enabled=node.props.mobility==='official';
    const row=element('label',{class:'property-switch-row'},'Encaixes');
    row.append(propertySwitch('crate-sockets-enabled','Encaixes',enabled,checked=>{
-    edit({type:'property',phaseId,componentId:node.id,key:'mobility',value:checked?'official':'push-only'});
+    changePiece(node,{type:'property',phaseId,componentId:node.id,key:'mobility',value:checked?'official':'push-only'});
    }));
    container.append(row);
    if(enabled)renderCrateSockets(container,node);
    else container.append(element('p',{class:'muted'},'Somente empurrar.'));
   }else container.append(element('p',{class:'help-card'},'Caixa de empurrar, sem encaixes. Uma carga por caixa. A entrega vinculada libera a saída.'));
- }else if(node.type==='entry')rotateFacing(container,node,'Chegada');
+ }else if(node.type==='entry'){
+  rotateFacing(container,node,'Chegada');
+  container.append(element('p',{class:'muted'},'A entrada fica sempre ativa. Girar a chegada muda a direção do robô.'));
+ }
  else if(node.type==='charger')chargerPanel(container,p,node);
  else if(node.type==='exit'&&!isV100(doc.source)){const destination=node.props.destination;container.append(element('p',{class:'help-card'},destination.kind==='complete'?'Última saída: conclui o desafio.':'Destino: '+(doc.source.phases.find(p=>p.id===destination.phaseId)?.name??'Próxima fase')));container.append(element('p',{class:'muted'},'Abre após cumprir todos os objetivos desta fase.'));
  }else if(node.type==='collector'){container.append(element('p',{class:'help-card'},p.objectives.reduce((n,o)=>n+o.deliveryIds.length,0)+' entrega(s) obrigatória(s). Selecione uma caixa ou uma rocha para configurar a entrega.'));}
  if(isV100(doc.source)){
   if(node.type==='internal')internalPanel(container,p,node);
   if(['entry','exit'].includes(node.type))portalPanel(container,p,node);
-  const property=(key,value)=>edit({type:'property',phaseId,componentId:node.id,key,value});
+  const property=(key,value)=>changePiece(node,{type:'property',phaseId,componentId:node.id,key,value});
   if(pipeTypes.includes(node.type)){
    renderVariants(container,'Tipo de cano',groupFor(node.type).variants,node.type,choice=>
-    edit({type:'variant',phaseId,componentId:node.id,value:choice.type}));
+    changePiece(node,{type:'variant',phaseId,componentId:node.id,value:choice.type}));
    if(node.type==='rupture'){
     field(container,'Energia',select(node.props.power??'on',[
      ['on','Ligado'],['off','Desligado'],['pulse','Intermitente']
@@ -744,9 +894,11 @@ function renderProperties(){
    }
    const count=orientations(node.type),turns=node.props.turns;
    if(count>1)rotateControl(container,'Rotação',turns*90+'°',()=>property('turns',(turns+1)%count));
-   const {connected,mismatch}=fit(p.components,node);
-   const info=connected.length+' de '+outlets(node.type,turns).length+' pontas encaixadas.';
-   container.append(element('p',{class:'help-card'},info+(mismatch.length?' Confira a conexão no lado '+mismatch.map(d=>directionNames[d]).join(' e ')+'.':'')+' '+(node.type==='rupture'?(node.props.power==='off'?'Passagem livre de choque.':'Quando energizado, custa 2 LEDs ao entrar e 1 por segundo de contato.'):'Bloqueia a passagem do robô e das caixas.')));
+   if(!placing){
+    const {connected,mismatch}=fit(p.components,node);
+    const info=connected.length+' de '+outlets(node.type,turns).length+' pontas encaixadas.';
+    container.append(element('p',{class:'help-card'},info+(mismatch.length?' Confira a conexão no lado '+mismatch.map(d=>directionNames[d]).join(' e ')+'.':'')+' '+(node.type==='rupture'?(node.props.power==='off'?'Passagem livre de choque.':'Quando energizado, custa 2 LEDs ao entrar e 1 por segundo de contato.'):'Bloqueia a passagem do robô e das caixas.')));
+   }
   }
   if(node.type==='shop')rotateFacing(container,node,'Entrada da oficina');
   if(node.type==='wreck'){
@@ -762,16 +914,21 @@ function renderProperties(){
   }
   if(isPlant(node)&&p.environment?.theme==='vegetation'){
    renderVariants(container,'Tipo de planta',groupFor(node.type).variants,node.type,choice=>
-    edit({type:'variant',phaseId,componentId:node.id,value:choice.type}));
+    changePiece(node,{type:'variant',phaseId,componentId:node.id,value:choice.type}));
   }
   if(node.type==='tool'){field(container,'Ferramenta',select(node.props.tool,V100_TOOLS.map(k=>[k,V100_TOOL_LABELS[k]]),value=>property('tool',value)));if(node.props.tool==='magnet')container.append(element('p',{class:'muted'},'Ímã permanente · 5 LEDs da bateria por passo com carga.'));else field(container,'Usos restantes',input(node.props.uses,value=>property('uses',Number(value)),{type:'number',min:0,max:5}));}
   if(node.type==='dock'){
    const preview=element('div',{class:'charger-preview portal-preview','aria-hidden':'true'});
    preview.append(artwork('dock',{module:node.props.module,at:node.at}));
    container.append(preview);
-   field(container,'Posição do módulo',select(node.props.module??'auto',[['auto','Automático'],['north','Norte'],['east','Leste'],['south','Sul'],['west','Oeste']],value=>edit({type:'portal',phaseId,componentId:node.id,key:'module',value})));
+   rotateModule(container,node,node.props,(key,value)=>changePiece(node,{type:'portal',phaseId,componentId:node.id,key,value}));
   }
   if(['shop','dock','hazard','fragile'].includes(node.type))container.append(element('p',{class:'help-card'},{shop:'Compra, instalação e reparo. Entrada exclusiva pelo lado escolhido acima.',dock:'Entre no H para voltar à Base. A Base guarda os quatro últimos destinos. Depois de ativar o H, empurre uma caixa para enviá-la à Base.',hazard:'Conduíte original: entrar custa ao menos dois LEDs.',fragile:'Rocha original removível com o perfurador.'}[node.type]));
+ }
+ if(placing){
+  if(!['collector','hazard'].includes(node.type))placementActions(container);
+  else container.append(button('Colocar no tabuleiro',()=>$('close-components').click(),{class:'mobile-components primary'}));
+  return;
  }
  container.append(element('p',{class:'details-id advanced-only'},'ID: '+node.id));actions.hidden=false;actions.append(button('Mover',()=>{tool='move';render();}),button(node.type==='internal'?'Remover par':'Remover',()=>edit({type:'remove',phaseId,componentId:node.id})));
 }
@@ -1219,10 +1376,9 @@ for(const choice of componentPalette){
   const grouped=group&&isV100(doc.source);
   const active=grouped?placementGroup()===group:tool===choice.key;
   tool=active?'select':grouped?groupTool(group):choice.key;
-  if(choice.type==='internal'){pairFirst=null;pairSingle=false;selectedId=null;selectedCell=null;}
-  if(choice.type==='exit')portalPlacement=null;
-  if(grouped||choice.type==='charger'||choice.type==='exit'){selectedId=null;selectedCell=null;}
+  selectedId=null;selectedCell=null;pairFirst=null;
   render();
+  $('properties').scrollTop=0;
   if(grouped&&!active)$('properties').querySelector('[data-variant]')?.focus({preventScroll:true});
  },{'data-type':choice.key,'data-component-type':choice.type,'aria-label':group?label:'Colocar '+label.toLowerCase(),title:label});b.append(artwork(choice.type,choice.model?{model:choice.model}:choice.toolType?{tool:choice.toolType}:choice.type==='exit'?{final:true,open:true}:{}),element('span',{},label));$('library').append(b);paletteResize.observe(b);}
 for(let x=0;x<6;x++)$('column-labels').append(element('span',{},String.fromCharCode(65+x)));for(let y=0;y<11;y++)$('row-labels').append(element('span',{},String(y+1).padStart(2,'0')));
@@ -1584,7 +1740,6 @@ $('manager-trash').onclick=()=>{trashMode=!trashMode;refreshManager();};
 $('manager-service-filter').onchange=drawManager;$('manager-service-refresh').onclick=refreshManager;
 $('toggle-components').onclick=()=>{document.body.classList.toggle('components-open');render();};
 $('close-components').onclick=()=>{document.body.classList.remove('components-open');render();};
-$('library').addEventListener('click',event=>{if(matchMedia('(max-width:700px)').matches&&tool!=='charger'&&tool!=='internal'&&event.target.closest('[data-type]')&&!groupFor(event.target.closest('[data-type]').dataset.componentType)){document.body.classList.remove('components-open');$('toggle-components').setAttribute('aria-expanded','false');$('phase-title').focus();}});
 $('manager-filter').onchange=drawManager;$('manager-sort').onchange=drawManager;
 for(const item of document.querySelectorAll('[data-manager-state]'))item.onclick=()=>{$('manager-filter').value=item.dataset.managerState;drawManager();};
 window.addEventListener('storage',event=>{if(event.key?.startsWith('minerbot-studio:')){workflowCards.delete(doc);readyShares.delete(doc);updateWorkflowStatus();if(isTrashed(doc.source.campaignId)){clearTest();showCampaigns();}else if(!$('manager-view').hidden)refreshManager();announce('Uma alteração local chegou de outra aba. Sua edição atual foi mantida.',true);}});

@@ -1,10 +1,10 @@
 import {internalRoute,consumePair,enclosed,clockwise} from './internal-pairs.mjs';
 import {restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
 import {createSession} from './engine/session.mjs?v=1';
-import {officialCampaignDefinition} from './official-campaign.mjs?v=5';
+import {officialCampaignDefinition} from './official-campaign.mjs?v=6';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
-import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,baseChargers,BASE_RETURNS,BASE_FREIGHT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle,chargeLimit} from './campaign.mjs?v=21';
-export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS,BASE_RETURNS,BASE_FREIGHT} from './campaign.mjs?v=21';
+import {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,CHARGER_LAYOUT,baseChargers,BASE_RETURNS,BASE_FREIGHT,BASE_DOWN,BASE_CRATE,WORKSHOP,WORKSHOP_10,ORES,dockPosition,mineOne,mineTwoEntry,placeHatches,placeMagneticPuzzle,chargeLimit} from './campaign.mjs?v=22';
+export {COLS,ROWS,STATIONS,MINE_DEPTH,DOCK_FLOORS,ORES,dockPosition,WORKSHOP,BASE_RESERVE_BERTHS,BASE_RETURNS,BASE_FREIGHT} from './campaign.mjs?v=22';
 
 export function newGame(){
  return createSession(officialCampaignDefinition()).state;
@@ -415,13 +415,15 @@ function collectOre(level,cart){
 function restoreBaseLayout(s,previousCharger,previousDown){
  const base=s.floors[0];
  const inBase=s.floor===0;
+ const legacyBay=base.extraChargers?.some(p=>p.x===3&&p.y===9);
  const chargingAtMovedPad=inBase&&s.chargeSession&&s.x===3&&s.y===9&&chargerReserve(base,s);
  base.extraChargers=baseChargers(base.extraChargers);
  base.charger=STATIONS.charger;
  base.collector=STATIONS.pool;
  base.down={...BASE_DOWN};
  base.shop={...WORKSHOP};
- if(sameCell(previousCharger,base.charger)&&sameCell(previousDown,base.down))return;
+ // The earliest row of chargers and the metal Base share a portal position.
+ if(!legacyBay&&sameCell(previousCharger,base.charger)&&sameCell(previousDown,base.down))return;
 
  const baseState={...s,floor:0};
  const reserved=[base.down,...BASE_RETURNS,base.shop,...base.extraChargers];
@@ -429,7 +431,7 @@ function restoreBaseLayout(s,previousCharger,previousDown){
  const originalStarts=[{x:2,y:3},{x:3,y:6}];
  const untouched=base.crates.find(cart=>cart.id==='base-ore'&&!cart.empty&&!cart.linked
   &&originalStarts.some(point=>sameCell(cart,point)));
- if(untouched&&!occupiedByRobot(BASE_CRATE)&&!blocked(baseState,BASE_CRATE.x,BASE_CRATE.y)){
+ if(!sameCell(previousDown,{x:5,y:4})&&untouched&&!occupiedByRobot(BASE_CRATE)&&!blocked(baseState,BASE_CRATE.x,BASE_CRATE.y)){
   Object.assign(untouched,BASE_CRATE);
  }
  for(const cart of base.crates.filter(c=>reserved.some(point=>sameCell(point,c)))){

@@ -1,3 +1,4 @@
+import {drawBaseArchitecture} from '../v1/base-industrial.mjs';
 import {slatePainter} from '../../slate.mjs';
 import {drawPairs} from '../../internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
@@ -280,7 +281,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  if(base)drawBaseArchitecture(ground,level);
+  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
@@ -296,139 +297,6 @@ function drawPlants(surface,level,above) {
     if ((layer === 'above') !== above) continue;
     surface.drawImage(cavePlants, sprite % 2 * side, Math.floor(sprite / 2) * side, side, side,
       boardX(x) + (tile - size) / 2, boardY(y) + (tile - size) / 2, size, size);
-  }
-}
-
-function drawBaseArchitecture(ground,level) {
-  const dock=dockPosition(0);
-  const charger=level.charger;
-  const collector=level.collector;
-  const shop=level.shop;
-  const exit=level.down;
-  ground.save();
-  ground.scale(tile,tile);
-
-  function slab(x,y,w,h,color,edge) {
-    ground.beginPath();
-    ground.roundRect(x,y,w,h,.11);
-    ground.fillStyle=color;
-    ground.fill();
-    ground.strokeStyle=edge;
-    ground.lineWidth=.028;
-    ground.stroke();
-  }
-
-  // Each plinth extends just beyond its machine and leaves its approach clear.
-  slab(charger.x-.17,charger.y-.16,2.34,2.31,'#3e352ecf','#8a7559');
-  slab(shop.x-.16,shop.y-.15,1.34,1.65,'#353b36cd','#81745b');
-  slab(dock.x-.18,dock.y-.17,1.35,1.35,'#303a39cb','#607571');
-  slab(exit.x-.21,exit.y-.23,1.44,1.44,'#303d40cc','#74817a');
-  slab(collector.x-.19,collector.y-.19,1.44,2.91,'#3337319e','#75684c');
-
-  // Embedded seams divide the pads while the perimeter reads as one installation.
-  ground.strokeStyle='#221f1b';
-  ground.lineWidth=.027;
-  ground.beginPath();
-  ground.moveTo(charger.x+1,charger.y-.15);
-  ground.lineTo(charger.x+1,charger.y+2.15);
-  ground.moveTo(charger.x-.15,charger.y+1);
-  ground.lineTo(charger.x+2.15,charger.y+1);
-  ground.stroke();
-
-  function conduit(points) {
-    if(pipeStraight.naturalWidth&&pipeElbow.naturalWidth){
-      const elbows=new Map();
-      for(let i=1;i<points.length-1;i++){
-        const [x,y]=points[i],a=points[i-1],b=points[i+1];
-        const u=[a[0]-x,a[1]-y],v=[b[0]-x,b[1]-y];
-        if(Math.abs(u[0]*v[0]+u[1]*v[1])>.00001)continue;
-        if(Math.min(Math.hypot(...u),Math.hypot(...v))<.28)continue;
-        const sides=[u,v].map(([dx,dy])=>Math.round(Math.atan2(dy,dx)/(Math.PI/2)+4)%4);
-        for(let k=0;k<4;k++)if(sides.includes(k)&&sides.includes((k+1)%4)){elbows.set(i,k);break;}
-      }
-      for(let i=1;i<points.length;i++){
-        const [x,y]=points[i-1],[ex,ey]=points[i];
-        const dx=ex-x,dy=ey-y,distance=Math.hypot(dx,dy);
-        const start=elbows.has(i-1)?.19:0,end=elbows.has(i)?.19:0;
-        const length=Math.max(.03,distance-start-end),count=Math.max(1,Math.ceil(length/.52)),piece=length/count;
-        ground.save();ground.translate(x,y);ground.rotate(Math.atan2(dy,dx));
-        for(let j=0;j<count;j++)ground.drawImage(pipeStraight,start+j*piece-.008,-.085,piece+.016,.17);
-        ground.restore();
-      }
-      for(const [i,k] of elbows){
-        ground.save();ground.translate(...points[i]);ground.rotate(k*Math.PI/2);
-        ground.drawImage(pipeElbow,-.091,-.091,.28,.28);ground.restore();
-      }
-      return;
-    }
-    ground.beginPath();
-    points.forEach(([x,y],index)=>index?ground.lineTo(x,y):ground.moveTo(x,y));
-    ground.lineJoin='round';
-    ground.lineCap='round';
-    ground.strokeStyle='#191c19';
-    ground.lineWidth=.13;
-    ground.stroke();
-    ground.strokeStyle='#886647';
-    ground.lineWidth=.042;
-    ground.stroke();
-  }
-  conduit([[.69,charger.y+1.9],[.69,charger.y-.35],[.45,charger.y-.62],[.45,dock.y+.46],[dock.x-.18,dock.y+.46]]);
-  conduit([[shop.x+1.12,shop.y+.52],[5.53,shop.y+.52],[5.53,collector.y+.53],[collector.x+1.16,collector.y+.53]]);
-  conduit([[exit.x+.56,exit.y-.22],[exit.x+.56,.48],[5.45,.48],[5.45,collector.y+.1]]);
-
-  // Worn guidance marks frame the entrances and the ore handling lane.
-  ground.strokeStyle='#d5a451a0';
-  ground.lineWidth=.048;
-  ground.setLineDash([.16,.045,.052,.065]);
-  ground.beginPath();
-  ground.moveTo(charger.x-.14,charger.y-.34);
-  ground.lineTo(charger.x+2.13,charger.y-.34);
-  ground.moveTo(shop.x-.14,shop.y+1.29);
-  ground.lineTo(shop.x+.12,shop.y+1.29);
-  ground.moveTo(shop.x+.88,shop.y+1.29);
-  ground.lineTo(shop.x+1.14,shop.y+1.29);
-  ground.moveTo(collector.x-.16,collector.y+1.14);
-  ground.lineTo(collector.x-.16,collector.y+2.66);
-  ground.moveTo(collector.x+1.15,collector.y+1.14);
-  ground.lineTo(collector.x+1.15,collector.y+2.66);
-  ground.stroke();
-  ground.setLineDash([]);
-
-  for(const [x,y,r,color] of [
-    [charger.x+.56,charger.y+.53,2.35,'#d4a05a58'],
-    [shop.x+.5,shop.y+.63,1.27,'#71b7a84a'],
-    [dock.x+.5,dock.y+.5,1.35,'#80bbb137'],
-    [exit.x+.5,exit.y+.55,1.46,'#7aacc650'],
-    [collector.x+.53,collector.y+.83,1.34,'#db9f4c36']
-  ]){
-    const pool=ground.createRadialGradient(x,y,0,x,y,r);
-    pool.addColorStop(0,color);
-    pool.addColorStop(1,'#0000');
-    ground.fillStyle=pool;
-    ground.fillRect(x-r,y-r,r*2,r*2);
-  }
-
-  // Rock overhangs stay at the frame, outside the centers of walkable cells.
-  if(rockImage.naturalWidth){
-    for(let row=0;row<=ROWS;row++){
-      const ripple=Math.sin(row*3.7)*.12;
-      drawRock(-.19+ripple,row+.06,.91+Math.cos(row*2.7)*.37,row*1.7);
-      drawRock(COLS+.15+ripple,row-.19,1.02+Math.sin(row*4.3)*.37,row*2.3);
-    }
-    for(let col=0;col<=COLS;col++){
-      drawRock(col+.4,-.17+Math.sin(col*3)*.18,1.28,col*2.5);
-      drawRock(col+.2,ROWS+.24+Math.cos(col*4)*.08,.89,col*1.6);
-    }
-  }
-  ground.restore();
-
-  function drawRock(x,y,size,angle) {
-    ground.save();
-    ground.translate(x,y);
-    ground.rotate(angle);
-    ground.filter='brightness(.79) saturate(.72)';
-    ground.drawImage(rockImage,-size/2,-size/2,size,size);
-    ground.restore();
   }
 }
 
@@ -1660,15 +1528,12 @@ function drawLampState(point,corner,intensity,source=lampStationImage) {
 }
 
 function drawReserveBerths(){
-  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,true);
+  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0);
 }
 
-function drawChargingPlatform(point,charges,reserve=false) {
+function drawChargingPlatform(point,charges) {
   if(!chargerAtlas.naturalWidth)return;
-  ctx.save();
-  if(reserve)ctx.filter='brightness(.70) saturate(.58)';
   drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
-  ctx.restore();
 }
 
 function drawHomePads(time){

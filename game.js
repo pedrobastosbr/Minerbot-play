@@ -1,3 +1,5 @@
+import {chargeLimit} from './campaign.mjs?v=22';
+import {drawBaseArchitecture} from './desafios/v1/base-industrial.mjs';
 import {slatePainter} from './slate.mjs';
 import {drawPairs} from './internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from './desafios/v1/phase-portal.mjs?v=3';
@@ -5,7 +7,7 @@ import {drawSingleCharger} from './desafios/v1/charger.mjs';
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=53';
+import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=54';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -351,7 +353,7 @@ function buildFloor() {
         (x - size / 2) * tile, (y - size / 2) * tile, size * tile, size * tile);
     }
   }
-  if(base)drawBaseArchitecture(ground);
+  if(base)drawBaseArchitecture(ground,level,tile,BASE_RETURNS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     if (level.charger) drawStationStones(ground, level.charger, [[.06, .65, .075], [.01, .75, .04]]);
@@ -359,53 +361,6 @@ function buildFloor() {
   }
 }
 
-
-function drawBaseArchitecture(g) {
-  g.save();
-  g.scale(tile,tile);
-  // Contact shadows under the fixed equipment stay in the cached terrain.
-  const base=current(state);
-  for(const p of [...BASE_RETURNS,base.down,base.shop,base.charger,...base.extraChargers,base.collector]){
-    const x=p.x+.48,y=p.y+.57;
-    const shade=g.createRadialGradient(x,y,.29,x,y,.72);
-    shade.addColorStop(0,'#01090dee');shade.addColorStop(1,'#01090d00');
-    g.fillStyle=shade;g.fillRect(x-.72,y-.72,1.44,1.44);
-  }
-  // Painted corners and inset rails leave the approach lanes walkable.
-  function zone(x,y,w,h,title,paint) {
-    g.globalAlpha=1;g.fillStyle='#08161c70';
-    g.beginPath();g.roundRect(x,y,w,h,.08);g.fill();
-    g.strokeStyle='#a2c7d247';g.lineWidth=.016;g.stroke();
-    g.fillStyle=paint;g.globalAlpha=.86;
-    g.font='900 .17px "Arial Narrow", sans-serif';
-    g.textAlign='center';
-    g.save();
-    g.shadowColor='#000';g.shadowBlur=tile*.035;
-    g.fillText(title,x+w/2,y-.105,w-.04);
-    g.restore();
-    for(const i of [0,1])for(const j of [0,1]){
-      g.save();g.translate(x+i*w,y+j*h);g.scale(1-i*2,1-j*2);
-      g.fillRect(0,0,.21,.035);g.fillRect(0,0,.035,.21);
-      g.restore();
-    }
-  }
-  zone(.89,2.91,1.14,4.18,'RETORNO','#ffb494');
-  zone(3.08,2.94,.84,4.1,'CARGA','#ffce78');
-  zone(3.97,3.91,1.01,1.18,'COLETOR','#ffce78');
-  zone(.92,7.92,2.16,2.16,'RECARGA','#8fe1dd');
-  zone(3.87,7.87,1.26,1.12,'OFICINA','#f8cf86');
-  zone(5.02,3.66,.96,1.43,'MINA','#ffce78');
-  for(let y=3;y<=6;y++){
-    g.strokeStyle='#dbbd795c';g.lineWidth=.023;
-    g.setLineDash([.085,.065]);g.strokeRect(3.2,y+.16,.6,.68);
-  }
-  g.setLineDash([]);
-  for(let i=0;i<3;i++){
-    g.beginPath();g.moveTo(4.31,5.58+i*.18);g.lineTo(4.5,5.48+i*.18);g.lineTo(4.69,5.58+i*.18);
-    g.strokeStyle='#ffcc72bf';g.lineWidth=.053;g.stroke();
-  }
-  g.restore();
-}
 
 function drawFloorStencil(ground, hatch, destination, used, approach) {
   const level = current(state);
@@ -1268,9 +1223,12 @@ function drawEnvironment(time,rockAt){
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
   if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  const platform=state.mine===1&&state.floor===0?drawBaseCharger:drawChargingPlatform;
-  if(level.charger)platform(level.charger,level.charges);
-  for(const pad of level.extraChargers??[])platform(pad,pad.charges);
+  if(level.charger)drawChargingPlatform(level.charger,level.charges);
+  for(const pad of level.extraChargers??[]){
+    // An unused reserve bay looks idle, but its stored energy stays available.
+    const idle=state.mine===1&&state.floor===0&&pad.charges===chargeLimit(0)&&!sameCell(pad,state);
+    drawChargingPlatform(pad,idle?0:pad.charges);
+  }
   if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
@@ -1525,15 +1483,6 @@ function drawWreck(time, wreck=current(state).wreck) {
   ctx.restore();
 }
 
-function drawBaseCharger(point,charges){
-  if(!chargerAtlas.naturalWidth)return;
-  ctx.save();
-  ctx.translate(boardX(point.x)+tile/2,boardY(point.y)+tile/2);
-  ctx.rotate(point.y===current(state).charger.y?-Math.PI/2:Math.PI/2);
-  drawSingleCharger(ctx,chargerAtlas,-tile/2,-tile/2,tile,charges);
-  ctx.restore();
-}
-
 function drawChargingPlatform(point,charges) {
   if(!chargerAtlas.naturalWidth)return;
   drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
@@ -1589,7 +1538,7 @@ function drawPortalLabel(point,destination){
 // Coordinates relative to the landing pad, in network-dock-v1 pixels.
 function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
   const x=boardX(point.x),y=boardY(point.y);
-  const side=state.mine===1&&state.floor===0?'north':point.x===COLS-1?'west':'east';
+  const side=point.x===COLS-1?'west':'east';
   if(!networkDockImage.naturalWidth)drawStation(point,2,'#91b8b0');
   else if(Number.isInteger(destination)){
     drawPhasePortal(ctx,networkDockImage,x,y,tile,up,opening,side,point.x,performance.now());
@@ -1601,7 +1550,7 @@ function drawExitPortal(x,y,side,up,opening){
   ctx.save();
   ctx.translate(x+tile*.5,y+tile*.5);
   ctx.save();
-  ctx.rotate(side==='north'?-Math.PI/2:side==='west'?Math.PI:0);
+  ctx.rotate(side==='west'?Math.PI:0);
   ctx.scale(tile/390,tile/390);
   ctx.drawImage(networkDockImage,-200,-204,512,412);
   ctx.restore();

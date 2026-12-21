@@ -15,7 +15,7 @@ export function baseChargers(saved=[]){
     return {x,y,charges:Number.isInteger(left)?Math.max(0,Math.min(4,left)):4};
   });
 }
-export const BASE_DOWN = {x:5,y:4};
+export const BASE_DOWN = {x:3,y:1};
 export const BASE_CRATE = {x:4,y:6};
 export const WORKSHOP = {x:4,y:8};
 export const WORKSHOP_10 = {x:0,y:7};

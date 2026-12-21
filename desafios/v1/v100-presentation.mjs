@@ -196,12 +196,9 @@ function drawLampState(point,corner,intensity,source=lampStationImage) {
   ctx.restore();
 }
 
-function drawChargingPlatform(point,charges,reserve=false) {
+function drawChargingPlatform(point,charges) {
   if(!chargerAtlas.naturalWidth)return;
-  ctx.save();
-  if(reserve)ctx.filter='brightness(.70) saturate(.58)';
   drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
-  ctx.restore();
 }
 
 function drawPortalLabel(point,destination){
@@ -731,7 +728,7 @@ function drawWorkshopRoof(point,time){
  ctx.restore();
 }
 function drawReserveBerths(){
-  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0,true);
+  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0);
 }
  function terrain(){
   const base=Boolean(state.floors[state.floor].studioBase),art=base?baseFloorImage:floorImage;

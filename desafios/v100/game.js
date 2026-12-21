@@ -1,5 +1,6 @@
+import {sceneLoader} from '../../scene-art.mjs';
 import {drawBaseArchitecture} from '../v1/base-industrial.mjs';
-import {slatePainter} from '../../slate.mjs';
+import {slatePainter,loadArt} from '../../slate.mjs?v=2';
 import {drawPairs} from '../../internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from '../v1/charger.mjs';
@@ -37,8 +38,7 @@ mossRock.onload = () => renderClock.invalidate();
 mossFloor.src = 'assets/moss-floor-compact.png';
 mossRock.src = 'assets/moss-rock.png';
 cavePlants.src = 'assets/cave-plants.png';
-let floorReady = false;
-floorImage.onload = () => {floorReady = true;invalidateFloor();};
+floorImage.onload = invalidateFloor;
 floorImage.src = 'assets/ardosia.png';
 const baseFloorImage = new Image();
 baseFloorImage.onload = () => invalidateFloor();
@@ -234,7 +234,9 @@ function resize() {
   if(layoutKey===nextLayoutKey)return;
   layoutKey=nextLayoutKey;
   sceneDpr=dpr;
-  canvas.width=Math.round(sceneWidth*dpr);canvas.height=Math.round(sceneHeight*dpr);
+  const pixelsX=Math.round(sceneWidth*dpr),pixelsY=Math.round(sceneHeight*dpr);
+  if(canvas.width!==pixelsX)canvas.width=pixelsX;
+  if(canvas.height!==pixelsY)canvas.height=pixelsY;
   ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
   invalidateFloor();updateLabel();
 }
@@ -242,14 +244,15 @@ function resize() {
 // Combine image arrivals and layout changes into one floor redraw per frame.
 let floorDirty = true;
 function invalidateFloor() {
+  ensureScene(state);
   floorDirty = true;
   renderClock.invalidate();
 }
 function buildFloor() {
   floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
-  floorSurface.width = canvas.width;
-  floorSurface.height = canvas.height;
+  if(floorSurface.width!==canvas.width)floorSurface.width=canvas.width;
+  if(floorSurface.height!==canvas.height)floorSurface.height=canvas.height;
   if (width <= 0 || height <= 0 || tile <= 0) return;
   const ground = floorSurface.getContext('2d');
   const dpr = sceneDpr;
@@ -413,7 +416,7 @@ function refresh(message){
   else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
+  return !ready || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
 }
 function beginCargoTransfer({cart,origin,portal,receiver}){
   cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -422,6 +425,7 @@ function beginCargoTransfer({cart,origin,portal,receiver}){
 function beginTransition(before, after, message, portal) {
 
   state = before;
+  if(!after.completed)ensureScene.preload(after);
   transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
   status.textContent = transition.teleport && !after.completed ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
@@ -2164,13 +2168,14 @@ function energyStations(room,time){
 }
 function frame(time) {
   // Closing a Studio test can collapse the iframe before its pause message arrives.
-  if(!floorSurface.width||!floorSurface.height) return;
+  if(!canvas.width||!canvas.height) return;
   for(const [id,pickup] of pickups){
     if(time-pickup.started<PICKUP.end)continue;
     pickups.delete(id);
   }
   updateEnergyTransfer(time);
   const robotTransit = updateTransition(time);
+  if(!ready)return;
   updateGamepad(time);
   const audible=!document.hidden&&ready&&!state.over&&!state.completed&&!transition;
   const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
@@ -2219,7 +2224,6 @@ function frame(time) {
         :position[axis]+(crate[axis]-position[axis])*ease;
     }
   }
-  ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
   if (floorDirty) buildFloor();
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   drawEnvironment(time, current(state).theme === 'vegetation' && mossRock.naturalWidth ? () => mossRock : undefined);
@@ -2592,18 +2596,34 @@ window.addEventListener('keydown', event => {
   if(event.key==='Enter'&&event.target===canvas&&atWorkshop(state)){event.preventDefault();openWorkshop();return;}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
-function showBoard(){
-  ready = true;
-  renderClock.invalidate();
-  document.querySelector('#loading').hidden = true;
-  document.querySelector('#loading').style.display = 'none';
-}
-function artError(){
-  document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';
-}
-image.onload = showBoard;
-image.onerror = artError;
-if(image.complete)(image.naturalWidth ? showBoard : artError)();
+const ensureScene=sceneLoader({
+  robot:image, loading:document.querySelector('#loading'), getState:()=>state,
+  terrain(destination){
+    if(destination.mine===1&&destination.floor===0)return loadArt(baseFloorImage);
+    if(current(destination).theme==='vegetation')return loadArt(mossFloor).then(ok=>ok||loadArt(floorImage));
+    return paintSlate.prepare(authoredChallenge.options.slateFloor ?? destination.floor);
+  },
+  sprites(destination){
+    const level=current(destination);
+    const art=[networkDockImage];
+    if(level.crates.length)art.push(crateImage);
+    if(level.collector)art.push(stationImage);
+    if(level.charger||level.extraChargers?.length)art.push(chargerAtlas);
+    if(level.internalPortals?.length)art.push(internalImage);
+    if(level.shop)art.push(workshopImage);
+    if(destination.mine===1&&destination.floor===0)art.push(pipeStraight,pipeElbow,homeArt,homeStencil);
+    else if(level.theme==='vegetation')art.push(mossRock,cavePlants);
+    else if(level.walls.length)art.push(outcrops);
+    return art;
+  },
+  setReady(value){
+    ready=value;
+    if(!ready)return;
+    if(transition?.phase==='arrive')transition.started=performance.now();
+    floorDirty=true;
+    renderClock.invalidate();
+  },
+});
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
 let orientationTimers=[];

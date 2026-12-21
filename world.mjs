@@ -18,6 +18,18 @@ export const floorCleared=(s,index)=>s.floors[index].required.every(id=>s.paid.i
 export function chargerReserve(level,point){
  return sameCell(level.charger,point)?level:level.extraChargers?.find(p=>sameCell(p,point));
 }
+// Derive the material from the remaining walls, including those in old saves.
+// Keep authored drill targets for other modes and for the campaign hints.
+export function isGravel(s,wall){
+ return !wall.pipe&&((s.mine===1&&s.floor>0)||current(s).fragile?.some(p=>sameCell(wall,p)));
+}
+function drillTarget(s,point){
+ return current(s).walls.find(w=>sameCell(w,point)&&isGravel(s,w));
+}
+function removeRock(level,rock){
+ if(level.fragile)level.fragile=level.fragile.filter(p=>!sameCell(p,rock));
+ level.walls=level.walls.filter(p=>!sameCell(p,rock));
+}
 export function wreckAt(level,point){
  return sameCell(level.wreck,point)?level.wreck:level.extraWrecks?.find(p=>sameCell(p,point));
 }
@@ -388,10 +400,9 @@ export function useTool(s,slot,{onToolBreak}={}){
   level.lit=true;
   message='Área iluminada.';
  }else{
-  const rock=level.fragile?.find(p=>sameCell(p,target));
-  if(!rock)return 'Aponte o perfurador para uma rocha fissurada.';
-  level.fragile=level.fragile.filter(p=>p!==rock);
-  level.walls=level.walls.filter(p=>!sameCell(p,rock));
+  const rock=drillTarget(s,target);
+  if(!rock)return 'Aponte o perfurador para o cascalho.';
+  removeRock(level,rock);
   message='Rocha removida.';
  }
  recordMove(s);
@@ -835,7 +846,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  }
  const undoMagnet=attachMagnet(s,crateBusy,legacyMagnet);
  const drillSlot=sideSlot(s,dx,dy),drill=s.equipment.slots[drillSlot];
- const rock=autoDrill&&drill?.type==='drill'&&drill.uses>0?level.fragile?.find(p=>sameCell(p,point)):null;
+ const rock=autoDrill&&drill?.type==='drill'&&drill.uses>0?drillTarget(s,point):null;
  const ground=level.tools?.find(t=>sameCell(t,point));
  const magneticGround=linkedGround(s);
  let groundMove=null,groundCollect=null;
@@ -932,8 +943,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  }
  let broken=release?releaseCart(s,linked,onToolBreak):'';
  if(rock){
-  level.fragile=level.fragile.filter(p=>p!==rock);
-  level.walls=level.walls.filter(p=>!sameCell(p,rock));
+  removeRock(level,rock);
   if(--drill.uses===0)broken=breakTool(s,drillSlot,onToolBreak);
  }
  s.x=x;s.y=y;recordMove(s);spend(s,moveCost);if(magneticMove)onStepCost?.(moveCost);

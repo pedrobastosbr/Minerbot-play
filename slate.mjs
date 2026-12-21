@@ -15,21 +15,29 @@ export function slateFor(floor) {
   };
 }
 
-// Só a textura da fase atual permanece referenciada. Reutiliza a ardósia
-// original durante o download ou se uma variação ficar indisponível.
 export function slatePainter(fallback, invalidate) {
   let selected, image;
-  return (ctx, floor, left, top, width, height) => {
+  // The editor can still paint synchronously. Players warm the actual destination
+  // during departure and keep just the current and next variants in memory.
+  const variants = new Map();
+  function variant(file) {
+    if (file === 'ardosia.png') return fallback;
+    let art = variants.get(file);
+    if (!art) {
+      art = new Image();
+      art.onload = () => { if (image === art) invalidate(); };
+      art.src = new URL(file, fallback.src).href;
+    }
+    variants.delete(file);
+    variants.set(file, art);
+    if (variants.size > 2) variants.delete(variants.keys().next().value);
+    return art;
+  }
+  function paint(ctx, floor, left, top, width, height) {
     const {file, x, y} = slateFor(floor);
     if (selected !== file) {
       selected = file;
-      image = fallback;
-      if (file !== 'ardosia.png') {
-        const next = new Image();
-        next.onload = () => { if (image === next) invalidate(); };
-        next.src = new URL(file, fallback.src).href;
-        image = next;
-      }
+      image = variant(file);
     }
     const art = image.naturalWidth ? image : fallback;
     if (!art.naturalWidth) return;
@@ -50,5 +58,43 @@ export function slatePainter(fallback, invalidate) {
       ctx.fillStyle = light;
       ctx.fillRect(left, top, width, height);
     }
+  }
+  paint.prepare = async floor => {
+    const {file} = slateFor(floor);
+    const art = variant(file);
+    if (await loadArt(art)) return true;
+    if (art === fallback) return false;
+    return loadArt(fallback);
   };
+  return paint;
+}
+
+// A failed or stalled request gets one retry. Share work across resize, preload
+// and arrival without retaining decoded bitmaps after their owners release them.
+const pending = new WeakMap();
+export function loadArt(art) {
+  if (pending.has(art)) return pending.get(art);
+  const attempt = () => new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      art.removeEventListener('load', finish);
+      art.removeEventListener('error', finish);
+      resolve(art.complete && art.naturalWidth > 0);
+    };
+    const timer = setTimeout(finish, 8000);
+    art.addEventListener('load', finish);
+    art.addEventListener('error', finish);
+    if (art.complete) finish();
+  });
+  const request = (async () => {
+    if (!await attempt()) {
+      art.src = art.src;
+      if (!await attempt()) return false;
+    }
+    // Safari can reject decode() on an otherwise drawable image.
+    try { await art.decode?.(); } catch {}
+    return art.naturalWidth > 0;
+  })().finally(() => pending.delete(art));
+  pending.set(art, request);
+  return request;
 }

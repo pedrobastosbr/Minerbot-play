@@ -1,13 +1,14 @@
+import {sceneLoader} from './scene-art.mjs';
 import {chargeLimit} from './campaign.mjs?v=22';
 import {drawBaseArchitecture} from './desafios/v1/base-industrial.mjs';
-import {slatePainter} from './slate.mjs';
+import {slatePainter,loadArt} from './slate.mjs?v=2';
 import {drawPairs} from './internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from './desafios/v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from './desafios/v1/charger.mjs';
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=54';
+import {isGravel,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=55';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
 import {GamepadInput} from './gamepad.mjs?v=5';
@@ -232,7 +233,6 @@ function prepareArt(art, priority) {
   if (art.src && !(priority === 'high' && art.complete && !art.naturalWidth)) return;
   art.fetchPriority = priority;
   art.src = scenery.get(art);
-  art.decode?.().catch(()=>{}); // The normal image drawing path remains available.
 }
 function prepareFloorArt(destination) {
   const base = destination.mine === 1 && destination.floor === 0;
@@ -297,7 +297,9 @@ function resize() {
   if(layoutKey===nextLayoutKey)return;
   layoutKey=nextLayoutKey;
   sceneDpr=dpr;
-  canvas.width=Math.round(sceneWidth*dpr);canvas.height=Math.round(sceneHeight*dpr);
+  const pixelsX=Math.round(sceneWidth*dpr),pixelsY=Math.round(sceneHeight*dpr);
+  if(canvas.width!==pixelsX)canvas.width=pixelsX;
+  if(canvas.height!==pixelsY)canvas.height=pixelsY;
   ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
   invalidateFloor();updateLabel();
 }
@@ -305,15 +307,15 @@ function resize() {
 // Combine image arrivals and layout changes into one floor redraw per frame.
 let floorDirty = true;
 function invalidateFloor() {
-  prepareFloorArt(state);
+  ensureScene(state);
   floorDirty = true;
   renderClock.invalidate();
 }
 function buildFloor() {
   floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
-  floorSurface.width = canvas.width;
-  floorSurface.height = canvas.height;
+  if(floorSurface.width!==canvas.width)floorSurface.width=canvas.width;
+  if(floorSurface.height!==canvas.height)floorSurface.height=canvas.height;
   if (width <= 0 || height <= 0 || tile <= 0) return;
   const ground = floorSurface.getContext('2d');
   const dpr = sceneDpr;
@@ -474,7 +476,7 @@ function refresh(message){
   if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null;
+  return !ready || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null;
 }
 function beginCargoTransfer({cart,origin,portal,receiver}){
   cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -483,7 +485,7 @@ function beginCargoTransfer({cart,origin,portal,receiver}){
 function beginTransition(before, after, message, portal) {
 
   state = before;
-  prepareFloorArt(after);
+  if(!after.completed)ensureScene.preload(after);
   transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine||sameCell(portal,current(before).exit)};
   status.textContent = transition.teleport ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
@@ -508,7 +510,7 @@ function updateTransition(time) {
     if(state.mine===1 && state.floor===39 && before.floor===38){
       showBoardHint('Use o teletransporte para voltar à Base. Leve o perfurador com 4 cargas para as próximas barreiras.');
     }else if(state.mine===1 && [42,46,48].includes(state.floor) && current(state).fragile?.length){
-      showBoardHint('Aponte o perfurador para a pedra rachada e avance. A fase 40 tem teletransporte para a Base.');
+      showBoardHint('Aponte o perfurador para o cascalho e avance. A fase 40 tem teletransporte para a Base.');
     }else if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
     }else if(state.mine===1&&state.floor===9&&before.floor===8){
@@ -568,7 +570,7 @@ function move(dx,dy){
   const wreck = level.wreck;
   const previousCharge = wreck?.charge;
   const previousMoves = state.moves;
-  const previousRocks = level.fragile?.length;
+  const previousRocks = level.walls.length;
   let brokenTool,internalTravel=false;
   let message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onInternalTravel:()=>{internalTravel=true;},onCargoTransfer:beginCargoTransfer});
   // Only a step onto H initiates a trip. Materializing on H must not send the robot back.
@@ -581,7 +583,7 @@ function move(dx,dy){
         : 'Checkpoint · fase '+String(target+1).padStart(2,'0')+'.';
     }else message='Use um checkpoint H na mina para vincular a Base.';
   }
-  if(level.fragile?.length < previousRocks){
+  if(level.walls.length < previousRocks){
     invalidateFloor();
     const side=dx===1?1:dx===-1?3:dy===1?2:0;
     spinDrill((side-state.turns+4)%4-1);
@@ -657,7 +659,7 @@ function move(dx,dy){
   }
   else if (salvaged) playSound('salvage');
   else if (shocked) return;
-  else if (!delivered && !(level.fragile?.length < previousRocks)) playSound(movingCrate ? 'push' : 'move');
+  else if (!delivered && !(level.walls.length < previousRocks)) playSound(movingCrate ? 'push' : 'move');
 }
 function rotate(direction=1){
   if (interactionBusy()) return;
@@ -1046,7 +1048,7 @@ function renderCampaignGuide(){
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
       `A partir da fase ${number(floors.findIndex(level=>level.hazards.length))} — há pisos eletrificados. Entrar neles custa pelo menos 2 LEDs.`,
       `Fases ${phases(level=>level.required.length>1)} — duas entregas por fase.`,
-      `A partir da fase ${number(floors.findIndex(level=>level.fragile?.length))} — rochas frágeis que podem ser removidas com o perfurador.`,
+      'O perfurador remove o cascalho da mina. Aponte a broca para a rocha e avance.',
       `Fase ${phases(level=>level.exit)} — as entregas abrem a porta para a entrada da Mina 2.`,
     ]],
   ];
@@ -1236,7 +1238,7 @@ function drawEnvironment(time,rockAt){
     if(p.pipe && hasPipeArt)continue;
     const x=boardX(p.x),y=boardY(p.y);
     if (outcrops.naturalWidth && !currentNature() && !(state.mine===1 && state.floor===0)) {
-      const row = level.fragile?.some(q=>sameCell(p,q)) ? 4 : 5;
+      const row = isGravel(state,p) ? 4 : 5;
       const column = (p.x + 2*p.y) % 3;
       ctx.save();
       ctx.shadowColor='#08040166';
@@ -1251,8 +1253,8 @@ function drawEnvironment(time,rockAt){
       ctx.translate(x + tile / 2, y + tile / 2);
       ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18 + (p.rotation ?? 0) * Math.PI / 180);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
-      const fragile = level.fragile?.some(q=>sameCell(p,q));
-      const rock = fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
+      const fragile = isGravel(state,p);
+      const rock = !rockAt && fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
       ctx.drawImage(rock, -tile * .49, -tile * .49, tile * .98, tile * .98);
       ctx.restore();
       continue;
@@ -2064,6 +2066,7 @@ function frame(time) {
   }
   updateEnergyTransfer(time);
   const robotTransit = updateTransition(time);
+  if(!ready)return;
   updateGamepad(time);
   const audible=!document.hidden&&ready&&!state.over&&!transition&&!mineArrival;
   const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
@@ -2108,7 +2111,6 @@ function frame(time) {
         :position[axis]+(crate[axis]-position[axis])*ease;
     }
   }
-  ctx.clearRect(sceneX,sceneY,sceneWidth,sceneHeight);
   if (floorDirty) buildFloor();
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
   const nature = currentNature();
@@ -2526,18 +2528,39 @@ window.addEventListener('keydown', event => {
   if(event.key==='Enter'&&event.target===canvas&&atWorkshop(state)){event.preventDefault();openWorkshop();return;}
   if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
 });
-function showBoard(){
-  ready = true;
-  renderClock.invalidate();
-  document.querySelector('#loading').hidden = true;
-  document.querySelector('#loading').style.display = 'none';
-}
-function artError(){
-  document.querySelector('#loading').textContent = 'Não foi possível carregar a arte. Recarregue a página.';
-}
-image.onload = showBoard;
-image.onerror = artError;
-if(image.complete)(image.naturalWidth ? showBoard : artError)();
+const ensureScene=sceneLoader({
+  robot:image, loading:document.querySelector('#loading'), getState:()=>state,
+  terrain(destination){
+    prepareFloorArt(destination);
+    if(destination.mine===1&&destination.floor===0)return loadArt(baseFloorImage);
+    const nature=destination.mine===1&&natureFloors[destination.floor+1];
+    if(nature?.bareFloor)return loadArt(floorImage);
+    if(nature)return loadArt(mossFloor).then(ok=>ok||loadArt(floorImage));
+    return paintSlate.prepare(destination.floor);
+  },
+  sprites(destination){
+    const level=current(destination);
+    const art=[networkDockImage];
+    if(level.crates.length)art.push(crateImage);
+    if(level.collector)art.push(stationImage);
+    if(level.charger||level.extraChargers?.length)art.push(chargerAtlas);
+    if(level.internalPortals?.length)art.push(internalImage);
+    if(level.shop)art.push(workshopImage);
+    if(destination.mine===1&&destination.floor===0)art.push(pipeStraight,pipeElbow,checkpointImage,checkpointStencil);
+    else if(destination.mine===1&&natureFloors[destination.floor+1])art.push(mossRock,cavePlants);
+    else if(level.walls.length)art.push(outcrops);
+    if(destination.mine===1&&destination.floor===1)art.push(crushedWreck);
+    if(destination.mine===1&&destination.floor===2)art.push(burntWreck);
+    return art;
+  },
+  setReady(value){
+    ready=value;
+    if(!ready)return;
+    if(transition?.phase==='arrive')transition.started=performance.now();
+    floorDirty=true;
+    renderClock.invalidate();
+  },
+});
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
 let orientationTimers=[];

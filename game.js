@@ -1,3 +1,4 @@
+import {slatePainter} from './slate.mjs';
 import {drawPairs} from './internal-art.mjs';
 import {drawHomePortal} from './desafios/v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from './desafios/v1/charger.mjs';
@@ -17,6 +18,10 @@ const stage = document.querySelector('.mine-stage');
 const mainView = document.querySelector('main');
 const floorSurface = document.createElement('canvas');
 const floorImage = new Image();
+const paintSlate = slatePainter(floorImage, invalidateFloor);
+const outcrops = new Image();
+outcrops.onload = () => renderClock.invalidate();
+outcrops.src = 'assets/afloramentos.png';
 floorImage.onload = () => {if (state.mine !== 1 || state.floor !== 0) invalidateFloor();};
 
 const cavePlants = new Image();
@@ -321,7 +326,9 @@ function buildFloor() {
   const useMossFloor = nature && !nature.bareFloor;
   const terrain = base ? baseFloorImage :
     (useMossFloor && mossFloor.naturalWidth ? mossFloor : floorImage);
-  if (base && terrain.naturalWidth) {
+  if (!base && !nature) {
+    paintSlate(ground, state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
+  } else if (base && terrain.naturalWidth) {
     ground.drawImage(terrain,sceneX,sceneY,sceneWidth,sceneHeight);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
@@ -1273,6 +1280,17 @@ function drawEnvironment(time,rockAt){
   for(const p of level.walls){
     if(p.pipe && hasPipeArt)continue;
     const x=boardX(p.x),y=boardY(p.y);
+    if (outcrops.naturalWidth && !currentNature() && !(state.mine===1 && state.floor===0)) {
+      const row = level.fragile?.some(q=>sameCell(p,q)) ? 4 : 5;
+      const column = (p.x + 2*p.y) % 3;
+      ctx.save();
+      ctx.shadowColor='#08040166';
+      ctx.shadowOffsetY=tile*.025;
+      ctx.shadowBlur=tile*.043;
+      ctx.drawImage(outcrops,column*128,row*128,128,128,x-tile*.055,y-tile*.055,tile*1.11,tile*1.11);
+      ctx.restore();
+      continue;
+    }
     if (rockImage.naturalWidth) {
       ctx.save();
       ctx.translate(x + tile / 2, y + tile / 2);

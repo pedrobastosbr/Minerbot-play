@@ -1,4 +1,4 @@
-import {createStudioDocument,saveStudioDocument} from './model.mjs?build=a04d595fef00';
+import {createStudioDocument,saveStudioDocument} from './model.mjs?build=d1edde19f84b';
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const fail=message=>({ok:false,message});
 export async function requestServiceJSON(url,{fetcher=fetch,signal,timeoutMs=5000}={}){

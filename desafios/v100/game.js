@@ -1,3 +1,4 @@
+import {slatePainter} from '../../slate.mjs';
 import {drawPairs} from '../../internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from '../v1/charger.mjs';
@@ -5,7 +6,7 @@ import {CRUSH,crush,collectFragments} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
-import {loadV100Challenge} from './boot.mjs?v=community-1';
+import {loadV100Challenge} from './boot.mjs?v=slate-1';
 import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=phase-portals';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
@@ -23,6 +24,10 @@ const stage = document.querySelector('.mine-stage');
 const mainView = document.querySelector('main');
 const floorSurface = document.createElement('canvas');
 const floorImage = new Image();
+const paintSlate = slatePainter(floorImage, invalidateFloor);
+const outcrops = new Image();
+outcrops.onload = () => renderClock.invalidate();
+outcrops.src = 'assets/afloramentos.png';
 const mossFloor = new Image();
 const mossRock = new Image();
 const cavePlants = new Image();
@@ -148,7 +153,8 @@ function onCrush(rock,dx,dy){
 }
 function mineralTile(context,p,loose,x,y,size){
   const row={B:0,S:1,G:2,R:3,gravel:4,obsidian:5}[p.ore],column=loose?3:(p.x+2*p.y)%3;
-  context.drawImage(mineralImage,column*128,row*128,128,128,x,y,size,size);
+  const art = !loose && outcrops.naturalWidth && current(state).theme !== 'vegetation' ? outcrops : mineralImage;
+  context.drawImage(art,column*128,row*128,128,128,x,y,size,size);
 }
 function mineralPiece(p,loose,scale=1,opacity=1){
   const hit=fractures.get(p),ms=hit?performance.now()-hit.started:Infinity;
@@ -253,7 +259,9 @@ function buildFloor() {
   const level = current(state);
   const vegetation = level.theme === 'vegetation';
   const terrain = base ? baseFloorImage : vegetation && mossFloor.naturalWidth ? mossFloor : floorImage;
-  if (base && terrain.naturalWidth) {
+  if (!base && !vegetation) {
+    paintSlate(ground, authoredChallenge.options.slateFloor ?? state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
+  } else if (base && terrain.naturalWidth) {
     ground.drawImage(terrain,sceneX,sceneY,sceneWidth,sceneHeight);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);

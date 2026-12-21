@@ -481,3 +481,5 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .placement-actions{display:grid;gap:8px;margin-top:10px}
 .placement-actions button,.module-auto{min-height:36px}
 .module-auto{background:none;color:inherit;font-size:12px}
+.collector-preview{gap:16px;color:var(--gold);font-size:22px}
+.apply-collector{width:100%;margin-top:12px}

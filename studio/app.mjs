@@ -1,30 +1,30 @@
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=494b035224a3';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c19b578888b8';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=494b035224a3';
-import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=494b035224a3';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=c19b578888b8';
+import {nativePreview,restoreV100Session,listV100Checkpoints,restoreV100Checkpoint} from './runtime-router.mjs?build=c19b578888b8';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=494b035224a3';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=c19b578888b8';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=494b035224a3';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=494b035224a3';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=494b035224a3';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=494b035224a3';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=c19b578888b8';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=c19b578888b8';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=c19b578888b8';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=c19b578888b8';
 import {defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=494b035224a3';
+import {createV100Embed} from './v100-embed.mjs?build=c19b578888b8';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=494b035224a3';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=494b035224a3';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=494b035224a3';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=494b035224a3';
-import {createServicePreviewController} from './service-preview.mjs?build=494b035224a3';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=494b035224a3';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=494b035224a3';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=494b035224a3';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=494b035224a3';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=494b035224a3';
+import {verifyWithLocalService} from './service-client.mjs?build=c19b578888b8';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=c19b578888b8';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=c19b578888b8';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=c19b578888b8';
+import {createServicePreviewController} from './service-preview.mjs?build=c19b578888b8';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=c19b578888b8';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=c19b578888b8';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=c19b578888b8';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=c19b578888b8';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=c19b578888b8';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -51,6 +51,7 @@ const browsingGroup=()=>paletteGroups.find(group=>groupTool(group)===tool);
 const placementGroup=()=>browsingGroup()??groupFor(placementChoice(tool)?.type);
 function componentLabel(node){
  if(node.type==='internal')return 'Portal '+node.props.letter+(node.props.cover?' · oculto':'');
+ if(node.type==='collector'&&node.props.cover)return 'Coletor · '+rockVariants.find(v=>(v.ore??v.material)===node.props.cover)?.label;
  if(node.type==='exit'&&node.props.cover)return 'Saída oculta · '+rockVariants.find(v=>(v.ore??v.material)===node.props.cover)?.label;
  if(node.type==='ore'){
   const metal=oreVariants.find(v=>v.ore===node.props.ore).label;
@@ -252,9 +253,9 @@ function exitArtwork(source,destination){
  return {final:true};
 }
 function putArt(cell,type,cargo,props={},source=doc.source,currentPhase=phaseId){cell.classList.toggle('placed-tool',type==='tool');const label=cell.getAttribute('aria-label')??'A1',options={asset:name=>'../assets/'+name,at:{x:label.charCodeAt(0)-65,y:parseInt(label.slice(1),10)-1}};Object.assign(options,props);if(type==='crate')options.cargo=cargo;if(type==='exit'){options.open=props.activation==='always'||(!props.activation&&!source.phases.find(p=>p.id===currentPhase)?.objectives.length&&currentPhase!==BASE_SELECTION);Object.assign(options,exitArtwork(source,props.destination??(currentPhase===BASE_SELECTION?{kind:'phase',phaseId:source.phases[0].id}:undefined)));}if(type==='entry'){const index=source.phases.findIndex(p=>p.id===currentPhase);options.number=index+1;options.open=true;}if(type==='internal')options.open=!source.phases.find(p=>p.id===currentPhase)?.components.some(c=>c.type==='internal'&&c.props.letter===props.letter&&c.props.cover);
- if((type==='internal'||type==='exit')&&options.cover){
+ if(['internal','exit','collector'].includes(type)&&options.cover){
   previewComponent(cell,'ore',{ore:options.cover,rock:true,at:options.at});
-  const mark=element('span',{'aria-hidden':'true'},type==='internal'?options.letter:options.final?'EXIT':String(options.number).padStart(2,'0'));
+  const mark=element('span',{'aria-hidden':'true'},type==='collector'?'C':type==='internal'?options.letter:options.final?'EXIT':String(options.number).padStart(2,'0'));
   mark.style.cssText='position:absolute;bottom:1px;right:1px;background:#11212b;color:#83edff;font:bold 11px monospace;padding:2px;border-radius:4px';
   if(cell.hasAttribute('data-cell'))cell.append(mark);
   return;
@@ -331,7 +332,8 @@ function placementNode(p){
  if(['charger','exit','internal','ore','fragile','wall'].includes(type))return;
  const existing=uniquePiece(type)&&p.components.find(c=>c.type===type);
  const pieces=settings().pieces;
- const original=existing?JSON.stringify(existing.props):null;
+ const joined=type==='collector'&&Boolean(p.environment?.requiresMagneticDelivery);
+ const original=existing?JSON.stringify([existing.props,joined]):null;
  if(!pieces.has(tool)||pieces.get(tool).original!==original){
   const props=structuredClone(existing?.props??defaultV100Props(type));
   if(type==='crate'){
@@ -340,7 +342,7 @@ function placementNode(p){
   }
   if(model)props.model=model;
   if(toolType)Object.assign(props,{tool:toolType,uses:toolType==='magnet'?1:5});
-  pieces.set(tool,{id:'@'+phaseId+':'+tool,type,props,preset:true,original});
+  pieces.set(tool,{id:'@'+phaseId+':'+tool,type,props,preset:true,original,joined});
  }
  const node=pieces.get(tool);
  node.at=existing?.at??{x:2,y:5};
@@ -386,7 +388,11 @@ function placementActions(container){
    const node=state.pieces.get(tool);
    if(node)uniformCrates.get(doc)?.delete(node.id);
    state.pieces.delete(tool);
-   if(node&&uniquePiece(node.type))placementNode(phase()).props=defaultV100Props(node.type);
+   if(node&&uniquePiece(node.type)){
+    const fresh=placementNode(phase());
+    fresh.props=defaultV100Props(node.type);
+    if(node.type==='collector')fresh.joined=false;
+   }
   }
   render();
  }));
@@ -491,8 +497,9 @@ function cellClick(x,y,event,plant){
  }
  const draft=placementNode(p);
  let preset;
- if(draft&&!['collector','hazard'].includes(type)){
+ if(draft&&type!=='hazard'&&(type!=='collector'||isV100(doc.source))){
   preset={type,props:{...draft.props},goalId:draft.goalId};
+  if(type==='collector')preset.joined=draft.joined;
   if(pipeTypes.includes(type)&&!draft.manualRotation)delete preset.props.turns;
  }
  const result=doc.execute({type:'place',phaseId,componentType:type,preset,
@@ -783,6 +790,47 @@ function internalPanel(container,p,node){
  if(other)container.append(button('Ir à outra ponta · '+String.fromCharCode(65+other.at.x)+(other.at.y+1),()=>{selectedId=other.id;tool='select';render();}));
  if(node.props.cover||other?.props.cover)container.append(element('p',{class:'help-card'},'As duas pontas ficam desligadas até a broca quebrar a última cobertura.'));
 }
+function collectorPanel(container,p,node){
+ const cover=node.props.cover,joined=node.preset?node.joined:Boolean(p.environment?.requiresMagneticDelivery);
+ const preview=element('div',{class:'charger-preview collector-preview','aria-hidden':'true'});
+ if(cover)preview.append(artwork('ore',{ore:cover,rock:true,at:node.at}),element('span',{},'→'));
+ preview.append(artwork('collector'));
+ container.append(preview);
+ const count=p.objectives.reduce((n,o)=>n+o.deliveryIds.length,0);
+ container.append(element('p',{class:'muted'},count===1?'1 entrega obrigatória na fase':count+' entregas obrigatórias na fase'));
+ if(!isV100(doc.source))return;
+ function change(nextCover,nextJoined){
+  if(!node.preset)return edit({type:'collector',phaseId,componentId:node.id,cover:nextCover,joined:nextJoined});
+  if(nextCover)node.props.cover=nextCover;
+  else delete node.props.cover;
+  node.joined=nextJoined;
+  renderProperties();pruneComponentPreviews();
+ }
+ field(container,'Funcionamento',select(joined?'joined':'standard',[
+  ['standard','Entrega padrão'],['joined','Caixas unidas']
+ ],value=>change(cover,value==='joined')));
+ if(joined)container.append(element('p',{class:'muted'},'A entrega exige pelo menos duas caixas unidas na mesma manobra.'));
+ field(container,'Rocha sobre o coletor',select(cover??'none',[
+  ['none','Nenhuma'],['gravel','Cascalho'],...oreVariants.map(v=>[v.ore,v.label])
+ ],value=>change(value==='none'?undefined:value,joined)));
+ if(cover){
+  const hasDrill=p.components.some(c=>c.type==='tool'&&c.props.tool==='drill'&&c.props.uses>0);
+  const hint=hasDrill?'Use a broca para liberar o coletor.':'Garanta que o jogador tenha uma broca antes de chegar ao coletor.';
+  container.append(element('p',{class:'help-card'},hint+' Ele suga a rocha inteira, sem gerar créditos nem contar uma entrega.'));
+ }
+ const existing=node.preset&&p.components.find(c=>c.type==='collector');
+ if(existing){
+  const {x,y}=existing.at;
+  container.append(button('Aplicar em '+String.fromCharCode(65+x)+(y+1),()=>{
+   const result=doc.execute({type:'collector',phaseId,componentId:existing.id,cover,joined});
+   if(result.ok){
+    settings().pieces.delete('collector');
+    selectedId=existing.id;selectedCell={x,y};tool='select';
+   }
+   applyEdit(result);
+  },{class:'primary apply-collector'}));
+ }
+}
 function renderProperties(){
  const container=$('properties'),actions=$('component-actions');
  container.replaceChildren();actions.replaceChildren();actions.hidden=true;
@@ -831,7 +879,7 @@ function renderProperties(){
   ])],id=>{selectedId=id||null;selectedCell=null;tool='select';render();}));
  }
  if(!node){field(container,'Nome da fase',input(p.name,name=>edit({type:'rename-phase',phaseId,name}),{maxlength:80}));if(isV100(doc.source)){field(container,'Tema da fase',select(p.environment?.theme??'classic',Object.entries(PHASE_THEMES),value=>edit({type:'theme',phaseId,value})));for(const [key,label]of [['dark','Fase escura'],['requiresMagneticDelivery','Entrega com carrinhos unidos']]){const row=element('label',{class:'property-switch-row'},label);row.append(propertySwitch('switch-'+key,label,Boolean(p.environment?.[key]),value=>edit({type:'environment',phaseId,key,value})));container.append(row);}}container.append(element('p',{class:'help-card'},'Selecione na grade para mover, configurar ou remover. Somente saídas automáticas acompanham a ordem das fases.'));container.append(element('p',{class:'details-id advanced-only'},'ID estável: '+p.id));return;}
- if(!['entry','exit','dock','charger','ore','wall','fragile'].includes(node.type)||!isV100(doc.source)&&['entry','exit','wall'].includes(node.type)){
+ if(!['entry','exit','dock','collector','charger','ore','wall','fragile'].includes(node.type)||!isV100(doc.source)&&['entry','exit','wall'].includes(node.type)){
   const preview=element('div',{class:'charger-preview','aria-hidden':'true'});
   preview.append(artwork(node.type,{...node.props,at:node.at,open:!node.props.cover}));
   container.append(preview);
@@ -875,7 +923,7 @@ function renderProperties(){
  }
  else if(node.type==='charger')chargerPanel(container,p,node);
  else if(node.type==='exit'&&!isV100(doc.source)){const destination=node.props.destination;container.append(element('p',{class:'help-card'},destination.kind==='complete'?'Última saída: conclui o desafio.':'Destino: '+(doc.source.phases.find(p=>p.id===destination.phaseId)?.name??'Próxima fase')));container.append(element('p',{class:'muted'},'Abre após cumprir todos os objetivos desta fase.'));
- }else if(node.type==='collector'){container.append(element('p',{class:'help-card'},p.objectives.reduce((n,o)=>n+o.deliveryIds.length,0)+' entrega(s) obrigatória(s). Selecione uma caixa ou uma rocha para configurar a entrega.'));}
+ }else if(node.type==='collector')collectorPanel(container,p,node);
  if(isV100(doc.source)){
   if(node.type==='internal')internalPanel(container,p,node);
   if(['entry','exit'].includes(node.type))portalPanel(container,p,node);
@@ -925,7 +973,7 @@ function renderProperties(){
   if(['shop','dock','hazard','fragile'].includes(node.type))container.append(element('p',{class:'help-card'},{shop:'Compra, instalação e reparo. Entrada exclusiva pelo lado escolhido acima.',dock:'Entre no H para voltar à Base. A Base guarda os quatro últimos destinos. Depois de ativar o H, empurre uma caixa para enviá-la à Base.',hazard:'Conduíte original: entrar custa ao menos dois LEDs.',fragile:'Rocha original removível com o perfurador.'}[node.type]));
  }
  if(placing){
-  if(!['collector','hazard'].includes(node.type))placementActions(container);
+  if(node.type!=='hazard'&&(node.type!=='collector'||isV100(doc.source)))placementActions(container);
   else container.append(button('Colocar no tabuleiro',()=>$('close-components').click(),{class:'mobile-components primary'}));
   return;
  }

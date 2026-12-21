@@ -146,8 +146,11 @@ export function commandV100Session(runtime,command,callbacks={}){
  if(rocks&&level.fragile?.length<rocks.length){
   for(const rock of rocks)if(rock.ore&&!level.fragile.includes(rock)){
    const deposit={...rock};
-   if(rock.ore==='gravel')(level.gravel??=[]).push(deposit);
-   else level.looseOre.push(deposit);
+   // The collector takes its own cover without awarding a delivery.
+   if(!world.sameCell(level.collector,rock)){
+    if(rock.ore==='gravel')(level.gravel??=[]).push(deposit);
+    else level.looseOre.push(deposit);
+   }
    callbacks.onCrush?.(deposit,rock.x-originX,rock.y-originY);
   }
  }

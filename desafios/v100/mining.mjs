@@ -96,3 +96,49 @@ export function discardEnergy(cart,level){
  delete cart.deliveryId;
  return unfinished?'Carga obrigatória descartada. Reinicie a fase para recuperá-la.':'Minério radioativo descartado.';
 }
+
+// Tile-local animation. Each shard pivots around its own centre, then falls
+// down the intake. Nothing is added to the playable floor.
+export function collectFragments(ctx,{sprite,rock,dx,dy},ms,ease,noise,pileColors){
+  const pulse=ease(ms,50,140)*(1-ease(ms,400,CRUSH-400));
+  ctx.save();
+  ctx.globalAlpha=pulse;
+  const light=ctx.createRadialGradient(0,0,.04,0,0,.47);
+  light.addColorStop(0,'#100a03');
+  light.addColorStop(.6,'#f79f323d');
+  light.addColorStop(.76,'#ffbc5077');
+  light.addColorStop(1,'#e37b0000');
+  ctx.fillStyle=light;
+  ctx.fillRect(-.48,-.48,.96,.96);
+  ctx.restore();
+  if(ms<75){
+    ctx.drawImage(sprite,-.555,-.555,1.11,1.11);
+    return;
+  }
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6+.21,x=Math.cos(a),y=Math.sin(a);
+    const start=75+42*(1+x*dx+y*dy)+noise(i)*45;
+    const t=ease(ms,start,330+noise(i+24)*80);
+    if(t===1)continue;
+    const spread=Math.sin(t*Math.PI),fall=t*t;
+    ctx.save();
+    ctx.rotate(.88*fall);
+    const radius=.23*(1-t)+.085*spread;
+    ctx.translate(radius*x,radius*y-.048*spread);
+    ctx.rotate((noise(20+i)-.5)*t*2);
+    ctx.scale(1-t,1-t);
+    ctx.translate(-.23*x,-.23*y);
+    ctx.beginPath();ctx.moveTo(0,0);
+    for(const edge of [a-.263,a+.263])ctx.lineTo(Math.cos(edge),Math.sin(edge));
+    ctx.closePath();ctx.clip();
+    ctx.drawImage(sprite,-.555,-.555,1.11,1.11);
+    ctx.restore();
+  }
+  const colors=pileColors[rock.ore]??earth;
+  for(let i=0;i<22;i++){
+    const t=ease(ms,100+noise(i+84)*125,300+noise(i+42)*100);
+    if(!t||t===1)continue;
+    const a=i*2.4+1.55*t,r=(.25+.19*noise(i+68))*(1-t*t);
+    fleck(ctx,Math.cos(a)*r,Math.sin(a)*r,.026*Math.sin(Math.PI*t),a+t*3,colors[i%3]);
+  }
+}

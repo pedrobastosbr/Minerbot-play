@@ -1,4 +1,4 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=494b035224a3';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c19b578888b8';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -103,10 +103,22 @@ export function configureCrate(node,cmd,profile,clearDelivery){
  }
 }
 
+function configureCollector(phase,node,cover,joined){
+ if(node?.type!=='collector'||(cover!==undefined&&!['gravel',...minerals].includes(cover))||typeof joined!=='boolean')
+  return fail('Configuração do coletor inválida.');
+ if(cover)node.props.cover=cover;
+ else delete node.props.cover;
+ if(joined!==Boolean(phase.environment?.requiresMagneticDelivery)){
+  phase.environment??={dark:false};
+  phase.environment.requiresMagneticDelivery=joined;
+ }
+}
+
 // A preset carries appearance and behavior only. Identity and delivery links
 // belong to the new piece and are allocated inside the placement transaction.
 function applyPreset(source,phase,node,preset){
  const {type,props}=node;
+ if(type==='collector'&&preset.type===type&&preset.props)return configureCollector(phase,node,preset.props.cover,preset.joined);
  const fields=pipeTypes.includes(type)?['turns','power','interval']:
   VEGETATION_TYPES.includes(type)?['layer']:{
    entry:['module','facing'],dock:['module'],shop:['facing'],
@@ -273,6 +285,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(node.props.cargo)unlink(p,node.props.cargo.deliveryId);
    if(node.type==='ore')unlink(p,node.props.deliveryId);
    p.components=p.components.filter(c=>c!==node&&!(node.type==='internal'&&c.type==='internal'&&c.props.letter===node.props.letter));
+  }else if(cmd.type==='collector'){
+   if(next.profile!==V100_PROFILE)return fail('Componente indisponível.');
+   const error=configureCollector(p,node,cmd.cover,cmd.joined);
+   if(error)return error;
   }else if(cmd.type==='portal'){
    if(next.profile!==V100_PROFILE||!['entry','exit','dock'].includes(node?.type))return fail('Selecione um portal.');
    if(!['module','destination','activation','cover','selected'].includes(cmd.key))return fail('Propriedade de portal inválida.');

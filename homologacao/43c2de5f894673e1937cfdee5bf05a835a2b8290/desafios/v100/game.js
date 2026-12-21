@@ -1,7 +1,7 @@
 import {drawPairs} from '../../internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from '../v1/charger.mjs';
-import {CRUSH,crush,gravelTexture} from './mining.mjs';
+import {CRUSH,crush,collectFragments,gravelTexture} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
@@ -142,7 +142,10 @@ function onCrush(rock,dx,dy){
   sprite.width=sprite.height=128;
   mineralTile(sprite.getContext('2d'),rock,false,0,0,128);
   const started=performance.now();
-  fractures.set(rock,{rock,dx,dy,sprite,started});
+  const collector=current(state).collector;
+  const intoCollector=sameCell(collector,rock);
+  if(intoCollector&&reduceMotion.matches)return;
+  fractures.set(intoCollector?collector:rock,{rock,dx,dy,sprite,started});
   fractureUntil=started+CRUSH;
 }
 function mineralTile(context,p,loose,x,y,size){
@@ -1368,12 +1371,22 @@ function drawEnvironment(time,rockAt){
     if(state.mine===1&&state.floor===0)drawReserveBerths();
     drawWorkshop(level.shop);
   }
+  if(level.collector&&!level.walls.some(w=>sameCell(w,level.collector))){
+    const pad=level.collector,hit=fractures.get(pad);
+    drawStation(pad,1,'#e9ba61');
+    if(hit&&time-hit.started<CRUSH){
+      ctx.save();
+      ctx.translate(boardX(pad.x)+tile*.5,boardY(pad.y)+tile*.5);
+      ctx.scale(tile,tile);
+      collectFragments(ctx,hit,time-hit.started,liftEase,transportNoise,pileColors);
+      ctx.restore();
+    }else if(hit)fractures.delete(pad);
+  }
   for(const deposit of level.looseOre??[])drawOrePile(deposit);
   for(const {deposit,started} of pickups.values()){
     const gathered=liftEase(time-started,PICKUP.gather,PICKUP.filled-PICKUP.gather);
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
-  if (level.collector) drawStation(level.collector, 1, '#e9ba61');
   if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
   for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
   if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
@@ -2330,8 +2343,12 @@ function frame(time) {
       openWorkshop();
     }
   }else{
-    visual.x += (state.x - visual.x) * ease;
-    visual.y += (state.y - visual.y) * ease;
+    // Let the drill clear the opening before the robot rolls over it.
+    const pad=current(state).collector;
+    const hit=sameCell(pad,state)&&fractures.get(pad);
+    const approach=hit?ease*liftEase(time-hit.started,390,170):ease;
+    visual.x += (state.x - visual.x) * approach;
+    visual.y += (state.y - visual.y) * approach;
     if(Math.abs(state.x-visual.x)<.001)visual.x=state.x;
     if(Math.abs(state.y-visual.y)<.001)visual.y=state.y;
   }

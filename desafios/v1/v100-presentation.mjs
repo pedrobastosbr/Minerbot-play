@@ -53,7 +53,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
   const img=new win.Image();
   if(component){
    if(name==='mc07-v1.png'&&component!=='crate')return img;
-   if((name==='mb-family-v6-compact.png'&&!['tool','wreck'].includes(component))||name==='mine-floor-v2-compact.png'||name==='base-industrial.png')return img;
+   if((name==='mb-family-v6-compact.png'&&!['tool','wreck'].includes(component))||name==='ardosia.png'||name==='base-industrial.png')return img;
    if(name==='stations-v2-compact.png'&&!['entry','exit'].includes(component))return img;
    if(name==='energia-dupla.png'&&component!=='charger')return img;
   }
@@ -64,7 +64,7 @@ export function createV100Presenter(board,{asset,onBusy=()=>{},completionTitle=(
  const homeArt=component==='dock'&&load('checkpoint-base.png');
  const homeStencil=component==='dock'&&load('checkpoint-stencil.png');
  const hazardImage=load('electric-conduit-v1.png'),wreckImage=load('minerbot-wreck-v1.png'),workshopImage=load('workshop-garage-v2.png'),networkDockImage=load('network-dock-v1.png');
- const floorImage=load('mine-floor-v2-compact.png'),baseFloorImage=load('base-industrial.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('mc07-v1.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),chargerAtlas=load('energia-dupla.png');
+ const floorImage=load('ardosia.png'),baseFloorImage=load('base-industrial.png'),image=load('mb-family-v6-compact.png'),stationImage=load('stations-v1-compact.png',()=>{stationReady=true;}),lampStationImage=load('stations-v2-compact.png',makeLampGlass),crateImage=load('mc07-v1.png',()=>{crateReady=true;}),rockImage=load(component==='fragile'?'fragile-rock-v1.png':component==='wall'&&componentOptions.mossy?'moss-rock.png':'deep-rock-v1.png'),chargerAtlas=load('energia-dupla.png');
  const current=s=>s.floors[s.floor];
 function drawStationStones(ground, station, stones) {
   for (const [dx, dy, size] of stones) {
@@ -737,7 +737,9 @@ function drawReserveBerths(){
   const base=Boolean(state.floors[state.floor].studioBase),art=base?baseFloorImage:floorImage;
   ctx.fillStyle=base?'#3f3c36':'#38312b';ctx.fillRect(0,0,width,height);
   if(art.naturalWidth){if(base)ctx.drawImage(art,0,0,width,height);else{const scale=Math.max(width/art.width,height/art.height),w=art.width*scale,h=art.height*scale;ctx.drawImage(art,(width-w)/2,(height-h)/2,w,h);}}
-  const light=ctx.createRadialGradient(width*.44,height*.36,0,width*.5,height*.5,Math.max(width,height)*.7);light.addColorStop(0,base?'#15131404':'#15131418');light.addColorStop(1,base?'#14151636':'#1415168c');ctx.fillStyle=light;ctx.fillRect(0,0,width,height);
+  if(base){
+    const light=ctx.createRadialGradient(width*.44,height*.36,0,width*.5,height*.5,Math.max(width,height)*.7);light.addColorStop(0,'#15131404');light.addColorStop(1,'#14151636');ctx.fillStyle=light;ctx.fillRect(0,0,width,height);
+  }
  }
  function environment(time){const level=state.floors[state.floor];
   if(level.collector)drawStation(level.collector,1,'#e9ba61');

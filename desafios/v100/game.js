@@ -1,7 +1,7 @@
 import {drawPairs} from '../../internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from '../v1/charger.mjs';
-import {CRUSH,crush,collectFragments,gravelTexture} from './mining.mjs';
+import {CRUSH,crush,collectFragments} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
 import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
@@ -33,7 +33,7 @@ mossRock.src = 'assets/moss-rock.png';
 cavePlants.src = 'assets/cave-plants.png';
 let floorReady = false;
 floorImage.onload = () => {floorReady = true;invalidateFloor();};
-floorImage.src = 'assets/mine-floor-v2-compact.png';
+floorImage.src = 'assets/ardosia.png';
 const baseFloorImage = new Image();
 baseFloorImage.onload = () => invalidateFloor();
 baseFloorImage.src = 'assets/base-industrial.png';
@@ -125,15 +125,13 @@ lampStationImage.src='assets/stations-v2-compact.png';
 const rockImage = new Image();
 rockImage.onload = () => invalidateFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
-const energyImage=new Image(),limaImage=new Image();
-energyImage.onload=limaImage.onload=()=>renderClock.invalidate();
+const energyImage=new Image();
+energyImage.onload=()=>renderClock.invalidate();
 energyImage.src='assets/energia-dupla.png';
-limaImage.src='assets/radioativo-lima.png';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const mineralImage=new Image();
-let gravelDust;
-mineralImage.onload=()=>{gravelDust=gravelTexture(mineralImage);renderClock.invalidate();};
-mineralImage.src='assets/minerais-128.png';
+mineralImage.onload=()=>renderClock.invalidate();
+mineralImage.src='assets/minerais-128.png?v=5';
 const fractures=new WeakMap();
 let fractureUntil=-Infinity;
 function onCrush(rock,dx,dy){
@@ -150,10 +148,6 @@ function onCrush(rock,dx,dy){
 }
 function mineralTile(context,p,loose,x,y,size){
   const row={B:0,S:1,G:2,R:3,gravel:4,obsidian:5}[p.ore],column=loose?3:(p.x+2*p.y)%3;
-  if(p.ore==='R'&&limaImage.naturalWidth){
-    context.drawImage(limaImage,column*192,0,192,192,x,y,size,size);
-    return;
-  }
   context.drawImage(mineralImage,column*128,row*128,128,128,x,y,size,size);
 }
 function mineralPiece(p,loose,scale=1,opacity=1){
@@ -169,22 +163,8 @@ function mineralPiece(p,loose,scale=1,opacity=1){
     ctx.scale(.45,.45);
   }
   ctx.globalAlpha=opacity*amount;
-  ctx.shadowColor='#080401e0';ctx.shadowOffsetY=tile*.047;ctx.shadowBlur=tile*.055;
-  if(loose&&p.ore==='gravel'){
-    ctx.shadowColor='transparent';
-    ctx.rotate(-.43);ctx.scale(1,.66);
-    ctx.drawImage(gravelDust,-size/2,-size/2,size,size);
-  }else mineralTile(ctx,p,loose,-size/2,-size/2,size);
-  if(p.ore==='R'&&limaImage.naturalWidth){
-    const width=size*512/(loose?458:386);
-    const power=reduceMotion.matches?1:1+.18*Math.sin(performance.now()*.0018);
-    ctx.shadowColor='transparent';
-    ctx.globalCompositeOperation='screen';
-    for(let i=0;i<power;i++){
-      ctx.globalAlpha=opacity*amount*Math.min(1,power-i);
-      ctx.drawImage(limaImage,(loose?3:(p.x+2*p.y)%3)*192,192,192,192,-width/2,-width/2,width,width);
-    }
-  }
+  ctx.shadowColor='#08040166';ctx.shadowOffsetY=tile*.025;ctx.shadowBlur=tile*.043;
+  mineralTile(ctx,p,loose,-size/2,-size/2,size);
   ctx.restore();
   if(ms<CRUSH){
     ctx.scale(tile,tile);
@@ -282,11 +262,14 @@ function buildFloor() {
     ground.drawImage(terrain, sceneX+(sceneWidth-artWidth)/2, sceneY+(sceneHeight-artHeight)/2, artWidth, artHeight);
   }
 
-  const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
-  light.addColorStop(0, base?'#15131404':'#15131418');
-  light.addColorStop(1, base?'#14151636':'#1415168c');
-  ground.fillStyle = light;
-  ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  // A ardósia já inclui a iluminação do Blender.
+  if (terrain !== floorImage) {
+    const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
+    light.addColorStop(0, base?'#15131404':'#15131418');
+    light.addColorStop(1, base?'#14151636':'#1415168c');
+    ground.fillStyle = light;
+    ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  }
 
   drawPlants(ground,level,false);
   if(base)drawBaseArchitecture(ground,level);

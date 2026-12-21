@@ -212,7 +212,7 @@ originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
 const burntWreck = new Image();
 const scenery = new Map([
-  [floorImage, 'assets/mine-floor-v2-compact.png'],
+  [floorImage, 'assets/ardosia.png'],
   [baseFloorImage, 'assets/base-industrial.png'],
   [crushedWreck, 'assets/wreck-crushed.png'],
   [burntWreck, 'assets/wreck-burnt.png'],
@@ -330,11 +330,14 @@ function buildFloor() {
     ground.drawImage(terrain, sceneX+(sceneWidth-artWidth)/2, sceneY+(sceneHeight-artHeight)/2, artWidth, artHeight);
   }
 
-  const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
-  light.addColorStop(0, base?'#15131404':'#15131418');
-  light.addColorStop(1, base?'#14151636':'#1415168c');
-  ground.fillStyle = light;
-  ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  // A ardósia já inclui a iluminação do Blender.
+  if (terrain !== floorImage) {
+    const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
+    light.addColorStop(0, base?'#15131404':'#15131418');
+    light.addColorStop(1, base?'#14151636':'#1415168c');
+    ground.fillStyle = light;
+    ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  }
 
   const level = current(state);
   if (nature && cavePlants.naturalWidth) {

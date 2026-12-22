@@ -1,4 +1,4 @@
-export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pipeElbow) {
+export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pipeElbow,framed=false) {
   const charger=level.charger;
   const collector=level.collector;
   const shop=level.shop;
@@ -72,12 +72,16 @@ export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pip
     ground.lineWidth=.042;
     ground.stroke();
   }
-  conduit([[.69,charger.y+1.9],[.69,charger.y-.35],[.45,charger.y-.62],[.45,first.y+.46],[first.x-.12,first.y+.46]]);
+  // On the inset desktop grid, route the long runs outside the walking lanes.
+  const left=framed?-.15:.45, right=framed?6.15:5.53, top=framed?-.15:.48;
+  const feed=framed?left:.69;
+  conduit([[feed,charger.y+1.9],[feed,charger.y-.35],[left,charger.y-.62],[left,first.y+.46],[first.x-.12,first.y+.46]]);
   for(const pad of returns.slice(1)){
-    conduit([[.45,pad.y+.46],[pad.x-.12,pad.y+.46]]);
+    conduit([[left,pad.y+.46],[pad.x-.12,pad.y+.46]]);
   }
-  conduit([[shop.x+1.12,shop.y+.52],[5.53,shop.y+.52],[5.53,collector.y+.53],[collector.x+1.16,collector.y+.53]]);
-  conduit([[exit.x+.56,exit.y-.22],[exit.x+.56,.48],[5.45,.48],[5.45,collector.y+.1]]);
+  conduit([[shop.x+1.12,shop.y+.52],[right,shop.y+.52],[right,collector.y+.53],[collector.x+1.16,collector.y+.53]]);
+  const upperRight=framed?right:5.45;
+  conduit([[exit.x+.56,exit.y-.22],[exit.x+.56,top],[upperRight,top],[upperRight,collector.y+.1]]);
 
   // Worn guidance marks frame the entrances and the ore handling lane.
   ground.strokeStyle='#d5a451a0';

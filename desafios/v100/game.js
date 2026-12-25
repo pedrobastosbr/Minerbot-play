@@ -73,7 +73,9 @@ function updateBattery() {
   count.classList.toggle('on-reserve',level.onReserve);
   document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
 }
+const training=authoredChallenge.training;
 let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
+training?.prepare(state);
 document.title=authoredChallenge.source.title+' · Minerbot v100';
 let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
 let landscape = false;
@@ -412,7 +414,10 @@ function refresh(message){
   }
   updateLabel();updateBattery();
   saveAuthoringProgress();
-  if(state.completed&&!transition&&!authoredChallenge.options.preview)showChallengeCompletion();
+  if(state.completed&&!transition&&!authoredChallenge.options.preview){
+    if(training)training.finish();
+    else showChallengeCompletion();
+  }
   else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
@@ -523,6 +528,7 @@ function move(dx,dy){
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
+  if(training && sameCell(destination,current(state).up))return;
   const changingRoom = homeTarget(state,destination)!==null || current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'){
     // A blocked attempt keeps the session alive; cancel only after moving off.
@@ -828,7 +834,12 @@ function openRobotInventory(){
  if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
-document.querySelector('#open-inventory-mobile').addEventListener('click',openRobotInventory);
+const inventoryButton=document.querySelector('#open-inventory-mobile');
+inventoryButton.addEventListener('click',openRobotInventory);
+// A tap immediately after a swipe can lack a synthetic click on mobile.
+if(training)inventoryButton.addEventListener('pointerup',event=>{
+ if(event.isPrimary&&event.pointerType==='touch')openRobotInventory();
+});
 function openWorkshop(brokenTool,inventoryOnly=false){
  if(phaseDialog.open||overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
@@ -1126,6 +1137,7 @@ function showGameOver(){
   document.querySelector('#restart').focus({preventScroll:true});
 }
 function restart(){
+  if(training)return training.retry();
   transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
   state=restartAuthoringOperation();overDialog.close();syncVisuals();invalidateFloor();
@@ -2319,6 +2331,7 @@ function renderLoop(time){
   frameRequest=null;
   if(document.hidden||authoringPaused)return;
   updateTimedSystems();
+  if(training&&ready&&!transition&&!state.over&&!state.completed&&!orientationBlocked)training.update(state);
   const phone=phonePortrait();
   if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
@@ -2526,10 +2539,11 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':state.completed&&!gameOverOverlay.hidden?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':state.completed&&(!gameOverOverlay.hidden||training?.finished())?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='completed'){
+    if(training)return training.navigate(input);
     if(input.cancel)completionMenu.click();
     else if(input.restart)restart();
     else if(input.confirm)(document.activeElement===completionMenu?completionMenu:completionRestart).click();
@@ -2650,6 +2664,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSoun
 window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
 window.addEventListener('pageshow',startRenderLoop);
 window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
+training?.mount(state,challenge=>{
+  Object.assign(authoredChallenge,challenge);
+  state=initializeV100Game(challenge.source,challenge.options);
+  training.prepare(state);
+  Object.assign(tracks,makeDrive());
+  transition=null;
+  gameOverStarted=null;
+  gameOverOverlay.hidden=true;
+  overDialog.close();
+  pointer=null;
+  workshop.close();
+  syncVisuals();
+  invalidateFloor();
+  refresh();
+});
 resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();
 
 

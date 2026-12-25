@@ -65,7 +65,7 @@
 @media (hover:hover){
   .classic:hover,.studio-card:hover,.tutorial-card:hover{border-color:var(--gold)}
 }
-.tutorial-card{cursor:default}
+.tutorial-card{text-decoration:none;color:inherit}
 :is(.studio-card:focus-visible,.classic:has(#classic-play:focus-visible)){
   outline:2px solid var(--gold);outline-offset:4px;
 }

@@ -194,6 +194,9 @@ let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let ready = false;
 
+function desktopBase() {
+  return state.mine===1 && state.floor===0 && !phonePortrait();
+}
 function resize() {
   const phone=phonePortrait();
   const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
@@ -213,23 +216,27 @@ function resize() {
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
   // Turn the view in landscape while keeping the mine and its square cells intact.
-  tile = Math.min(stageWidth / columns, stageHeight / rows);
+  const sceneTile = Math.min(stageWidth / columns, stageHeight / rows);
+  // Match the classic Base: leave 11% of the artwork on each side.
+  const framed = desktopBase();
+  arena.toggleAttribute('data-framed',framed);
+  tile = framed ? sceneTile * .78 : sceneTile;
   cellWidth = cellHeight = tile;
   width = tile * COLS;
   height = tile * ROWS;
   arena.toggleAttribute('data-landscape', landscape);
   arena.style.width = `${tile * columns}px`;
   arena.style.height = `${tile * rows}px`;
-  // The board remains the same size; its single canvas covers the entire viewport.
+  // Keep input relative to the grid while the canvas extends past its edges.
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-  sceneX=phone?view.left-board.left:0;
-  sceneY=phone?view.top-board.top:0;
-  sceneWidth=phone?view.width:width;
-  sceneHeight=phone?view.height:height;
+  sceneWidth=phone?view.width:sceneTile*COLS;
+  sceneHeight=phone?view.height:sceneTile*ROWS;
+  sceneX=phone?view.left-board.left:(width-sceneWidth)/2;
+  sceneY=phone?view.top-board.top:(height-sceneHeight)/2;
   canvas.style.width = `${sceneWidth}px`;
   canvas.style.height = `${sceneHeight}px`;
-  canvas.style.left = phone?`${sceneX}px`:'';
-  canvas.style.top = phone?`${sceneY}px`:'';
+  canvas.style.left = phone||framed?`${sceneX}px`:'';
+  canvas.style.top = phone||framed?`${sceneY}px`:'';
 
   pointer = null;
   const dpr=renderPixelRatio(window.devicePixelRatio,phone);
@@ -252,6 +259,8 @@ function invalidateFloor() {
   renderClock.invalidate();
 }
 function buildFloor() {
+  // Recalculate the grid on both sides of a Base transition.
+  if (arena.hasAttribute('data-framed') !== desktopBase()) resize();
   floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
   if(floorSurface.width!==canvas.width)floorSurface.width=canvas.width;
@@ -287,7 +296,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
+  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow,desktopBase());
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);

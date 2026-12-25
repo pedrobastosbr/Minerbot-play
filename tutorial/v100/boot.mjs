@@ -113,7 +113,7 @@ export async function loadV100Challenge(){
       <dialog id="diploma" aria-labelledby="congrats"><img src="assets/minerbot-icon.png" alt="" width="68">
         <h2 id="congrats">Treinamento concluído!</h2>
         <p>Você entregou o ouro e atravessou o último portal. Explore a Missão Clássica e conheça a comunidade.</p>
-        <a href="${document.body.dataset.classic||'classico/'}">Jogar Missão Clássica →</a><button>Repetir tutorial</button><a href="${home}">Voltar ao início</a></dialog>`);
+        <a href="${document.body.dataset.classic||'classico/v100/'}">Jogar Missão Clássica →</a><button>Repetir tutorial</button><a href="${home}">Voltar ao início</a></dialog>`);
     $('resume').onclick=()=>{$('guide').hidden=true;$('board').focus({preventScroll:true});};
     $('help').onclick=show;
     $('retry').onclick=()=>start(n);

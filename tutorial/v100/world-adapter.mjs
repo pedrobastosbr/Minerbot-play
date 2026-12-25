@@ -1,6 +1,6 @@
 import {compileV100Campaign} from './authoring.mjs';
 import * as original from './runtime/world.mjs?v=phase-portals';
-import {stationClock,createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=phase-portals';
+import {lastV100Command,stationClock,createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=phase-portals';
 export * from './runtime/world.mjs?v=phase-portals';
 let runtime=null,source=null,options=null,nonce='',lastNotice=0;
 let timing=null,timingKey=null;
@@ -21,7 +21,7 @@ function startPhaseTest(){
  if(options.mode==='phase-sequence'&&options.startFloor>1&&!runtime.commandCount)
   commandV100Session(runtime,{type:'inspectFloor',args:[options.startFloor]});
 }
-export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;startPhaseTest();loadTiming();pauseV100Session(runtime,false);return mutableV100State(runtime);}
+export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;startPhaseTest();loadTiming();options.classic?.initialize(mutableV100State(runtime),runtime);pauseV100Session(runtime,false);return mutableV100State(runtime);}
 export function newGame(){const result=compileV100Campaign(source);if(!result.ok)throw Error('Desafio inválido.');return result.state;}
 export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;startPhaseTest();timing=null;saveTiming();if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
 export function saveAuthoringProgress(force=false){if(runtime&&!options.preview&&!options.practice){saveV100Progress(localStorage,runtime);notifyAuthoring(force);}}
@@ -38,8 +38,11 @@ export function setAuthoringPaused(paused){if(runtime)pauseV100Session(runtime,p
 function apply(type,args,callbacks){
  if(!runtime)return '';
  const state=mutableV100State(runtime),{floor,over}=state;
- const firstCommand=runtime.commandCount===0,now=Date.now();
+ const blocked=options.classic?.before(state,type,args);
+ if(blocked)return blocked;
+ const count=runtime.commandCount,firstCommand=count===0,now=Date.now();
  const result=commandV100Session(runtime,{type,args,...(type==='step'?{autoDrill:true,...(callbacks?.pipeOff?{pipeOff:true}:{})}:{})},{...callbacks,blockLoadedOre:true});
+ if(result.ok&&runtime.commandCount>count)options.classic?.after(state,floor,lastV100Command(runtime));
  if(result.ok&&firstCommand&&runtime.commandCount){timing={start:now,end:null};saveTiming();}
  if(result.ok&&state.completed&&timing?.end===null){timing.end=now;saveTiming();}
  saveAuthoringProgress(floor!==state.floor||over!==state.over);
@@ -65,5 +68,7 @@ export const swapTools=(s,fromGroup,fromIndex,toGroup,toIndex,callbacks)=>apply(
 export const repairTool=(s,group,index)=>apply('repairTool',[group,index]);
 export const useTool=(s,slot,callbacks)=>apply('useTool',[slot],callbacks);
 export const dropTool=(s,group,index,dx,dy)=>apply('dropTool',[group,index,dx,dy]);
-export const restartFloor=(s,callbacks)=>apply('restartFloor',[],callbacks);
+export const restartFloor=(s,callbacks)=>options.classic?options.classic.retry(s):apply('restartFloor',[],callbacks);
 export const inspectFloor=(s,destination,callbacks)=>apply('inspectFloor',[destination],callbacks);
+
+export const returnPortal=s=>options?.classic?null:original.returnPortal(s);

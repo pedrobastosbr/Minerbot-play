@@ -7,7 +7,7 @@ let checked;
 function capture() {
   const entries=inventory(window.localStorage);
   const drafts=entries.filter(([k])=>k.startsWith('minerbot-studio:draft:')).length;
-  const classic=entries.some(([k])=>k==='minerbot-operation-v1');
+  const classic=entries.some(([k])=>k==='minerbot-operation-v1'||k==='minerbot-classic-v2');
   summary.textContent=entries.length?
     'Neste navegador · '+(classic?'Clássica salva':'Sem clássica')+' · Rascunhos: '+drafts+' · Total de registros: '+entries.length:
     'Nenhum progresso encontrado. Abra esta página no navegador em que jogou.';

@@ -1,6 +1,18 @@
 import {communityRequest,readPlayed,hasCommunitySave,missionURL,orderCommunityMissions} from './community-client.mjs?v=community-list-1';
 const $=id=>document.getElementById(id),base=new URL('./',location.href),node=(tag,text,className)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(className)e.className=className;return e;};
-try{const saved=JSON.parse(localStorage.getItem('minerbot-operation-v1')??'null');if(saved?.version===4&&saved.state){$('classic-play').textContent='Continuar missão clássica →';$('classic-save').textContent='Sua expedição está salva. Continue de onde parou.';}}catch{}
+try{
+ const saved=JSON.parse(localStorage.getItem('minerbot-classic-v2')??'null');
+ if(saved?.revision===2){
+  $('classic-play').textContent=saved.floor===51?'Missão concluída →':'Continuar na fase '+String(saved.floor).padStart(2,'0')+' →';
+ }
+ const previous=JSON.parse(localStorage.getItem('minerbot-operation-v1')??'null');
+ if(previous?.version===4&&previous.state){
+  const link=node('a','Continuar a versão anterior');
+  link.href='classico/';
+  link.style.cssText='position:relative;color:inherit;display:block;margin-top:8px';
+  $('classic-save').append(link);
+ }
+}catch{}
 // Miniaturas estáticas com a arte do Studio. A API fornece tipo e posição.
 const tiles=['entry','exit','collector','crate','wall','charger','hazard','wreck','shop','dock','ore','fragile','tool','pipe','elbow','tee','cross','rupture','fern','sprout','ivy','moss'];
 function cover(preview){

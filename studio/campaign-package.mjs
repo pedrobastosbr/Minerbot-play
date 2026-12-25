@@ -1,5 +1,5 @@
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c86d3f360753';
-import {createStudioDocument,saveStudioDocument} from './model.mjs?build=c86d3f360753';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=43c0fdb72613';
+import {createStudioDocument,saveStudioDocument} from './model.mjs?build=43c0fdb72613';
 export const MAX_PACKAGE_BYTES=6*1024*1024;
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const ARCHIVE='minerbot-studio:package:v1:',ORIGIN='minerbot-studio:package-origin:v1:';

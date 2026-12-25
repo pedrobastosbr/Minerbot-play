@@ -1,4 +1,4 @@
-const singleton = new Set(['minerbot-operation-v1','minerbot-muted','minerbot-community:author:v1',
+const singleton = new Set(['minerbot-classic-v2','minerbot-operation-v1','minerbot-muted','minerbot-community:author:v1',
   'minerbot-community:played:v1','minerbot-studio:active:v1']);
 const studio = /^minerbot-studio:(draft|trash|view|card|package-origin|proof):v1:([a-z][a-z0-9-]{0,63})(:([^:]+))?$/;
 const archive = /^minerbot-studio:package:v1:[a-f0-9]{64}$/;

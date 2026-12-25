@@ -75,6 +75,7 @@ function updateBattery() {
   document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
 }
 const training=authoredChallenge.training;
+const classic=authoredChallenge.options.classic;
 let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
 training?.prepare(state);
 document.title=authoredChallenge.source.title+' · Minerbot v100';
@@ -416,6 +417,8 @@ function showBoardHint(message){
   boardHintTimer=setTimeout(()=>{hint.hidden=true;},4200);
 }
 function refresh(message){
+  const tip=classic?.update?.(state);
+  if(tip)showBoardHint(tip);
   if(message){
     status.textContent=message;
     if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
@@ -470,9 +473,9 @@ function updateTransition(time) {
     refresh(message);
     if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
-    }else if(state.mine===1&&state.floor===9&&before.floor===8){
+    }else if(!classic&&state.mine===1&&state.floor===9&&before.floor===8){
       showBoardHint('Encaixe quadrado à venda na oficina, ao lado do portal H.');
-    }else if(state.mine===1&&state.floor===10&&before.floor===9){
+    }else if(!classic&&state.mine===1&&state.floor===10&&before.floor===9){
       showBoardHint('Use o encaixe quadrado para puxar a caixa para fora da borda.');
     }
     return null;
@@ -581,7 +584,7 @@ function move(dx,dy){
       openWorkshop(brokenTool);
       refresh(message);
     }
-    beginTransition(before, state, message, destination);
+    beginTransition(before, state, classic?current(state).name:message, destination);
     return;
   }
   if(energyTransfer?.kind==='station'&&(state.x!==x||state.y!==y)){
@@ -639,7 +642,7 @@ function move(dx,dy){
   }
   if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
+    if(/^(Envie a caixa|Esta caixa fica|Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
@@ -843,7 +846,7 @@ function openRobotInventory(){
 const inventoryButton=document.querySelector('#open-inventory-mobile');
 inventoryButton.addEventListener('click',openRobotInventory);
 // A tap immediately after a swipe can lack a synthetic click on mobile.
-if(training)inventoryButton.addEventListener('pointerup',event=>{
+if(training||classic)inventoryButton.addEventListener('pointerup',event=>{
  if(event.isPrimary&&event.pointerType==='touch')openRobotInventory();
 });
 function openWorkshop(brokenTool,inventoryOnly=false){
@@ -1142,7 +1145,22 @@ function showGameOver(){
   playSound('powerDown');
   document.querySelector('#restart').focus({preventScroll:true});
 }
+function resetClassic(home,slot){
+  if(workshop.open||transition||cargoTransits.length||workshopArrival)return;
+  pointer=null;energyTransfer=null;gameOverStarted=null;gameOverOverlay.hidden=true;
+  if(home){
+    if(interactionBusy())return;
+    const before=structuredClone(state);
+    if(!classic.home(state,slot))return showBoardHint('Solte a carga e confira a bateria.');
+    beginTransition(before,state,current(state).name,HOME_PADS[slot]??current(before).dock);
+    return;
+  }
+  classic.retry(state);
+  overDialog.close();phaseDialog.close();Object.assign(tracks,makeDrive());
+  syncVisuals();invalidateFloor();refresh();canvas.focus({preventScroll:true});playSound('liftReady');
+}
 function restart(){
+  if(classic)return resetClassic(false);
   if(training)return training.retry();
   transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
@@ -1234,6 +1252,7 @@ function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
   if (hasLift(state)) drawHomePads(time);
+  else if(level.checkpoints) drawHomePads(time);
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)){
     const back=returnPortal(state);
@@ -1242,14 +1261,14 @@ function drawEnvironment(time,rockAt){
   if(level.portals){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
-      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':portal.target+1);
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':classic?portal.target:portal.target+1);
     }
   }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
-    drawHatch(level.down,false,progress);
+    drawHatch(level.down,false,progress,classic?state.floor+1:undefined);
   }
   if(level.shop){
-    if(state.mine===1&&state.floor===0)drawReserveBerths();
+    if(state.mine===1&&state.floor===0&&!classic)drawReserveBerths();
     drawWorkshop(level.shop);
   }
   if(level.collector&&!level.walls.some(w=>sameCell(w,level.collector))){
@@ -1560,11 +1579,11 @@ function drawChargingPlatform(point,charges) {
 
 function drawHomePads(time){
   const base=state.floor===0;
-  for(const point of base?HOME_PADS:[current(state).dock]){
+  for(const point of base?HOME_PADS:current(state).checkpoints??[current(state).dock]){
     const target=homeTarget(state,point);
     const side=base?'west':point.module??(point.x===COLS-1?'west':'east');
     drawHomePortal(ctx,homeArt,homeStencil,boardX(point.x),boardY(point.y),tile,side,target!==null,time,landscape);
-    if(target>0)drawPortalLabel({...point,x:point.x-240/390},target+1);
+    if(target>0)drawPortalLabel({...point,x:point.x-240/390},classic?target:target+1);
   }
 }
 
@@ -1575,7 +1594,7 @@ function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
   const isExit=destination==='EXIT';
   if(!isExit&&(!Number.isInteger(destination)||destination<1||destination>99))return;
-  const label=isExit?destination:String(destination).padStart(2,'0');
+  const label=classic&&destination===1?'A1':isExit?destination:String(destination).padStart(2,'0');
   if(!portalLabelArt.has(label)){
     const surface=document.createElement('canvas');
     surface.width=surface.height=128;
@@ -2430,6 +2449,10 @@ stage.addEventListener('pointerup', event => {
   } else {
     if(start.dragged)return;
     const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
+    if(classic&&homeTarget(state,cell)!==null){
+      resetClassic(true,HOME_PADS.findIndex(p=>sameCell(cell,p)));
+      return;
+    }
     if(start.touch){
       if(atWorkshop(state)&&sameCell(cell,current(state).shop)){openWorkshop();return;}
       const rect=stage.getBoundingClientRect();
@@ -2669,6 +2692,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSoun
 window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
 window.addEventListener('pageshow',startRenderLoop);
 window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
+classic?.mount(resetClassic);
 training?.mount(challenge=>{
   Object.assign(authoredChallenge,challenge);
   state=initializeV100Game(challenge.source,challenge.options);

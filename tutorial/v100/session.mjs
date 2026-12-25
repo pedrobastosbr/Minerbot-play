@@ -23,14 +23,18 @@ export function validV100Command(command){
 }
 function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
 export const isV100Runtime=runtime=>contexts.has(runtime);
-export function createV100Session(source,{contentVersion='draft-1',mode='campaign'}={}){
+export function createV100Session(source,{contentVersion='draft-1',mode='campaign',classic}={}){
  if(typeof contentVersion!=='string'||!contentVersion.length||contentVersion.length>128||!['campaign','phase-sequence'].includes(mode))return fail('REVISION_INVALID','Revisão ou modo inválido.');
- const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;const c={source:clone(source),contentVersion,mode,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
+ const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;
+ // Only the standalone Classic entry supplies the two extra rooms.
+ classic?.prepare(compiled.state);
+ const c={source:clone(source),contentVersion,mode,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
  // The isolated mode uses the same machines; its completion cannot be shared.
  if(mode==='phase-sequence'){c.state.floor=1;Object.assign(c.state,c.state.floors[1].entry);c.state.unlocked=1;}
  configureAuthoringLevels(c.blueprints);const runtime=Object.freeze({profile:V100_PROFILE,get state(){return clone(c.state);},get tick(){return c.commands.length;},get commandCount(){return c.commands.length;},get restartCount(){return c.commands.filter(x=>x.type==='restartFloor').length;},get paused(){return c.paused;},get mode(){return c.mode;},get contentVersion(){return c.contentVersion;},definition:{id:source.campaignId,rulesetVersion:'minerbot-v100'}});contexts.set(runtime,c);return {ok:true,issues:[],runtime};
 }
 export function mutableV100State(runtime){return context(runtime).state;}
+export function lastV100Command(runtime){return clone(context(runtime).commands.at(-1));}
 export function sourceV100(runtime){return clone(context(runtime).source);}
 function feedingCart(level,station){
  if(station?.receiver&&station.charges<5)return level.crates.find(c=>c.energy>0&&world.sameCell(c,station.receiver));

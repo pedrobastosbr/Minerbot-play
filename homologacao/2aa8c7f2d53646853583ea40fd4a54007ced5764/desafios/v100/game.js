@@ -1,0 +1,2727 @@
+import {sceneLoader} from '../../scene-art.mjs';
+import {drawBaseArchitecture} from '../v1/base-industrial.mjs';
+import {slatePainter,loadArt} from '../../slate.mjs?v=2';
+import {drawPairs} from '../../internal-art.mjs';
+import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
+import {drawSingleCharger} from '../v1/charger.mjs';
+import {CRUSH,crush,collectFragments} from './mining.mjs';
+import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
+import {bindInventoryClose} from '../../inventory-dialog.mjs';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
+import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
+import {loadV100Challenge} from './boot.mjs?v=slate-1';
+import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=phase-portals';
+const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
+let authoringPaused=false,pauseStarted=0;
+import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
+import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
+import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
+import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
+import {GamepadInput} from './runtime/gamepad.mjs?v=5';
+import {RenderClock,renderPixelRatio} from './runtime/render-clock.mjs?v=1';
+
+const canvas = document.querySelector('#board');
+const ctx = canvas.getContext('2d');
+const arena = document.querySelector('#arena');
+const stage = document.querySelector('.mine-stage');
+const mainView = document.querySelector('main');
+const floorSurface = document.createElement('canvas');
+const floorImage = new Image();
+const paintSlate = slatePainter(floorImage, invalidateFloor);
+const outcrops = new Image();
+outcrops.onload = () => renderClock.invalidate();
+outcrops.src = 'assets/afloramentos.png';
+const mossFloor = new Image();
+const mossRock = new Image();
+const cavePlants = new Image();
+mossFloor.onload = cavePlants.onload = () => invalidateFloor();
+mossRock.onload = () => renderClock.invalidate();
+mossFloor.src = 'assets/moss-floor-compact.png';
+mossRock.src = 'assets/moss-rock.png';
+cavePlants.src = 'assets/cave-plants.png';
+floorImage.onload = invalidateFloor;
+floorImage.src = 'assets/ardosia.png';
+const baseFloorImage = new Image();
+baseFloorImage.onload = () => invalidateFloor();
+baseFloorImage.src = 'assets/base-industrial.png';
+const status = document.querySelector('#status');
+const toolsReadout=document.querySelector('#tools-readout');
+const image = new Image();
+image.src = 'assets/mb-family-v6-compact.png';
+const workshopImage = new Image();
+workshopImage.src = 'assets/workshop-garage-v2.png';
+const pipeStraight = new Image();
+const pipeElbow = new Image();
+pipeStraight.onload = pipeElbow.onload = () => invalidateFloor();
+pipeStraight.src = 'assets/pipe-straight-v1.png';
+pipeElbow.src = 'assets/pipe-elbow-v1.png';
+const hazardImage = new Image();
+hazardImage.src = 'assets/electric-conduit-v1.png';
+const homeArt=new Image(),homeStencil=new Image();
+homeArt.onload=homeStencil.onload=()=>renderClock.invalidate();
+homeArt.src='assets/checkpoint-base.png';
+homeStencil.src='assets/checkpoint-stencil.png';
+const networkDockImage = new Image();
+networkDockImage.src = 'assets/network-dock-v1.png';
+const crateImage = new Image();
+let crateReady = false;
+crateImage.onload = () => {crateReady = true;renderClock.invalidate();};
+crateImage.src = 'assets/mc07-v1.png';
+function updateBattery() {
+  const level = batteryLevel(state.over ? MAX_ENERGY : energyTransfer?.displayMoves ?? state.moves);
+  const count=document.querySelector('#energy-count');
+  count.textContent=`${level.remaining} / ${MAX_ENERGY}`;
+  count.classList.toggle('on-reserve',level.onReserve);
+  document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
+}
+const training=authoredChallenge.training;
+const classic=authoredChallenge.options.classic;
+let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
+training?.prepare(state);
+document.title=authoredChallenge.source.title+' · Minerbot v100';
+let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
+let landscape = false;
+let orientationBlocked=false;
+const portraitQuery=matchMedia('(orientation: portrait)');
+// Scene bounds are in board coordinates; on phones they include the safe-area bleed.
+let sceneX=0,sceneY=0,sceneWidth=0,sceneHeight=0;
+let layoutKey='', sceneDpr=1;
+const phonePortrait=()=>matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
+function lockPhonePortrait(){if(phonePortrait()){try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{});}catch{}}}
+const boardX = column => column * cellWidth + (cellWidth - tile) / 2;
+const boardY = row => row * cellHeight + (cellHeight - tile) / 2;
+let visual = {x:state.x,y:state.y,turns:state.turns}, lastTime = 0, pointer = null;
+const tracks={...makeDrive(),x:state.x,y:state.y};
+let drillStarted=-Infinity,drillSlot;
+function spinDrill(slot){
+  drillStarted=performance.now();
+  drillSlot=slot;
+}
+const crateVisuals = new Map();
+const groundVisuals = new Map();
+const groundArt = new Map();
+const internalImage=new Image();
+internalImage.src='assets/portal-interno-a.png';
+const cargoTransits = [];
+const deliveries = [];
+const magneticContacts = new Map();
+const magneticReleases = [];
+const pickups = new Map();
+const PICKUP = {approach: 460, gather: 590, filled: 1260, end: 1530};
+const UNLOAD = {
+  climbEnd: 420,
+  openStart: 650, openEnd: 950,
+  dropStart: 920, dropEnd: 1320,
+  closeStart: 1390, closeEnd: 1680,
+  settleStart: 1720, end: 2050,
+};
+let contactDust = null;
+let shockStarted = -Infinity;
+let transition = null;
+let workshopArrival = null;
+const WORKSHOP_CLIMB_MS = 480;
+const WORKSHOP_OPEN_MS = 1000;
+let gameOverStarted = null;
+let reservePulseStarted = null;
+let energyTransfer = null;
+let hatchOpenedAt = -Infinity;
+let hatchUnlockSoundPending = false;
+const stationImage = new Image();let stationReady=false;
+stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1-compact.png';
+const lampGlassStates=new WeakMap();
+const lampStationImage=new Image();
+lampStationImage.onload=()=>makeLampGlass(lampStationImage);
+lampStationImage.src='assets/stations-v2-compact.png';
+const rockImage = new Image();
+rockImage.onload = () => invalidateFloor();
+rockImage.src = 'assets/deep-rock-v1.png';
+const energyImage=new Image();
+energyImage.onload=()=>renderClock.invalidate();
+energyImage.src='assets/energia-dupla.png';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const mineralImage=new Image();
+mineralImage.onload=()=>renderClock.invalidate();
+mineralImage.src='assets/minerais-128.png?v=5';
+const fractures=new WeakMap();
+let fractureUntil=-Infinity;
+function onCrush(rock,dx,dy){
+  if(!mineralImage.naturalWidth)return;
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=128;
+  mineralTile(sprite.getContext('2d'),rock,false,0,0,128);
+  const started=performance.now();
+  const collector=current(state).collector;
+  const intoCollector=sameCell(collector,rock);
+  if(intoCollector&&reduceMotion.matches)return;
+  fractures.set(intoCollector?collector:rock,{rock,dx,dy,sprite,started});
+  fractureUntil=started+CRUSH;
+}
+function mineralTile(context,p,loose,x,y,size){
+  const row={B:0,S:1,G:2,R:3,gravel:4,obsidian:5}[p.ore],column=loose?3:(p.x+2*p.y)%3;
+  const art = !loose && outcrops.naturalWidth && current(state).theme !== 'vegetation' ? outcrops : mineralImage;
+  context.drawImage(art,column*128,row*128,128,128,x,y,size,size);
+}
+function mineralPiece(p,loose,scale=1,opacity=1){
+  const hit=fractures.get(p),ms=hit?performance.now()-hit.started:Infinity;
+  const amount=hit?liftEase(ms,185,315):1;
+  const size=tile*1.11*scale*(.28+.72*amount);
+  ctx.save();
+  ctx.translate(boardX(p.x)+tile*.5,boardY(p.y)+tile*.5);
+  ctx.save();
+  // Keep the destination legible when a covering rock leaves grains on the pad.
+  if(loose&&current(state).portals?.some(q=>sameCell(q,p))){
+    ctx.translate(-tile*.28,tile*.28);
+    ctx.scale(.45,.45);
+  }
+  ctx.globalAlpha=opacity*amount;
+  ctx.shadowColor='#08040166';ctx.shadowOffsetY=tile*.025;ctx.shadowBlur=tile*.043;
+  mineralTile(ctx,p,loose,-size/2,-size/2,size);
+  ctx.restore();
+  if(ms<CRUSH){
+    ctx.scale(tile,tile);
+    crush(ctx,hit.sprite,hit,ms,liftEase,transportNoise,pileColors);
+  }else if(hit)fractures.delete(p);
+  ctx.restore();
+}
+const fragileRockImage = new Image();
+fragileRockImage.onload = () => renderClock.invalidate();
+fragileRockImage.src = 'assets/fragile-rock-v1.png';
+const originalWreck = new Image();
+originalWreck.src = 'assets/minerbot-wreck-v1.png';
+const crushedWreck = new Image();
+const burntWreck = new Image();
+const chargerAtlas=energyImage;
+let chargeTransferUntil = 0;
+const LIFT_DELAY_MS = 2000;
+let ready = false;
+
+function desktopBase() {
+  return state.mine===1 && state.floor===0 && !phonePortrait();
+}
+function resize() {
+  const phone=phonePortrait();
+  const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
+  orientationBlocked=phone&&!portraitQuery.matches;
+  document.body.toggleAttribute('data-portrait-required',orientationBlocked);
+  mainView.inert=orientationBlocked;
+  pointer=null;
+  // Never resize the playable board into a tiny landscape portrait column.
+  if(orientationBlocked)return;
+  // iOS standalone can report a dynamic viewport shorter than the physical CSS screen.
+  // Restore the missing bottom safe-area only in portrait installed mode.
+  const fullHeight=standalone?Math.max(screen.height,screen.width):0;
+  mainView.style.setProperty('--installed-screen-height',`${fullHeight}px`);
+  mainView.toggleAttribute('data-phone-bleed',phone);
+  const {width: stageWidth, height: stageHeight} = stage.getBoundingClientRect();
+  landscape = !phone&&stageWidth > stageHeight;
+  const columns = landscape ? ROWS : COLS;
+  const rows = landscape ? COLS : ROWS;
+  // Turn the view in landscape while keeping the mine and its square cells intact.
+  const sceneTile = Math.min(stageWidth / columns, stageHeight / rows);
+  // Match the classic Base: leave 11% of the artwork on each side.
+  const framed = desktopBase();
+  arena.toggleAttribute('data-framed',framed);
+  tile = framed ? sceneTile * .78 : sceneTile;
+  cellWidth = cellHeight = tile;
+  width = tile * COLS;
+  height = tile * ROWS;
+  arena.toggleAttribute('data-landscape', landscape);
+  arena.style.width = `${tile * columns}px`;
+  arena.style.height = `${tile * rows}px`;
+  // Keep input relative to the grid while the canvas extends past its edges.
+  const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
+  sceneWidth=phone?view.width:sceneTile*COLS;
+  sceneHeight=phone?view.height:sceneTile*ROWS;
+  sceneX=phone?view.left-board.left:(width-sceneWidth)/2;
+  sceneY=phone?view.top-board.top:(height-sceneHeight)/2;
+  canvas.style.width = `${sceneWidth}px`;
+  canvas.style.height = `${sceneHeight}px`;
+  canvas.style.left = phone||framed?`${sceneX}px`:'';
+  canvas.style.top = phone||framed?`${sceneY}px`:'';
+
+  pointer = null;
+  const dpr=renderPixelRatio(window.devicePixelRatio,phone);
+  const nextLayoutKey=[sceneWidth,sceneHeight,sceneX,sceneY,tile,landscape,dpr].join(':');
+  if(layoutKey===nextLayoutKey)return;
+  layoutKey=nextLayoutKey;
+  sceneDpr=dpr;
+  const pixelsX=Math.round(sceneWidth*dpr),pixelsY=Math.round(sceneHeight*dpr);
+  if(canvas.width!==pixelsX)canvas.width=pixelsX;
+  if(canvas.height!==pixelsY)canvas.height=pixelsY;
+  ctx.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
+  invalidateFloor();updateLabel();
+}
+
+// Combine image arrivals and layout changes into one floor redraw per frame.
+let floorDirty = true;
+function invalidateFloor() {
+  ensureScene(state);
+  floorDirty = true;
+  renderClock.invalidate();
+}
+function buildFloor() {
+  // Recalculate the grid on both sides of a Base transition.
+  if (arena.hasAttribute('data-framed') !== desktopBase()) resize();
+  floorDirty = false;
+  // Cache the continuous terrain at display resolution, without cell outlines.
+  if(floorSurface.width!==canvas.width)floorSurface.width=canvas.width;
+  if(floorSurface.height!==canvas.height)floorSurface.height=canvas.height;
+  if (width <= 0 || height <= 0 || tile <= 0) return;
+  const ground = floorSurface.getContext('2d');
+  const dpr = sceneDpr;
+  ground.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
+  const base=state.mine===1&&state.floor===0;
+  ground.fillStyle = base ? '#3f3c36' : '#38312b';
+  ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  const level = current(state);
+  const vegetation = level.theme === 'vegetation';
+  const terrain = base ? baseFloorImage : vegetation && mossFloor.naturalWidth ? mossFloor : floorImage;
+  if (!base && !vegetation) {
+    paintSlate(ground, authoredChallenge.options.slateFloor ?? state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
+  } else if (base && terrain.naturalWidth) {
+    ground.drawImage(terrain,sceneX,sceneY,sceneWidth,sceneHeight);
+  } else if (terrain.naturalWidth) {
+    const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
+    const artWidth = terrain.width * scale;
+    const artHeight = terrain.height * scale;
+    ground.drawImage(terrain, sceneX+(sceneWidth-artWidth)/2, sceneY+(sceneHeight-artHeight)/2, artWidth, artHeight);
+  }
+
+  // A ardósia já inclui a iluminação do Blender.
+  if (terrain !== floorImage) {
+    const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
+    light.addColorStop(0, base?'#15131404':'#15131418');
+    light.addColorStop(1, base?'#14151636':'#1415168c');
+    ground.fillStyle = light;
+    ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  }
+
+  drawPlants(ground,level,false);
+  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow,desktopBase());
+  if(!base){
+    if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
+    for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
+    if (level.collector) drawStationStones(ground, level.collector, [[.29, .91, .07], [.38, .96, .045]]);
+  }
+}
+
+
+function drawPlants(surface,level,above) {
+  if (level.theme !== 'vegetation' || !cavePlants.naturalWidth || !level.plants?.length) return;
+  const side = cavePlants.naturalWidth / 2, size = tile * .8;
+  for (const {x,y,sprite,layer} of level.plants) {
+    if ((layer === 'above') !== above) continue;
+    surface.drawImage(cavePlants, sprite % 2 * side, Math.floor(sprite / 2) * side, side, side,
+      boardX(x) + (tile - size) / 2, boardY(y) + (tile - size) / 2, size, size);
+  }
+}
+
+function drawFloorStencil(ground, hatch, destination, used, approach) {
+  const level = current(state);
+  const machines = [level.up,level.down,level.collector,level.charger,level.wreck,level.exit,level.shop,
+    ...(level.extraChargers??[]),...(level.extraWrecks??[]),
+    ...(hasLift(state) ? [dockPosition(state.floor)] : [])].filter(Boolean);
+  const adjacent = [[-1,0],[1,0],[0,-1],[0,1]]
+    .map(([dx,dy]) => ({x:hatch.x+dx,y:hatch.y+dy}))
+    .filter(p => p.x>=0 && p.x<COLS && p.y>=0 && p.y<ROWS);
+  const penalty = point => level.walls.some(p=>sameCell(p,point))*100
+    + machines.some(p=>sameCell(p,point))*60
+    + used.some(p=>sameCell(p,point))*40
+    + level.hazards.some(p=>sameCell(p,point))*20;
+  adjacent.sort((a,b)=>penalty(a)-penalty(b));
+  const point = approach ?? adjacent[0];
+  if (!point) return;
+  used.push(point);
+
+  const surface = document.createElement('canvas');
+  surface.width=256;surface.height=256;
+  const ink = surface.getContext('2d');
+  ink.scale(256,256);
+  const dx=hatch.x-point.x,dy=hatch.y-point.y;
+  ink.fillStyle='#e7d9b4';
+  ink.textAlign='center';ink.textBaseline='middle';
+  ink.font='900 .26px Impact, "Arial Narrow", sans-serif';
+  ink.fillText(String(destination),.5-dx*.12,.5-dy*.20,.79);
+  ink.save();
+  ink.translate(.5+dx*.30,.5+dy*.30);
+  ink.rotate(Math.atan2(dy,dx));
+  ink.beginPath();
+  ink.moveTo(-.12,-.042);ink.lineTo(.015,-.042);
+  ink.lineTo(.015,-.11);ink.lineTo(.145,0);
+  ink.lineTo(.015,.11);ink.lineTo(.015,.042);
+  ink.lineTo(-.12,.042);ink.closePath();ink.fill();
+  ink.restore();
+  // Preserve the workshop's existing stencil and arrow.
+  ink.globalCompositeOperation='destination-out';
+  ink.fillRect(.10,.705,.80,.018);
+  let seed=41*193+hatch.x*31+hatch.y*79;
+  for(let i=0;i<170;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const x=(seed%1000)/1000;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const y=(seed%1000)/1000;
+    ink.globalAlpha=.25+(i%4)*.15;
+    ink.fillRect(x,y,.003+(i%3)*.004,.004+(i%5)*.003);
+  }
+  ground.save();
+  ground.globalAlpha=.78;
+  ground.drawImage(surface,boardX(point.x),boardY(point.y),tile,tile);
+  ground.restore();
+}
+
+function drawStationStones(ground, station, stones) {
+  for (const [dx, dy, size] of stones) {
+    const x = boardX(station.x) + dx * tile;
+    const y = boardY(station.y) + dy * tile;
+    const radius = size * tile;
+    const stone = ground.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
+    stone.addColorStop(0, '#81715f');
+    stone.addColorStop(.45, '#65584b');
+    stone.addColorStop(1, '#40362e');
+    ground.fillStyle = stone;
+    ground.beginPath();
+    ground.moveTo(x - radius, y + radius * .25);
+    ground.lineTo(x - radius * .58, y - radius * .65);
+    ground.lineTo(x + radius * .27, y - radius * .83);
+    ground.lineTo(x + radius, y - radius * .2);
+    ground.lineTo(x + radius * .59, y + radius * .66);
+    ground.lineTo(x - radius * .38, y + radius * .72);
+    ground.closePath();
+    ground.fill();
+  }
+}
+function updateLabel() {
+  document.querySelector('#position').textContent = `${String(state.x + 1).padStart(2, '0')} : ${String(state.y + 1).padStart(2, '0')}`;
+  document.querySelector('#floor-name').textContent=current(state).name;
+  document.querySelector('#credits').textContent=`${state.credits} CR`;
+  document.querySelector('#score').textContent=`MINÉRIO ${state.score}`;
+  const {actions,completedIn,lastAttempt}=current(state);
+  document.querySelector('#phase-moves').textContent=actions??0;
+  const result=document.querySelector('#phase-move-result');
+  result.textContent=lastAttempt
+    ?lastAttempt.completedIn==null
+      ?`Tentativa anterior incompleta · ${lastAttempt.actions} jogadas`
+      :`Tentativa anterior · concluída em ${lastAttempt.completedIn} jogadas`
+    :'';
+  const completion=document.querySelector('#phase-completion');
+  completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
+  updateEquipmentReadout();
+}
+function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
+let boardHintTimer;
+function showBoardHint(message){
+  const hint=document.querySelector('#board-hint');
+  hint.textContent=message;
+  hint.hidden=false;
+  clearTimeout(boardHintTimer);
+  boardHintTimer=setTimeout(()=>{hint.hidden=true;},4200);
+}
+function refresh(message){
+  const tip=classic?.update?.(state);
+  if(tip)showBoardHint(tip);
+  if(message){
+    status.textContent=message;
+    if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
+      showBoardHint(message);
+    }
+  }
+  updateLabel();updateBattery();
+  saveAuthoringProgress();
+  if(state.completed&&!transition&&!authoredChallenge.options.preview){
+    if(training)training.finish();
+    else showChallengeCompletion();
+  }
+  else if(state.over&&!workshop.open)showGameOver();
+}
+function interactionBusy() {
+  return !ready || training?.reading() || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
+}
+function beginCargoTransfer({cart,origin,portal,receiver}){
+  cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
+  crateVisuals.delete(cart.id);pickups.delete(cart.id);playSound('portalReady');
+}
+function beginTransition(before, after, message, portal) {
+
+  state = before;
+  if(!after.completed)ensureScene.preload(after);
+  transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
+  status.textContent = transition.teleport && !after.completed ? 'Teletransporte: convertendo o robô em energia…' : message;
+  playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
+}
+function updateTransition(time) {
+  if (!transition) return null;
+  let elapsed = time - transition.started;
+  if (transition.phase === 'depart' && elapsed >= (transition.teleport ? 1550 : 1150)) {
+    state = transition.after;
+    if(state.completed){
+      transition = null;
+      syncVisuals();
+      refresh('Desafio concluído!');
+      return null;
+    }
+    transition.phase = 'arrive';
+    transition.started = time;
+    syncVisuals();
+    invalidateFloor();
+    refresh(transition.teleport ? 'Sinal recebido. Reconstituindo o robô…' : transition.message);
+    playSound(transition.teleport ? 'teleportIn' : 'liftReady');
+    elapsed = 0;
+  }
+  if (transition.phase === 'arrive' && elapsed >= (transition.teleport ? 1350 : 950)) {
+    const {message,before}=transition;
+    transition = null;
+    refresh(message);
+    if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
+      showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
+    }else if(!classic&&state.mine===1&&state.floor===9&&before.floor===8){
+      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do portal H.');
+    }else if(!classic&&state.mine===1&&state.floor===10&&before.floor===9){
+      showBoardHint('Use o encaixe quadrado para puxar a caixa para fora da borda.');
+    }
+    return null;
+  }
+  if (transition.teleport) {
+    const departing = transition.phase === 'depart';
+    const approach = departing ? liftEase(elapsed,0,260) : 1;
+    const dissolve = departing ? liftEase(elapsed,300,1000) : 1-liftEase(elapsed,180,1000);
+    return {
+      x:departing ? transition.before.x+(transition.portal.x-transition.before.x)*approach : state.x,
+      y:departing ? transition.before.y+(transition.portal.y-transition.before.y)*approach : state.y,
+      energyCenter:departing?transition.portal:state,
+      scale:1, alpha:1, fade:0, dissolve, elapsed, departing,
+      beam:departing ? liftEase(elapsed,180,300) : 1-liftEase(elapsed,1050,300),
+    };
+  }
+  if (transition.phase === 'depart') {
+    const approach = liftEase(elapsed, 0, 260);
+    const sink = liftEase(elapsed, 260, 760);
+    return {
+      x:transition.before.x + (transition.portal.x - transition.before.x) * approach,
+      y:transition.before.y + (transition.portal.y - transition.before.y) * approach,
+      scale:1 - sink * .93, alpha:1 - sink,
+      fade:liftEase(elapsed, 940, 210),
+    };
+  }
+  const rise = liftEase(elapsed, 90, 700);
+  return {x:state.x,y:state.y,scale:.07 + .93 * rise,alpha:rise,fade:1 - liftEase(elapsed,0,220)};
+}
+const pipeTicks=pipeClock();
+const pulses=new WeakMap();
+let previousPipeRoom=null;
+const poweredHazard=piece=>pulses.get(piece)?.status.powered??true;
+function updateTimedSystems(){
+  const room=current(state);
+  const paused=authoredChallenge.options.preview || authoringPaused || state.over ||
+    state.completed || transition || orientationBlocked || document.hidden || document.querySelector('dialog[open]');
+  const now=performance.now();
+  if(updateStations(room,now,paused)){
+    renderClock.invalidate();
+    refresh();
+  }
+  if(previousPipeRoom!==room){
+    for(const hazard of previousPipeRoom?.hazards??[])pulses.get(hazard)?.clock(now,true);
+    previousPipeRoom=room;
+  }
+  for(const hazard of room.pipes?room.hazards:[]){
+    if(!hazard.interval)continue;
+    if(!pulses.has(hazard))pulses.set(hazard,{clock:pipePulseClock(hazard.interval)});
+    const pulse=pulses.get(hazard);
+    pulse.status=pulse.clock(now,paused);
+  }
+  const piece=room.pipes&&room.hazards.find(p=>p.pipe&&sameCell(p,state));
+  const cost=Math.min(MAX_ENERGY-state.moves,pipeTicks(piece,pulses.get(piece)?.status.energized??now,paused));
+  if(cost>0 && shock(cost)===cost){
+    shockStarted=now;
+    playSound('surge');
+    refresh('Choque! Restam '+(MAX_ENERGY-state.moves)+' LEDs.');
+  }
+}
+function move(dx,dy){
+  updateTimedSystems();
+  if (interactionBusy()) return;
+  const wasAtWorkshop=atWorkshop(state);
+  const destination = {x:state.x + dx,y:state.y + dy};
+  if(training && sameCell(destination,current(state).up))return;
+  const changingRoom = homeTarget(state,destination)!==null || current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
+  if(energyTransfer?.kind==='station'){
+    // A blocked attempt keeps the session alive; cancel only after moving off.
+    updateEnergyTransfer(performance.now());
+  }
+  const before = changingRoom ? structuredClone(state) : null;
+  const previousMine = state.mine;
+  const previousFloor = state.floor;
+  const wasDownOpen = downHatchOpen(state);
+  const {x, y} = state;
+  const level = current(state);
+  const linked = linkedCrate(state);
+  const movingCrate = linked || level.crates.find(crate => crate.x === x + dx && crate.y === y + dy);
+  const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
+  const deposits = level.looseOre;
+  const wasPaid = state.paid.length;
+  const wreck = availableWreck(level,destination);
+  const previousCharge = wreck?.charge;
+  const previousMoves = state.moves;
+  const previousRocks = level.fragile?.length;
+  let brokenTool,internalTravel=false;
+  const hazard=level.hazards.find(p=>sameCell(p,destination));
+  const pipeOff=Boolean(hazard?.interval&&!poweredHazard(hazard));
+  const message = step(state, dx, dy, {onCrush,pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onInternalTravel:()=>{internalTravel=true;},onCargoTransfer:beginCargoTransfer});
+  if(level.fragile?.length < previousRocks){
+    invalidateFloor();
+    const side=dx===1?1:dx===-1?3:dy===1?2:0;
+    spinDrill((side-state.turns+4)%4-1);
+    playSound('drill');
+  }
+  if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
+    steer(tracks,dx,dy);
+  }
+  if(state.completed){
+    beginTransition(before,state,'Saindo pelo portal EXIT…',destination);
+    return;
+  }
+  if (state.mine !== previousMine || state.floor !== previousFloor || internalTravel) {
+    if(brokenTool){
+      openWorkshop(brokenTool);
+      refresh(message);
+    }
+    beginTransition(before, state, classic?current(state).name:message, destination);
+    return;
+  }
+  if(energyTransfer?.kind==='station'&&(state.x!==x||state.y!==y)){
+    energyTransfer=null;
+    updateBattery();
+  }
+  const unloaded=carts.filter(({cart,empty})=>cart.empty&&(!empty||
+    (state.paid.length>wasPaid&&deposits?.some(deposit=>sameCell(deposit,cart)))));
+  for(const {cart,empty,origin} of carts){
+    if(empty&&!cart.empty)startPickup(cart,origin,deposits,level);
+  }
+  const delivered=unloaded.length>0;
+  recordMagneticContacts(carts,movingCrate);
+  if (!wasDownOpen && downHatchOpen(state)) {
+    hatchOpenedAt = performance.now();
+    hatchUnlockSoundPending = true;
+  }
+  for(const {cart,origin,energy} of unloaded)startDelivery(cart.radioactive?{...cart,energy}:cart,origin,linked?null:{dx,dy});
+  if(delivered&&movingCrate&&!linked){
+    const {origin}=carts.find(({cart})=>cart===movingCrate);
+    contactDust={x:origin.x-dx*.5,y:origin.y-dy*.5,dx,dy,started:performance.now()};
+    playSound('metalContact');
+  }
+  const salvaged = wreck && wreck.charge < previousCharge;
+  const moved = state.x !== x || state.y !== y;
+  const shocked=moved&&hazard&&!pipeOff;
+  if(moved)updateTimedSystems();
+  if(shocked){shockStarted=performance.now();playSound('surge');}
+  if (moved && !state.over && (salvaged || canCharge(state))) {
+    const consumed=shocked?2:1;
+    const startMoves=salvaged?Math.min(MAX_ENERGY,previousMoves+consumed):state.moves;
+    const targetMoves=salvaged?state.moves:0;
+    const count=startMoves-targetMoves;
+    if(count>0){
+      energyTransfer={kind:salvaged?'salvage':'station',started:performance.now(),duration:650+count*48,
+        startMoves,endMoves:targetMoves,displayMoves:startMoves,count,
+        wreck:salvaged?wreck:null,startCharge:previousCharge,applied:0};
+      if(salvaged)chargeTransferUntil=energyTransfer.started+energyTransfer.duration;
+    }
+  }
+  if (salvaged && !energyTransfer) chargeTransferUntil = performance.now() + 1050;
+  if (wreck && !near(state, wreck)) chargeTransferUntil = 0;
+
+  if(brokenTool){
+    openWorkshop(brokenTool);
+    refresh(message);
+    return;
+  }
+  refresh(message);
+  if (state.over) return;
+  if(!wasAtWorkshop&&atWorkshop(state)){
+    workshopArrival={started:performance.now(),x:visual.x,y:visual.y};
+    playSound('move');
+    return;
+  }
+  if (!linked && linkedCrate(state)) playSound('connect');
+  else if (state.x === x && state.y === y) {
+    if(/^(Envie a caixa|Esta caixa fica|Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
+    else playSound('bump');
+  }
+  else if (salvaged) playSound('salvage');
+  else if (shocked) return;
+  else if (!delivered && !(level.fragile?.length < previousRocks)) playSound(movingCrate ? 'push' : 'move');
+}
+function rotate(direction=1){
+  if (interactionBusy()) return;
+  const previous=state.turns;
+  const previousLink=linkedCrate(state);
+  let brokenTool;
+  const message=rotateWorld(state,direction,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;}});
+  if(previous!==state.turns){
+    // Keep each quarter turn in the requested direction across the 0° wrap.
+    visual.turns+=state.turns-previous-direction;
+    if(energyTransfer?.kind==='station')energyTransfer=null;
+    tracks.heading+=direction*Math.PI/2;
+    playSound('turn');
+    if(linkedCrate(state)&&linkedCrate(state)!==previousLink)playSound('connect');
+  }
+  if(brokenTool)openWorkshop(brokenTool);
+  refresh(message);
+}
+function describeCrate(crate){
+  playSound('inspect');
+  const fit=contactFit({...state,crate});
+  const ore=crate.empty?'Caixa vazia. Passe sobre minério solto para carregar.':
+    crate.ore==='R'?(!crate.radioactive?'Radioativo · sem geração de energia.':crate.energy?'Radioativo · '+crate.energy+'/5 cargas.':'Esgotado. Esvazie no coletor.'):
+    `${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
+  status.textContent=crate.linked?`${ore} Caixa conectada.`:fit?`${ore} Ferramenta ${TOOL_NAMES[fit.tool]}, encaixe ${TOOL_NAMES[fit.socket]}.`:ore;
+}
+const workshop=document.querySelector('#workshop-dialog');
+const workshopMessage=document.querySelector('#workshop-message');
+const workshopBag=document.querySelector('#workshop-bag');
+const carryBag=document.querySelector('#carry-bag');
+const workshopCatalog=document.querySelector('#workshop-catalog');
+const workshopSlots=document.querySelector('#workshop-slots');
+const workshopBlueprint=document.querySelector('#workshop-blueprint');
+const workshopRepair=document.querySelector('#workshop-repair');
+const workshopClose=document.querySelector('#workshop-close');
+const workshopSelection=document.querySelector('#workshop-selection');
+const slotSides=['Direita','Traseira','Esquerda'];
+let selectedTool=null;
+let breakNotice=null;
+let robotInventoryOpen=false;
+
+function makeEquipmentButton(label,action,disabled=false){
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent=label;
+ button.disabled=disabled;
+ button.addEventListener('click',action);
+ return button;
+}
+function toolLabel(tool){
+ return tool?`${TOOLS[tool.type].symbol} ${TOOLS[tool.type].name}`:'Vazio';
+}
+function isSpecial(tool){
+ return tool?.uses>0&&TOOLS[tool.type].special;
+}
+const toolButtons=Array.from({length:3},(_,slot)=>makeEquipmentButton('',()=>activateTool(slot)));
+toolsReadout.append(...toolButtons);
+function updateEquipmentReadout(){
+ state.equipment.slots.forEach((tool,slot)=>{
+  const button=toolButtons[slot];
+  button.textContent=`${slot+1} · ${toolLabel(tool)}`;
+  button.append(makeToolLeds(tool));
+  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.type==='magnet'?'permanente, 5 LEDs por passo com carga':`${tool.uses} de ${toolCapacity(tool.type)} LEDs`}`:`${slot+1} · Vazio`);
+  button.disabled=!isSpecial(tool);
+ });
+}
+function makeToolLeds(tool){
+ const leds=document.createElement('span');
+ leds.className='tool-leds';
+ leds.setAttribute('aria-hidden','true');
+ if(tool?.type==='magnet'){leds.textContent='∞';return leds;}
+ if(tool)for(let i=0;i<toolCapacity(tool.type);i++){
+  const led=document.createElement('i');
+  led.classList.toggle('lit',i<tool.uses);
+  leds.append(led);
+ }
+ return leds;
+}
+function groundToolIcon({type,uses}){
+ // Todas as ferramentas vêm do atlas do robô. Um canvas criado antes da carga ficaria vazio no cache.
+ if(!ready)return null;
+ const key=type+':'+Boolean(uses);
+ if(!groundArt.has(key))groundArt.set(key,makeWorkshopIcon(type,!uses));
+ return groundArt.get(key);
+}
+function makeWorkshopIcon(type,broken=false){
+ const icon=document.createElement('canvas');
+ icon.width=icon.height=96;
+ icon.setAttribute('aria-hidden','true');
+ const surface=icon.getContext('2d');
+ paintTool(surface,image,type,96);
+ if(broken)drawToolCrack(surface,96);
+ return icon;
+}
+function purchaseWorkshopTool(type){
+ const issue=buyTool(state,type);
+ if(issue){
+  workshopMessage.textContent=issue;
+  playSound('pushDenied');
+  return;
+ }
+ selectedTool=null;
+ workshopMessage.textContent='Compra concluída. Ferramenta adicionada ao inventário do robô.';
+ playSound('equip');
+ refresh();
+ renderWorkshop();
+ (Array.from(workshopCatalog.children).find(button=>!button.disabled&&button.title.startsWith('Comprar '+TOOLS[type].name))??workshop.querySelector('#workshop-open-robot')).focus();
+}
+function selectWorkshopCell(group,index){
+ const tool=state.equipment[group][index];
+ if(selectedTool){
+  const from=selectedTool;
+  selectedTool=null;
+  if(group!==from.group||index!==from.index){
+   let brokenTool;
+   const result=swapTools(state,from.group,from.index,group,index,{onToolBreak:tool=>{brokenTool=tool;}});
+   if(brokenTool){
+    openWorkshop(brokenTool);
+    refresh(result);
+    return;
+   }
+   workshopMessage.textContent=result;
+   playSound(result?'pushDenied':'equip');
+   refresh();
+  }
+ }else if(tool){
+  playSound('uiMove');
+  selectedTool={group,index};
+  workshopMessage.textContent='';
+ }
+ renderWorkshop(group,index);
+}
+function renderWorkshop(focusGroup,focusIndex){
+ document.querySelector('#workshop-balance').textContent=`${state.credits} CR`;
+ const inventory=[];
+ const slots=state.equipment.slots;
+ const carry=breakNotice?[]:state.equipment.carry;
+ const lastToolSlot=linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot;
+ for(const [group,container] of [['slots',workshopSlots],['carry',carryBag],['bag',workshopBag]]){
+  const items=group==='slots'?slots:group==='carry'?carry:inventory;
+  const buttons=items.map((tool,index)=>{
+   const position=group==='slots'?slotSides[index]:group==='carry'?`Reserva portátil ${index+1}`:`Estoque local ${index+1}`;
+   const pending=group==='slots'&&index===lastToolSlot;
+   const label=tool?`${position}, ${TOOLS[tool.type].name}, ${tool.type==='magnet'?'permanente, 5 LEDs por passo com carga':pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${toolCapacity(tool.type)} LEDs`:'quebrada'}`:`${position}, vazio`;
+   const button=makeEquipmentButton('',()=>selectWorkshopCell(group,index),Boolean(breakNotice));
+   button.setAttribute('aria-label',label);
+   button.title=label;
+   button.setAttribute('aria-pressed',String(selectedTool?.group===group&&selectedTool.index===index));
+   button.classList.toggle('tool-just-broke',group==='slots'&&breakNotice?.slot===index);
+   if(tool)button.append(makeWorkshopIcon(tool.type,!tool.uses&&!pending),makeToolLeds(tool));
+   return button;
+  });
+  container.replaceChildren(...buttons);
+  if(group===focusGroup)buttons[focusIndex]?.focus({preventScroll:true});
+ }
+ if(!breakNotice&&!robotInventoryOpen){
+  const offers=Object.entries(TOOLS).map(([type,{name,price}])=>{
+   const issue=toolPurchaseIssue(state,type);
+   const button=makeEquipmentButton('',()=>purchaseWorkshopTool(type),Boolean(issue));
+   const label=`Comprar ${name} por ${price} CR${issue?`. ${issue}`:''}`;
+   button.setAttribute('aria-label',label);
+   button.title=label;
+   const details=document.createElement('span');
+   const cost=document.createElement('small');
+   cost.textContent=`${price} CR`;
+   details.append(name,cost);
+   button.append(makeWorkshopIcon(type),details);
+   return button;
+  });
+  workshopCatalog.replaceChildren(...offers);
+ }
+ const tool=selectedTool&&(selectedTool.group==='slots'?slots:selectedTool.group==='carry'?carry:inventory)[selectedTool.index];
+ const pending=selectedTool?.group==='slots'&&selectedTool.index===lastToolSlot;
+ const cost=tool&&!pending?repairPrice(tool):0;
+ const condition=tool?.type==='magnet'?' · 5 LEDs por passo com carga':pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
+ workshopSelection.textContent=tool?`${TOOLS[tool.type].name}${condition}`:'Selecione uma ferramenta e depois outro espaço para movê-la.';
+ workshopRepair.textContent=cost?`Reparar · ${cost} CR`:'Reparar';
+ workshopRepair.hidden=tool?.type==='magnet'||Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
+ workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!cost||cost>state.credits;
+ document.querySelector('#drop-controls').hidden=!robotInventoryOpen||!tool;
+
+ const blueprint=workshopBlueprint.getContext('2d');
+ const size=workshopBlueprint.width;
+ blueprint.clearRect(0,0,size,size);
+ blueprint.save();
+ blueprint.translate(size/2,size/2);
+ if(image.naturalWidth){
+  drawMiner(blueprint,size*.82,0,null,true);
+ }
+ blueprint.restore();
+}
+function openRobotInventory(){
+ if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
+ openWorkshop(null,true);
+}
+const inventoryButton=document.querySelector('#open-inventory-mobile');
+inventoryButton.addEventListener('click',openRobotInventory);
+// A tap immediately after a swipe can lack a synthetic click on mobile.
+if(training||classic)inventoryButton.addEventListener('pointerup',event=>{
+ if(event.isPrimary&&event.pointerType==='touch')openRobotInventory();
+});
+function openWorkshop(brokenTool,inventoryOnly=false){
+ if(phaseDialog.open||overDialog.open)return;
+ if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
+ robotInventoryOpen=inventoryOnly&&!brokenTool;
+ workshop.toggleAttribute('data-portable',robotInventoryOpen);
+ document.querySelector('#workshop-title').textContent=robotInventoryOpen?'Inventário':'Oficina';
+ document.querySelector('#workshop-balance').hidden=robotInventoryOpen;
+ breakNotice=brokenTool??null;
+ selectedTool=brokenTool?{group:'slots',index:brokenTool.slot}:null;
+ workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
+ document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
+ document.querySelector('#carry-inventory').hidden=Boolean(brokenTool)||!robotInventoryOpen;
+ workshop.querySelector('.workshop-schematic').hidden=!robotInventoryOpen&&!brokenTool;
+ workshop.querySelector('.workshop-repair').hidden=!robotInventoryOpen;
+ document.querySelector('#workshop-inventory').hidden=Boolean(brokenTool)||robotInventoryOpen;
+ renderWorkshop();
+ if(!workshop.open)workshop.showModal();
+ if(!brokenTool)refresh();
+ playSound('uiOpen');
+ (brokenTool?workshopClose:robotInventoryOpen?workshopSlots.children[2]:workshopCatalog.querySelector('button:not(:disabled)')??document.querySelector('#workshop-open-robot')).focus();
+}
+document.querySelector('#workshop-open-robot').addEventListener('click',()=>{
+ if(!workshop.open||breakNotice)return;
+ robotInventoryOpen=true;
+ workshop.setAttribute('data-portable','');
+ document.querySelector('#workshop-title').textContent='Inventário';
+ document.querySelector('#workshop-balance').hidden=true;
+ document.querySelector('#carry-inventory').hidden=false;
+ workshop.querySelector('.workshop-schematic').hidden=false;
+ workshop.querySelector('.workshop-repair').hidden=false;
+ document.querySelector('#workshop-inventory').hidden=true;
+ renderWorkshop('slots',2);
+});
+workshopRepair.addEventListener('click',()=>{
+ if(!selectedTool)return;
+ const {group,index}=selectedTool;
+ workshopMessage.textContent=repairTool(state,group,index);
+ playSound('repair');
+ refresh();
+ renderWorkshop(group,index);
+});
+document.querySelector('#drop-controls').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-direction]');
+ if(!button||!selectedTool)return;
+ const [screenX,screenY]=button.dataset.direction.split(',').map(Number);
+ const [dx,dy]=landscape?[screenY,-screenX]:[screenX,screenY];
+ const result=dropTool(state,selectedTool.group,selectedTool.index,dx,dy);
+ workshopMessage.textContent=result||'Ferramenta deixada no chão.';
+ if(!result){selectedTool=null;refresh();}
+ renderWorkshop();
+});
+bindInventoryClose(workshop,workshopClose);
+workshop.addEventListener('close',()=>{
+ breakNotice=null;
+ robotInventoryOpen=false;
+ workshop.removeAttribute('data-portable');
+ playSound('uiBack');
+ if(state.over)showGameOver();
+ else canvas.focus({preventScroll:true});
+});
+
+function controlWorkshop(input){
+ if(breakNotice){
+  if(input.confirm||input.cancel)workshop.close();
+  return;
+ }
+ const focused=document.activeElement;
+ if(input.cancel){
+  if(selectedTool){
+   playSound('uiBack');
+   selectedTool=null;
+   workshopMessage.textContent='';
+   const group=workshopBag.contains(focused)?'bag':carryBag.contains(focused)?'carry':'slots';
+   const buttons=group==='bag'?workshopBag.children:group==='carry'?carryBag.children:workshopSlots.children;
+   const index=Array.from(buttons).indexOf(focused);
+   renderWorkshop(group,index<0?2:index);
+  }else workshop.close();
+  return;
+ }
+
+ const [right,bottom,left]=workshopSlots.children;
+ const rows=robotInventoryOpen?[[left,right],[bottom],Array.from(carryBag.children)]:[];
+ if(!robotInventoryOpen&&workshopBag.children.length)rows.push(Array.from(workshopBag.children));
+ const offers=robotInventoryOpen?[]:Array.from(workshopCatalog.children);
+ for(const row of [offers.slice(0,3),offers.slice(3)]){
+  const available=row.filter(button=>!button.disabled);
+  if(available.length)rows.push(available);
+ }
+ if(!workshopRepair.disabled)rows.push([workshopRepair]);
+ if(robotInventoryOpen&&!document.querySelector('#drop-controls').hidden)rows.push(Array.from(document.querySelectorAll('#drop-controls button')));
+ if(!robotInventoryOpen)rows.push([document.querySelector('#workshop-open-robot')]);
+ rows.push([workshopClose]);
+ let target=focused;
+ if(input.move){
+  const [dx,dy]=input.move;
+  const rowIndex=rows.findIndex(row=>row.includes(focused));
+  if(rowIndex<0)target=rows[0][0];
+  else if(dx){
+   const row=rows[rowIndex];
+   target=row[row.indexOf(focused)+dx]??focused;
+  }else{
+   const row=rows[rowIndex+dy];
+   if(row){
+    const center=button=>{
+     const rect=button.getBoundingClientRect();
+     return rect.left+rect.width/2;
+    };
+    const x=center(focused);
+    target=row.reduce((nearest,button)=>Math.abs(center(button)-x)<Math.abs(center(nearest)-x)?button:nearest);
+   }
+  }
+  if(target!==focused){target.focus();playSound('uiMove');}
+ }
+ if(input.confirm)(rows.some(row=>row.includes(target))?target:rows[0][0]).click();
+}
+
+function activateTool(slot){
+ if(!ready||interactionBusy()||workshop.open||phaseDialog.open||overDialog.open)return;
+ const level=current(state);
+ const wasDownOpen=downHatchOpen(state);
+ const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
+ const deposits=level.looseOre;
+ const previousActions=level.actions;
+ const tool=state.equipment.slots[slot];
+ const position={x:state.x,y:state.y};
+ let brokenTool;
+ const message=useTool(state,slot,{onCrush,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+ if(!sameCell(state,position)){
+  steer(tracks,state.x-position.x,state.y-position.y);
+  if(energyTransfer?.kind==='station')energyTransfer=null;
+  if(level.hazards.some(p=>sameCell(p,state)&&poweredHazard(p))){shockStarted=performance.now();playSound('surge');}
+ }
+ for(const {cart,empty,origin} of carts){
+  if(empty&&!cart.empty)startPickup(cart,origin,deposits,level);
+ }
+ const unloaded=carts.filter(({cart,empty})=>!empty&&cart.empty);
+ for(const {cart,origin,energy} of unloaded)startDelivery(cart.radioactive?{...cart,energy}:cart,origin);
+ if(!wasDownOpen&&downHatchOpen(state)){
+  hatchOpenedAt=performance.now();
+  hatchUnlockSoundPending=true;
+ }
+ if(level.actions!==previousActions){
+  if(tool.type==='drill')spinDrill(slot);
+  playSound(tool.type);
+  recordMagneticContacts(carts);
+ }else{if(/^(Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message))showBoardHint(message);playSound('pushDenied');}
+ if(brokenTool)openWorkshop(brokenTool);
+ refresh(message);
+}
+
+const overDialog=document.querySelector('#restart-dialog');
+const phaseDialog=document.querySelector('#phase-dialog');
+const phaseButtons=document.querySelector('#phase-buttons');
+const campaignGuide=document.querySelector('#campaign-guide');
+
+function renderCampaignGuide(){
+  const {floors}=newGame();
+  const number=index=>String(index+1).padStart(2,'0');
+  const phases=matches=>floors.flatMap((level,index)=>matches(level,index)?[number(index)]:[]).join(', ');
+  const sections=[
+    ['Oficinas', floors.flatMap((level,index)=>level.shop?[
+      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (próxima ao portal H)'}.`
+    ]:[])],
+    ['Ferramentas à venda nas oficinas', Object.entries({
+      bar:'Acopla e puxa caixas com encaixe quadrado.',
+      ball:'Acopla e puxa caixas com encaixe redondo.',
+      spike:'Acopla e puxa caixas com encaixe triangular.',
+      light:'Ilumina uma fase escura.',
+      magnet:'Acopla automaticamente a caixas e ferramentas. Não quebra. Cada passo com a carga custa 5 LEDs da bateria. Gire para soltar.',
+      drill:'Avance contra uma rocha frágil com a broca apontada para ela.',
+    }).map(([type,description])=>`${TOOLS[type].name} · ${TOOLS[type].price} CR. ${description}`)],
+    ['Mudanças de regra e de desafio', [
+      `Fases ${phases(level=>level.wreck)} — recupere LEDs da bateria ao passar ao lado de um destroço.`,
+      `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
+      'As luzes de cada estação indicam as recargas disponíveis nesta fase.',
+      `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
+      `Fases ${DOCK_FLOORS.filter(Boolean).map(number).join(', ')} — entre no H para voltar à Base. Os quatro retornos guardam os últimos destinos. A viagem custa até 10 LEDs.`,
+      `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
+      'Use o encaixe quadrado para puxar uma caixa presa na borda.',
+      `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
+      `Fases ${phases(level=>level.hazards.length)} — entrar em pisos eletrificados custa pelo menos 2 LEDs.`,
+      `Fases ${phases(level=>level.required.length>1)} — duas entregas por fase.`,
+      `Fases ${phases(level=>level.fragile?.length)} — rochas frágeis removíveis com o perfurador.`,
+      `Fase ${phases(level=>level.exit)} — o portal EXIT conclui o desafio.`,
+    ]],
+  ];
+  const content=document.querySelector('#campaign-guide-content');
+  for(const [title,entries] of sections){
+    const heading=document.createElement('h3');heading.textContent=title;
+    const list=document.createElement('ul');
+    for(const entry of entries.filter(text=>!text.startsWith('Fases  —'))){
+      const item=document.createElement('li');item.textContent=entry;list.append(item);
+    }
+    content.append(heading,list);
+  }
+}
+renderCampaignGuide();
+
+function openPhaseDialog(showGuide){
+  if(interactionBusy()&&!state.over)return;
+  overDialog.close();
+  const floors=state.mine===1?state.floors:newGame().floors;
+  const fragment=document.createDocumentFragment();
+  for(const [index,level]of floors.entries()){
+    const button=document.createElement('button');button.type='button';button.dataset.phase=index;
+    button.setAttribute('aria-label',`Fase ${level.name.replace(' · ',' — ')}`);
+    if(state.mine===1&&state.floor===index)button.setAttribute('aria-current','true');
+    const number=document.createElement('strong');number.textContent=String(index+1).padStart(2,'0');
+    const name=document.createElement('span');name.textContent=level.name.replace(/^\d+\s*·\s*/,'');
+    button.append(number,name);fragment.append(button);
+  }
+  campaignGuide.open=showGuide;
+  phaseButtons.replaceChildren(fragment);phaseDialog.showModal();playSound('uiOpen');
+  const focusTarget=showGuide?campaignGuide.querySelector('summary'):phaseButtons.querySelector('[aria-current="true"]');
+  focusTarget?.focus({preventScroll:true});
+  phaseDialog.scrollTop=0;
+}
+document.querySelector('#open-phases').addEventListener('click',()=>openPhaseDialog(false));
+document.querySelector('#open-progression').addEventListener('click',()=>openPhaseDialog(true));
+document.querySelector('#close-phases').addEventListener('click',()=>{phaseDialog.close();playSound('uiBack');});
+phaseButtons.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-phase]');if(!button)return;
+  let brokenTool;
+  const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
+  if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
+  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
+  Object.assign(tracks,makeDrive());syncVisuals();invalidateFloor();refresh(message);
+  phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
+  if(brokenTool)openWorkshop(brokenTool);
+});
+const gameOverOverlay=document.querySelector('#game-over');
+const completionRestart=document.querySelector('#completion-restart');
+const completionMenu=document.querySelector('#completion-menu');
+const studioTest=authoredChallenge.options.nonce&&!authoredChallenge.options.preview&&!authoredChallenge.options.practice;
+if(studioTest){
+  const isolated=authoredChallenge.options.mode==='phase-sequence';
+  if(isolated){
+    const title=document.querySelector('#completion-title');
+    title.textContent='FASE CONCLUÍDA';
+    title.style.cssText='width:95%;font-size:clamp(12px,5vw,26px);text-align:center;white-space:normal';
+  }
+  completionMenu.textContent=isolated?'Testar desafio completo':'Compartilhar desafio';
+  completionMenu.style.font='bold clamp(14px,4vw,20px)/1.25 monospace';
+  completionMenu.addEventListener('click',event=>{
+    event.preventDefault();
+    if(state.completed)parent.postMessage({kind:'minerbot-v100-finish-action',nonce:authoredChallenge.options.nonce},location.origin);
+  });
+}
+document.querySelector('#reset-phase').addEventListener('click',()=>{
+  transition=null;pointer=null;
+  let brokenTool;
+  const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
+  gameOverStarted=null;gameOverOverlay.hidden=true;
+  phaseDialog.close();overDialog.close();
+  Object.assign(tracks,makeDrive());
+  syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
+  canvas.focus({preventScroll:true});playSound('liftReady');
+  if(brokenTool)openWorkshop(brokenTool);
+});
+overDialog.addEventListener('cancel',e=>e.preventDefault());
+function showChallengeCompletion(){
+  if(!gameOverOverlay.hidden&&gameOverOverlay.dataset.result==='completed')return;
+  pointer=null;
+  overDialog.close();
+  const duration=missionDuration();
+  const seconds=duration===null?null:Math.floor(duration/1000);
+  const time=seconds===null?'Tempo indisponível':`Tempo corrido · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
+  const timeRow=document.querySelector('#completion-time');
+  timeRow.querySelector('span').textContent=time;
+  const timeArt=timeRow.querySelector('svg');
+  const marks=[...time.toUpperCase()].map((character,index)=>{
+   const mark=document.createElementNS(timeArt.namespaceURI,'use');
+   mark.setAttribute('href','#result-glyph-'+character.codePointAt(0));
+   mark.setAttribute('x',index*6);
+   return mark;
+  });
+  timeArt.setAttribute('viewBox',`0 0 ${time.length*6-1} 10`);
+  timeArt.querySelector('g').replaceChildren(...marks);
+  gameOverOverlay.dataset.result='completed';
+  gameOverOverlay.setAttribute('aria-labelledby','completion-title');
+  gameOverOverlay.hidden=false;
+  status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Fase concluída. ':'Missão concluída. ')+time+'.';
+  completionRestart.focus({preventScroll:true});
+}
+function showGameOver(){
+  overDialog.close();pointer=null;
+  energyTransfer=null;chargeTransferUntil=0;
+  if(gameOverStarted!==null)return;
+  gameOverStarted=performance.now();
+  delete gameOverOverlay.dataset.result;
+  gameOverOverlay.setAttribute('aria-labelledby','game-over-title');
+  gameOverOverlay.hidden=false;
+  status.textContent='Game Over. Bateria esgotada. Selecione Restart para começar uma nova partida.';
+  playSound('powerDown');
+  document.querySelector('#restart').focus({preventScroll:true});
+}
+function resetClassic(home,slot){
+  if(workshop.open||transition||cargoTransits.length||workshopArrival)return;
+  pointer=null;energyTransfer=null;gameOverStarted=null;gameOverOverlay.hidden=true;
+  if(home){
+    if(interactionBusy())return;
+    const before=structuredClone(state);
+    if(!classic.home(state,slot))return showBoardHint('Solte a carga e confira a bateria.');
+    beginTransition(before,state,current(state).name,HOME_PADS[slot]??current(before).dock);
+    return;
+  }
+  classic.retry(state);
+  overDialog.close();phaseDialog.close();Object.assign(tracks,makeDrive());
+  syncVisuals();invalidateFloor();refresh();canvas.focus({preventScroll:true});playSound('liftReady');
+}
+function restart(){
+  if(classic)return resetClassic(false);
+  if(training)return training.retry();
+  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
+  Object.assign(tracks,makeDrive());
+  state=restartAuthoringOperation();overDialog.close();syncVisuals();invalidateFloor();
+  refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
+  canvas.focus({preventScroll:true});
+  playSound('powerOn');
+}
+document.querySelector('#restart').addEventListener('click',restart);
+completionRestart.addEventListener('click',restart);
+document.querySelector('#confirm-restart').addEventListener('click',restart);
+document.querySelector('#continue').addEventListener('click',()=>overDialog.close());
+
+function drawRobotShadow() {
+  ctx.save();
+  ctx.translate(boardX(visual.x)+.5*tile,boardY(visual.y)+.5*tile);
+  paintShadow(ctx,image,tile,tracks,visual.turns*Math.PI/2);
+  ctx.restore();
+}
+
+function updateRobotTracks(robotTransit,dt){
+  const x=robotTransit?.x??visual.x,y=robotTransit?.y??visual.y;
+  if(!state.over&&!robotTransit)advanceDrive(tracks,x-tracks.x,y-tracks.y,dt);
+  tracks.x=x;tracks.y=y;
+}
+
+// Wrecks retain their static undercarriage.
+function paintRobotTracks(ctx,roll){
+  ctx.save();
+  if(state.over)ctx.filter='brightness(.65) saturate(.45)';
+  // An independent lower chassis lets the tool turret retain its puzzle orientation.
+  ctx.fillStyle='#252b28';ctx.beginPath();ctx.roundRect(-.30,-.24,.60,.48,.08);ctx.fill();
+  for(const side of [-1,1]){
+    const left=side*.33-.08,top=-.35,beltWidth=.16,beltLength=.70;
+    ctx.save();
+    ctx.shadowColor='#080b0bcc';ctx.shadowBlur=tile*.025;ctx.shadowOffsetY=tile*.015;
+    ctx.fillStyle='#171d1d';ctx.strokeStyle='#101516';ctx.lineWidth=.016;
+    ctx.beginPath();ctx.roundRect(left,top,beltWidth,beltLength,.075);ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    ctx.beginPath();ctx.roundRect(left+.012,top+.012,beltWidth-.024,beltLength-.024,.065);ctx.clip();
+    const rubber=ctx.createLinearGradient(left,0,left+beltWidth,0);
+    rubber.addColorStop(0,'#665f50');rubber.addColorStop(.13,'#373b36');
+    rubber.addColorStop(.50,'#1b2425');rubber.addColorStop(.84,'#4b4d42');rubber.addColorStop(1,'#80715a');
+    ctx.fillStyle=rubber;ctx.fillRect(left,top,beltWidth,beltLength);
+    for(let i=-2;i<15;i++){
+      const y=top+i*.072+roll;
+      const metal=ctx.createLinearGradient(0,y,0,y+.057);
+      metal.addColorStop(0,'#a39a7b');metal.addColorStop(.16,'#6b6b5b');
+      metal.addColorStop(.48,'#424a45');metal.addColorStop(1,'#242d2a');
+      ctx.fillStyle=metal;ctx.fillRect(left+.018,y,beltWidth-.036,.057);
+      // Raised crosswise grousers, dark joints and small hinge pins.
+      ctx.fillStyle='#99917a';ctx.fillRect(left+.025,y+.012,beltWidth-.05,.009);
+      ctx.fillStyle='#111b1b';ctx.fillRect(left+.017,y+.055,beltWidth-.034,.012);
+      for(const pinX of [left+.029,left+beltWidth-.029]){
+        ctx.fillStyle='#c0aa7a';ctx.beginPath();ctx.arc(pinX,y+.032,.008,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#2b302c';ctx.fillRect(pinX-.004,y+.028,.008,.003);
+      }
+      ctx.fillStyle=i%2?'#b69b6440':'#d1b47530';
+      ctx.fillRect(left+.049+(i%3)*.019,y+.025,.036,.005);
+    }
+    // Narrow continuous side chains stay readable outside the yellow body.
+    ctx.strokeStyle='#9d8a64';ctx.lineWidth=.010;
+    for(const rail of [left+.009,left+beltWidth-.009]){
+      ctx.beginPath();ctx.moveTo(rail,top+.06);ctx.lineTo(rail,top+beltLength-.06);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawStation(point, index, color) {
+  const x = boardX(point.x);
+  const y = boardY(point.y);
+  if (stationReady) {
+    const atlas=index!==1&&lampStationImage.naturalWidth?lampStationImage:stationImage;
+    const sw=atlas.width/3;
+    ctx.drawImage(atlas, index * sw, 0, sw, atlas.height, x + tile * .025, y + tile * .025, tile * .95, tile * .95);
+  } else {
+    ctx.fillStyle = '#262e2b';
+    ctx.fillRect(x + tile * .08, y + tile * .08, tile * .84, tile * .84);
+    ctx.strokeStyle = color;
+    ctx.strokeRect(x + tile * .1, y + tile * .1, tile * .8, tile * .8);
+  }
+}
+function liftEase(elapsed, start, duration) {
+  const progress = Math.max(0, Math.min(1, (elapsed - start) / duration));
+  return progress * progress * (3 - 2 * progress);
+}
+function drawEnvironment(time,rockAt){
+  if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
+  const level = current(state);
+  if (hasLift(state)) drawHomePads(time);
+  else if(level.checkpoints) drawHomePads(time);
+  drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
+  if (hasUpHatch(state)){
+    const back=returnPortal(state);
+    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+1:0),level.entryModule);
+  }
+  if(level.portals){
+    for(const portal of level.portals){
+      if(level.walls.some(w=>sameCell(w,portal)))continue;
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':classic?portal.target:portal.target+1);
+    }
+  }else if (hasDownHatch(state)) {
+    const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
+    drawHatch(level.down,false,progress,classic?state.floor+1:undefined);
+  }
+  if(level.shop){
+    if(state.mine===1&&state.floor===0&&!classic)drawReserveBerths();
+    drawWorkshop(level.shop);
+  }
+  if(level.collector&&!level.walls.some(w=>sameCell(w,level.collector))){
+    const pad=level.collector,hit=fractures.get(pad);
+    drawStation(pad,1,'#e9ba61');
+    if(hit&&time-hit.started<CRUSH){
+      ctx.save();
+      ctx.translate(boardX(pad.x)+tile*.5,boardY(pad.y)+tile*.5);
+      ctx.scale(tile,tile);
+      collectFragments(ctx,hit,time-hit.started,liftEase,transportNoise,pileColors);
+      ctx.restore();
+    }else if(hit)fractures.delete(pad);
+  }
+  for(const deposit of level.looseOre??[])drawOrePile(deposit);
+  for(const {deposit,started} of pickups.values()){
+    const gathered=liftEase(time-started,PICKUP.gather,PICKUP.filled-PICKUP.gather);
+    if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
+  }
+  if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
+  for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
+  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,training?.destination??'EXIT');
+  const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
+  for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
+  for(const p of level.walls){
+    if(p.ore&&mineralImage.naturalWidth){mineralPiece(p,false);continue;}
+    if(p.pipe && hasPipeArt)continue;
+    const x=boardX(p.x),y=boardY(p.y);
+    if (rockImage.naturalWidth) {
+      ctx.save();
+      ctx.translate(x + tile / 2, y + tile / 2);
+      ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18 + (p.rotation ?? 0) * Math.PI / 180);
+      ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
+      const fragile = level.fragile?.some(q=>sameCell(p,q));
+      const rock = fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
+      ctx.drawImage(rock, -tile * .49, -tile * .49, tile * .98, tile * .98);
+      ctx.restore();
+      continue;
+    }
+    const shade=ctx.createLinearGradient(x,y,x+tile,y+tile);shade.addColorStop(0,'#716953');shade.addColorStop(.3,'#4b4b3d');shade.addColorStop(1,'#222a24');
+    ctx.fillStyle=shade;ctx.strokeStyle='#171c17';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+tile*.12,y+tile*.06);ctx.lineTo(x+tile*.78,y+tile*.02);ctx.lineTo(x+tile*.98,y+tile*.3);ctx.lineTo(x+tile*.91,y+tile*.88);ctx.lineTo(x+tile*.3,y+tile*.98);ctx.lineTo(x+tile*.02,y+tile*.7);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#a8996c55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+tile*.12,y+tile*.17);ctx.lineTo(x+tile*.5,y+tile*.32);ctx.lineTo(x+tile*.8,y+tile*.13);ctx.moveTo(x+tile*.5,y+tile*.32);ctx.lineTo(x+tile*.65,y+tile*.8);ctx.stroke();
+  }
+}
+
+function drawWorkshop(point){
+ if(!workshopImage.naturalWidth){
+  drawStation(point,0,'#80c6bb');
+ }
+}
+
+function drawWorkshopRoof(point,time){
+ if(workshopImage.naturalWidth){
+  ctx.save();
+  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
+  const entrance=workshopEntrance(state);
+  ctx.rotate(Math.atan2(entrance.x-point.x,point.y-entrance.y));
+  ctx.drawImage(workshopImage,-tile*.5,-tile*.5,tile,tile);
+  // Small recessed status lens beside the entrance; occupancy follows the robot.
+  const lx=tile*.29,ly=-tile*.30,r=tile*.036;
+  const occupied=sameCell(state,point);
+  const pulse=.55+.45*(.5+.5*Math.sin(time/240));
+  ctx.fillStyle='#202521';ctx.beginPath();ctx.arc(lx,ly,r*1.35,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#8a8874';ctx.lineWidth=tile*.009;ctx.stroke();
+  if(occupied){
+    const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,r*2.8);
+    glow.addColorStop(0,`rgba(111,255,89,${pulse})`);glow.addColorStop(1,'rgba(111,255,89,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(lx,ly,r*2.8,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle=occupied?`rgba(128,255,87,${pulse})`:'#294132';ctx.beginPath();ctx.arc(lx,ly,r,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  return;
+ }
+ ctx.save();
+ ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
+ ctx.scale(tile,tile);
+ // Roof is metal, with a single recessed entrance facing the approach.
+ const entrance=workshopEntrance(state);
+ ctx.rotate(Math.atan2(point.x-entrance.x,entrance.y-point.y));
+ ctx.fillStyle='#171a18';ctx.fillRect(-.46,-.46,.92,.92);
+ const roof=ctx.createLinearGradient(-.42,-.42,.42,.42);
+ roof.addColorStop(0,'#77756b');roof.addColorStop(.48,'#55554d');roof.addColorStop(1,'#373b38');
+ ctx.fillStyle=roof;ctx.fillRect(-.40,-.40,.80,.72);
+ ctx.lineWidth=.027;ctx.strokeStyle='#bd8b42';ctx.strokeRect(-.40,-.40,.80,.72);
+ ctx.strokeStyle='#242826';ctx.lineWidth=.012;
+ for(const y of [-.32,-.20,-.08,.04,.16,.28]){ctx.beginPath();ctx.moveTo(-.38,y);ctx.lineTo(.38,y);ctx.stroke();}
+ for(const x of [-.35,.35])for(const y of [-.35,.27]){ctx.fillStyle='#252822';ctx.beginPath();ctx.arc(x,y,.018,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#101513';ctx.fillRect(-.28,.32,.56,.13);
+ ctx.fillStyle='#d6a658';ctx.fillRect(-.40,.32,.12,.13);ctx.fillRect(.28,.32,.12,.13);
+ ctx.fillStyle='#e7d9b4';ctx.beginPath();ctx.moveTo(-.07,.475);ctx.lineTo(.07,.475);ctx.lineTo(.07,.43);ctx.lineTo(.14,.43);ctx.lineTo(0,.345);ctx.lineTo(-.14,.43);ctx.lineTo(-.07,.43);ctx.closePath();ctx.fill();
+ ctx.translate(0,-.035);
+ ctx.beginPath();
+ for(let tooth=0;tooth<12;tooth++){
+  for(const [offset,radius] of [[0,.152],[.20,.192],[.57,.192],[.77,.152]]){
+   const angle=(tooth+offset)*Math.PI/6;
+   const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+   if(tooth===0&&offset===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+ }
+ ctx.closePath();
+ ctx.moveTo(.075,0);ctx.arc(0,0,.075,0,Math.PI*2);
+ ctx.fillStyle='#e7d9b4';ctx.globalAlpha=.78;ctx.fill('evenodd');
+ ctx.restore();
+}
+
+function drawDarkness(){
+ const level=current(state);
+ if(!level.dark||level.lit)return;
+ const x=boardX(visual.x)+tile*.5,y=boardY(visual.y)+tile*.5;
+ const shade=ctx.createRadialGradient(x,y,tile*.42,x,y,tile*1.9);
+ shade.addColorStop(0,'#06080a08');shade.addColorStop(1,'#05070be8');
+ ctx.fillStyle=shade;ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+}
+
+function drawHazard(point, time) {
+  const x = boardX(point.x), y = boardY(point.y);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(tile, tile);
+  if(hazardImage.naturalWidth){
+    const neighbors=current(state).hazards;
+    const horizontal=neighbors.some(p=>p.y===point.y&&Math.abs(p.x-point.x)===1);
+    const vertical=neighbors.some(p=>p.x===point.x&&Math.abs(p.y-point.y)===1);
+    ctx.translate(.5,.5);
+    if(vertical&&!horizontal)ctx.rotate(Math.PI/2);
+    ctx.drawImage(hazardImage,-.49,-.16,.98,.32);
+    // Electrical emission stays localized to the damaged insulation.
+    const tick=Math.floor(time/85)+point.x*19+point.y*31;
+    const intensity=.35+.65*(.5+.5*Math.sin(time/110+point.x+point.y));
+    const glow=ctx.createRadialGradient(.055,0,0,.055,0,.16);
+    glow.addColorStop(0,`rgba(116,241,255,${intensity*.65})`);
+    glow.addColorStop(1,'rgba(116,241,255,0)');
+    ctx.fillStyle=glow;ctx.fillRect(-.12,-.17,.36,.34);
+    if(tick%5!==0){
+      ctx.beginPath();ctx.moveTo(.025,.045);
+      ctx.lineTo(.075,-.015);ctx.lineTo(.03+.04*Math.sin(tick*2.3),-.06);
+      ctx.lineTo(.08+.035*Math.cos(tick*1.7),-.115);
+      ctx.strokeStyle=`rgba(111,226,255,${intensity*.55})`;ctx.lineWidth=.032;ctx.stroke();
+      ctx.strokeStyle=`rgba(226,255,255,${intensity})`;ctx.lineWidth=.012;ctx.stroke();
+    }
+    ctx.restore();return;
+  }
+  ctx.fillStyle = '#292420d9';
+  ctx.fillRect(.14, .26, .72, .48);
+  ctx.strokeStyle = '#a07a48';
+  ctx.lineWidth = .023;
+  ctx.strokeRect(.14, .26, .72, .48);
+  ctx.strokeStyle = '#66492f';
+  for (let i = 1; i <= 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(.14 + i * .12, .28);
+    ctx.lineTo(.14 + i * .12, .72);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(125, 223, 228, ${.53 + Math.sin(time / 125 + point.x + point.y) * .26})`;
+  ctx.lineWidth = .025;
+  ctx.beginPath();
+  ctx.moveTo(.24, .55);ctx.lineTo(.43, .38);ctx.lineTo(.50, .56);ctx.lineTo(.72, .43);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRobotShock(time){
+ const elapsed=time-shockStarted,duration=440;
+ if(elapsed<0||elapsed>=duration)return;
+ const fade=1-elapsed/duration,frame=Math.floor(elapsed/55);
+ ctx.save();ctx.translate(boardX(visual.x)+tile*.5,boardY(visual.y)+tile*.5);ctx.scale(tile,tile);
+ for(let i=0;i<7;i++){
+  const angle=i*Math.PI*2/7+frame*.41;
+  const inner=.36+.025*Math.sin(i+frame),outer=.57+.07*Math.sin(i*2.1+frame*1.7);
+  ctx.beginPath();ctx.moveTo(Math.cos(angle)*inner,Math.sin(angle)*inner);
+  for(let j=1;j<=4;j++){
+   const r=inner+(outer-inner)*j/4,a=angle+(j%2?.10:-.08)*Math.sin(i+frame*2+j);
+   ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+  }
+  ctx.strokeStyle=`rgba(78,210,255,${fade*.65})`;ctx.lineWidth=.048;ctx.stroke();
+  ctx.strokeStyle=`rgba(224,255,255,${fade})`;ctx.lineWidth=.015;ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function wreckArtwork(wreck) {
+  const model = wreck.model;
+  if (model !== 'crushed' && model !== 'burnt') return originalWreck;
+  const art = model === 'crushed' ? crushedWreck : burntWreck;
+  if (!art.src) art.src = 'assets/wreck-'+model+'.png';
+  return art.naturalWidth ? art : originalWreck;
+}
+function drawWreck(time, wreck=current(state).wreck) {
+  if (!wreck) return;
+  const x = boardX(wreck.x) + .5 * tile;
+  const y = boardY(wreck.y) + .5 * tile;
+  const angle = (wreck.rotation ?? 0) * Math.PI / 180;
+  const socketX = tile * .36, socketY = tile * .19;
+  const transferring = time < chargeTransferUntil && energyTransfer?.wreck === wreck;
+  if (transferring) {
+    // O cabo fica no tabuleiro e acompanha o conector girado.
+    const plugX = x + socketX * Math.cos(angle) - socketY * Math.sin(angle);
+    const plugY = y + socketX * Math.sin(angle) + socketY * Math.cos(angle);
+    const endX = boardX(visual.x) + (.5 - (state.x - wreck.x) * .34) * tile;
+    const endY = boardY(visual.y) + (.5 - (state.y - wreck.y) * .34) * tile;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(plugX, plugY);
+    ctx.quadraticCurveTo((plugX + endX) / 2 + tile * .12, (plugY + endY) / 2 + tile * .16, endX, endY);
+    ctx.strokeStyle = '#191d20';
+    ctx.lineWidth = tile * .09;
+    ctx.stroke();
+    ctx.strokeStyle = '#9ef4e5';
+    ctx.lineWidth = tile * .035;
+    ctx.stroke();
+    ctx.strokeStyle = '#26767e';
+    ctx.setLineDash([tile * .065, tile * .11]);
+    ctx.lineDashOffset = -time * tile * .002;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.save();
+  ctx.scale(tile*1.14,tile*1.08);
+  paintRobotTracks(ctx,0);
+  ctx.restore();
+  ctx.translate(-x,-y);
+  const plugX = x + socketX, plugY = y + socketY;
+  const wreckImage = wreckArtwork(wreck);
+  if (wreckImage.naturalWidth) {
+    ctx.drawImage(wreckImage, x - tile * .48, y - tile * .46, tile * .96, tile * .92);
+  } else if (ready) {
+    if(state.over)ctx.filter='brightness(.65) saturate(.45)';
+    ctx.drawImage(image,0,0,512,512,x-tile*.5,y-tile*.5,tile,tile);
+  }
+
+  const reserve=energyTransfer?.wreck===wreck
+    ? energyTransfer.startCharge-(energyTransfer.startMoves-energyTransfer.displayMoves)
+    : wreck.charge;
+  {
+    ctx.strokeStyle='#56523a';ctx.lineWidth=tile*.032;
+    for(let i=0;i<12;i++){
+      const angle=(-.485+i*2/22)*Math.PI;
+      ctx.beginPath();ctx.arc(x,y-tile*.032,tile*.115,angle,angle+.06*Math.PI);ctx.stroke();
+    }
+  }
+  if (reserve > 0) {
+    ctx.strokeStyle = '#efad50';
+    ctx.lineWidth = tile * .032;
+    for (let i = 0; i < reserve; i++) {
+      const angle = (-.485 + i * 2 / 22) * Math.PI;
+      ctx.beginPath();
+      ctx.arc(x, y - tile * .032, tile * .115, angle, angle + .06 * Math.PI);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#181e21';
+  ctx.fillRect(plugX - tile * .065, plugY - tile * .065, tile * .13, tile * .13);
+  ctx.strokeStyle = '#a99576';
+  ctx.lineWidth = tile * .022;
+  ctx.strokeRect(plugX - tile * .052, plugY - tile * .052, tile * .104, tile * .104);
+  ctx.fillStyle = transferring ? '#a9f7ed' : reserve > 0 ? '#dbaa63' : '#5a5751';
+  ctx.fillRect(plugX - tile * .022, plugY - tile * .029, tile * .044, tile * .058);
+  ctx.restore();
+}
+
+function makeLampGlass(source) {
+  const surface=document.createElement('canvas');
+  surface.width=source.naturalWidth;surface.height=source.naturalHeight;
+  const paint=surface.getContext('2d',{willReadFrequently:true});
+  paint.drawImage(source,0,0);
+  const pixels=paint.getImageData(0,0,surface.width,surface.height);
+  const data=pixels.data;
+  for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    if(g<=r*1.08||g<=b*1.3||g-r<=12){data[i+3]=0;continue;}
+    const gray=18+(.2126*r+.7152*g+.0722*b)*.16;
+    data[i]=gray*.96;data[i+1]=gray;data[i+2]=gray*.98;
+  }
+  paint.putImageData(pixels,0,0);
+  lampGlassStates.set(source,surface);
+}
+
+function drawLampState(point,corner,intensity,source=lampStationImage) {
+  if(intensity>=.999)return;
+  const x=boardX(point.x),y=boardY(point.y);
+  const material=lampGlassStates.get(source);
+  if(!material)return;
+  const [column,row]=[[0,0],[1,0],[1,1],[0,1]][corner];
+  const sw=source.naturalWidth/3;
+  const sh=source.naturalHeight;
+  const inset=.025;
+  const scale=.95;
+  ctx.save();
+  ctx.globalAlpha=1-Math.max(0,intensity);
+  ctx.drawImage(material,2*sw+column*sw/2,row*sh/2,sw/2,sh/2,
+    x+tile*(inset+column*scale/2),y+tile*(inset+row*scale/2),tile*scale/2,tile*scale/2);
+  ctx.restore();
+}
+
+function drawReserveBerths(){
+  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0);
+}
+
+function drawChargingPlatform(point,charges) {
+  if(!chargerAtlas.naturalWidth)return;
+  drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
+}
+
+function drawHomePads(time){
+  const base=state.floor===0;
+  for(const point of base?HOME_PADS:current(state).checkpoints??[current(state).dock]){
+    const target=homeTarget(state,point);
+    const side=base?'west':point.module??(point.x===COLS-1?'west':'east');
+    drawHomePortal(ctx,homeArt,homeStencil,boardX(point.x),boardY(point.y),tile,side,target!==null,time,landscape);
+    if(target>0)drawPortalLabel({...point,x:point.x-240/390},classic?target:target+1);
+  }
+}
+
+// Conventional hatches retain their original compact platform beneath the blue field.
+// Cache the tiny worn stencils; the central disk is about .26 of a tile.
+const portalLabelArt = new Map();
+function drawPortalLabel(point,destination){
+  // Each mine has its own numbering; never wrap a destination into three digits.
+  const isExit=destination==='EXIT';
+  if(!isExit&&(!Number.isInteger(destination)||destination<1||destination>99))return;
+  const label=classic&&destination===1?'A1':isExit?destination:String(destination).padStart(2,'0');
+  if(!portalLabelArt.has(label)){
+    const surface=document.createElement('canvas');
+    surface.width=surface.height=128;
+    const ink=surface.getContext('2d');
+    ink.font='900 82px Impact, "Arial Narrow", sans-serif';
+    ink.textAlign='center';ink.textBaseline='middle';
+    ink.strokeStyle='#171b1b';ink.lineWidth=7;ink.lineJoin='round';
+    ink.strokeText(label,64,65,110);
+    ink.fillStyle='#e7d9b4';ink.fillText(label,64,65,110);
+    ink.globalCompositeOperation='destination-out';
+    ink.fillRect(8,49,112,3);ink.fillRect(8,79,112,2);
+    let seed=(isExit?100:destination)*193;
+    for(let i=0;i<100;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const x=seed%128;
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const y=seed%128;
+      ink.globalAlpha=.25+(i%4)*.15;
+      ink.fillRect(x,y,1+(i%3),1+(i%2));
+    }
+    portalLabelArt.set(label,surface);
+  }
+  ctx.save();
+  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.48);
+  if(landscape)ctx.rotate(-Math.PI/2);
+  const size=tile*(isExit?.29:.235);
+  ctx.drawImage(portalLabelArt.get(label),-size/2,-size/2,size,size);
+  ctx.restore();
+}
+
+function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2,side=point.module,column=point.x){
+  drawPhasePortal(ctx,networkDockImage,boardX(point.x),boardY(point.y),tile,up,opening,side,column,performance.now());
+  drawPortalLabel(point,destination);
+}
+
+function transportNoise(index) {
+  const n=Math.sin(index*127.1+311.7)*43758.5453;
+  return n-Math.floor(n);
+}
+
+function clipTransportBody(dissolve) {
+  // Plan-view fragments dissolve from the outline inward; arrival reverses the mask.
+  ctx.beginPath();
+  const count=28, size=tile/count;
+  for(let row=0;row<count;row++)for(let col=0;col<count;col++){
+    const radius=Math.min(1,Math.hypot((col+.5-count/2)/(count/2),(row+.5-count/2)/(count/2)));
+    const threshold=.12+.7*(1-radius)+.18*transportNoise(row*count+col);
+    if(dissolve<threshold)ctx.rect(-tile*.5+col*size,-tile*.5+row*size,size+.3,size+.3);
+  }
+  ctx.clip();
+}
+
+function drawTransportEnergy(transit,time,foreground=false) {
+  if(transit?.dissolve===undefined)return;
+  const {dissolve,beam,departing}=transit;
+  // The beam starts before the robot has finished stepping onto the pad.
+  const center=transit.energyCenter??transit;
+  const x=boardX(center.x)+tile*.5,y=boardY(center.y)+tile*.5;
+  ctx.save();ctx.translate(x,y);ctx.scale(tile,tile);
+  ctx.globalCompositeOperation='lighter';
+  if(!foreground){
+    const glow=ctx.createRadialGradient(0,0,0,0,0,.85);
+    glow.addColorStop(0,`rgba(115,225,255,${beam*.32})`);
+    glow.addColorStop(1,'rgba(33,143,255,0)');ctx.fillStyle=glow;ctx.fillRect(-.85,-.85,1.7,1.7);
+    // All energy stays in the horizontal floor plane, viewed directly from above.
+    ctx.lineWidth=.012;
+    for(let i=0;i<3;i++){
+      const phase=(time/1300+i/3)%1;
+      const radius=departing?.52-phase*.42:.10+phase*.42;
+      ctx.strokeStyle=`rgba(147,237,255,${beam*Math.sin(phase*Math.PI)*.5})`;
+      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+    }
+  }else{
+    const intensity=Math.sin(Math.PI*dissolve);
+    const scanRadius=Math.max(.035,.5*(1-dissolve));
+    ctx.shadowColor='#9cf5ff';ctx.shadowBlur=tile*.13;
+    ctx.strokeStyle=`rgba(211,253,255,${intensity*.9})`;ctx.lineWidth=.022;
+    ctx.beginPath();ctx.arc(0,0,scanRadius,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<115;i++){
+      const seed=transportNoise(i+17), phase=(time/1100+seed)%1;
+      const radius=(departing?1-phase:phase)*(.20+transportNoise(i+180)*.30);
+      const angle=seed*Math.PI*2+(departing?1:-1)*phase*1.8;
+      const px=Math.cos(angle)*radius,py=Math.sin(angle)*radius;
+      const alpha=beam*Math.sin(phase*Math.PI)*(.3+.7*dissolve);
+      ctx.fillStyle=`rgba(${i%4===0?'255,226,167':'160,241,255'},${alpha})`;
+      const size=.007+transportNoise(i+360)*.013;
+      ctx.beginPath();ctx.arc(px,py,size,0,Math.PI*2);ctx.fill();
+    }
+    ctx.strokeStyle=`rgba(166,244,255,${beam*.65})`;ctx.lineWidth=.02;
+    ctx.beginPath();ctx.arc(0,0,.43,0,Math.PI*2);ctx.stroke();
+    const core=ctx.createRadialGradient(0,0,0,0,0,.12);
+    core.addColorStop(0,`rgba(221,253,255,${beam*dissolve*.9})`);
+    core.addColorStop(1,'rgba(96,222,255,0)');
+    ctx.fillStyle=core;ctx.fillRect(-.12,-.12,.24,.24);
+  }
+  ctx.restore();
+}
+
+function drawOre(crate) {
+  if(crate.ore==='R'&&mineralImage.naturalWidth){
+    if(crate.radioactive&&!crate.energy)ctx.filter='grayscale(1) brightness(.65)';
+    mineralTile(ctx,crate,true,-.37,-.37,.74);return;
+  }
+  layer(ctx,crateImage,({B:12,S:13,G:14})[crate.ore]??12);
+}
+
+const pileColors = {
+  R: ['#142c07','#429610','#abf420','#f2ffd6'],
+  B: ['#463026','#81543a','#be8256','#dfaa78'],
+  S: ['#44494b','#767f82','#adb7b8','#dae0dc'],
+  G: ['#554020','#956e32','#cc9e45','#edd17a'],
+};
+
+function drawOrePile(deposit, scale = 1, opacity = 1) {
+  if(mineralImage.naturalWidth)return mineralPiece(deposit,true,scale,opacity);
+  const [shadow,base,face,glint]=pileColors[deposit.ore]??pileColors.S;
+  const seed=deposit.x*419+deposit.y*179+state.floor*613;
+  ctx.save();
+  ctx.translate(boardX(deposit.x)+tile*.5,boardY(deposit.y)+tile*.5);
+  ctx.scale(tile,tile);
+  ctx.beginPath();ctx.rect(-.5,-.5,1,1);ctx.clip();
+  ctx.scale(scale,scale);
+  ctx.globalAlpha=opacity;
+
+  const dust=ctx.createRadialGradient(-.05,.025,.06,-.035,.04,.49);
+  dust.addColorStop(0,shadow+'cc');
+  dust.addColorStop(.58,base+'55');
+  dust.addColorStop(1,base+'00');
+  ctx.fillStyle=dust;ctx.fillRect(-.5,-.5,1,1);
+  for(let i=0;i<86;i++){
+    const n=seed+i*17;
+    const angle=transportNoise(n)*Math.PI*2;
+    const radius=.16+transportNoise(n+1)*.33;
+    const x=Math.cos(angle)*radius;
+    const y=Math.sin(angle)*radius*.88;
+    const grain=.004+transportNoise(n+2)*.012;
+    ctx.fillStyle=i%4===0?glint+'65':base+'95';
+    ctx.beginPath();ctx.ellipse(x,y,grain,grain*.6,angle,0,Math.PI*2);ctx.fill();
+  }
+  // Layer a wide, uneven skirt of fragments under the larger central chunks.
+  for(let i=0;i<40;i++){
+    const n=seed+i*23+301;
+    const angle=i*2.39996;
+    const radius=.43*Math.sqrt(1-i/40);
+    const x=Math.cos(angle)*radius-.027;
+    const y=Math.sin(angle)*radius*.8+.025+Math.sin(angle*2)*.045;
+    const size=(.021+transportNoise(n)*.05)*(1+i/36);
+    ctx.save();ctx.translate(x,y);ctx.rotate(transportNoise(n+1)*Math.PI*2);
+    ctx.fillStyle=shadow;
+    ctx.beginPath();ctx.ellipse(.19*size,.23*size,1.05*size,.72*size,0,0,Math.PI*2);ctx.fill();
+    ctx.scale(size,size);
+    ctx.beginPath();ctx.moveTo(-.92,-.13);ctx.lineTo(-.43,-.77);ctx.lineTo(.49,-.61);
+    ctx.lineTo(.94,.12);ctx.lineTo(.26,.68);ctx.lineTo(-.67,.45);ctx.closePath();
+    ctx.fillStyle=base;ctx.fill();
+    ctx.beginPath();ctx.moveTo(-.92,-.13);ctx.lineTo(-.43,-.77);ctx.lineTo(.49,-.61);
+    ctx.lineTo(.21,.07);ctx.lineTo(-.3,.22);ctx.closePath();
+    ctx.fillStyle=i%5===0?glint:face;ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+const crateFinish=crate=>crate.finish??0;
+function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
+  if(crate.radioactive&&energyImage.naturalWidth&&(crate.empty||crate.ore==='R'))return energyCart(crate,crateVisual,scale,doors,drop);
+  const cx = boardX(crateVisual.x) + .5 * tile;
+  const cy = boardY(crateVisual.y) + .5 * tile;
+  ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
+  if(crateReady){
+    if(crate.radioactive&&energyImage.naturalWidth)energySprite(6);
+    else layer(ctx,crateImage,crateFinish(crate));
+    if(doors!==null)drawCartDoors(doors);
+    if(!crate.empty&&drop<1){
+      ctx.save();
+      if(drop>0){
+        ctx.beginPath();ctx.rect(-.27,-.27,.54,.54);ctx.clip();
+        ctx.translate(0,.19*drop);
+        const size=1-.59*drop;
+        ctx.scale(size,size);
+        ctx.globalAlpha*=1-drop*drop;
+      }
+      drawOre(crate);ctx.restore();
+    }
+    if(!crate.radioactive)for(let side=0;side<4;side++){
+      layer(ctx,crateImage,plateFor(crate,side,CRATE_SOCKETS));
+      ctx.rotate(Math.PI/2);
+    }
+  }else{
+    ctx.fillStyle='#daa039';ctx.fillRect(-.4,-.4,.8,.8);
+    ctx.fillStyle=crate.empty?'#252b29':({B:'#a35f35',S:'#bfc4cb',G:'#ffd359'})[crate.ore];
+    ctx.fillRect(-.28,-.28,.56,.56);
+  }
+  ctx.restore();
+}
+
+function drawCargoTransits(time){
+ for(let i=cargoTransits.length-1;i>=0;i--){
+  const entry=cargoTransits[i],elapsed=time-entry.started;
+  if(entry.receiver&&elapsed>=780){
+    const {receiver,cart}=entry;
+    const appear=liftEase(elapsed,780,390),slide=liftEase(elapsed,1170,370);
+    const pos={x:receiver.x+(cart.x-receiver.x)*slide,y:receiver.y+(cart.y-receiver.y)*slide};
+    const transit={...receiver,dissolve:1-appear,beam:Math.sin(Math.PI*appear),departing:false};
+    drawTransportEnergy(transit,time);
+    ctx.save();ctx.globalAlpha=appear;drawCrate(cart,pos,Math.max(.04,appear));ctx.restore();
+    drawTransportEnergy(transit,time,true);
+    if(elapsed>=1540)cargoTransits.splice(i,1);
+    continue;
+  }
+  if(elapsed>=780){cargoTransits.splice(i,1);continue;}
+  const approach=liftEase(elapsed,0,230),dissolve=liftEase(elapsed,230,510);
+  const x=entry.origin.x+(entry.portal.x-entry.origin.x)*approach,y=entry.origin.y+(entry.portal.y-entry.origin.y)*approach;
+  const transit={x:entry.portal.x,y:entry.portal.y,dissolve,beam:Math.sin(Math.PI*dissolve),departing:true};
+  drawTransportEnergy(transit,time);
+  ctx.save();ctx.globalAlpha=1-dissolve;drawCrate(entry.cart,{x,y},Math.max(.04,1-dissolve*.92));ctx.restore();
+  drawTransportEnergy(transit,time,true);
+ }
+}
+
+function recordMagneticContacts(carts,movingCrate) {
+  let latched=false;
+  let released=false;
+  for(const {cart,bonds,origin} of carts){
+    for(const other of bonds){
+      if(Object.values(cart.bonds??{}).includes(other))continue;
+      magneticContacts.delete([cart.id,other].sort().join('/'));
+      if(cart===movingCrate){
+        const partner=carts.find(entry=>entry.cart.id===other);
+        if(partner){
+          const first=cart.id<other;
+          magneticReleases.push({cart:first?cart:partner.cart,from:first?origin:partner.origin,
+            to:first?partner.origin:origin,started:performance.now()});
+        }
+      }
+      released=true;
+    }
+    for(const other of Object.values(cart.bonds??{})){
+      if(bonds.includes(other))continue;
+      const key=[cart.id,other].sort().join('/');
+      if(magneticContacts.has(key))continue;
+      magneticContacts.set(key,performance.now());
+      latched=true;
+    }
+  }
+  if(latched)playSound('magneticLatch');
+  if(released)playSound('metalContact');
+}
+
+function drawMagneticContacts(time) {
+  const carts=current(state).crates;
+  const positions=new Map();
+  for(const crate of carts){
+    if(!crate.bonds)continue;
+    const delivery=deliveries.find(entry=>entry.crate.id===crate.id);
+    positions.set(crate.id,delivery?deliveryPose(delivery,time):crateVisuals.get(crate.id));
+  }
+  for(const crate of carts){
+    const from=positions.get(crate.id);
+    if(!from)continue;
+    for(const id of Object.values(crate.bonds)){
+      if(crate.id>=id)continue;
+      const to=positions.get(id);
+      if(!to)continue;
+      const key=crate.id+'/'+id;
+      const age=time-(magneticContacts.get(key)??-Infinity);
+      const dx=to.x-from.x,dy=to.y-from.y;
+      const distance=Math.hypot(dx,dy);
+
+      const extension=liftEase(age,0,260);
+
+      ctx.save();
+      ctx.translate(boardX(from.x)+tile*.5,boardY(from.y)+tile*.5);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.scale(tile,tile);
+      drawJoint(ctx,distance,extension);
+      const cycle=(time+transportNoise(crate.x*11+crate.y)*800)%4100;
+      const spark=age>=230&&age<470?(age-230)/240:cycle/185;
+      if(extension>.85&&spark<1){
+        const joint=distance-MOUTH-.014;
+        ctx.globalAlpha=.8*Math.sin(spark*Math.PI);
+        ctx.strokeStyle='#bdf3ff';ctx.shadowColor='#66c9ff';ctx.shadowBlur=tile*.085;
+        ctx.lineWidth=.017;
+        ctx.beginPath();ctx.moveTo(joint-.04,-.071);
+        ctx.lineTo(joint+.015,-.064+transportNoise(Math.floor(time/34))*.06);
+        ctx.lineTo(joint-.021,.025);ctx.lineTo(joint+.021,.072);ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function drawMagneticReleases(time) {
+  for(let i=magneticReleases.length-1;i>=0;i--){
+    const {cart,from,to,started}=magneticReleases[i];
+    const age=Math.max(0,time-started);
+    if(age>=260){magneticReleases.splice(i,1);continue;}
+    const position=crateVisuals.get(cart.id);
+    if(!position)continue;
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const angle=Math.atan2(dy,dx);
+    const remaining=1-liftEase(age,0,205);
+    ctx.save();
+    ctx.translate(boardX(position.x)+tile*.5,boardY(position.y)+tile*.5);
+    ctx.rotate(angle);
+    ctx.scale(tile,tile);
+    drawJoint(ctx,Math.hypot(dx,dy),remaining,false);
+    ctx.restore();
+
+    const spark=Math.sin(Math.PI*Math.min(1,age/170));
+    ctx.save();
+    ctx.translate(boardX((from.x+to.x)/2)+tile*.5,boardY((from.y+to.y)/2)+tile*.5);
+    ctx.rotate(angle);
+    ctx.scale(tile,tile);
+    ctx.strokeStyle='#c7f4ff';ctx.shadowColor='#66c9ff';ctx.shadowBlur=tile*.09;
+    ctx.lineWidth=.016;ctx.globalAlpha=.85*spark;
+    ctx.beginPath();ctx.moveTo(-.065,-.038);ctx.lineTo(-.015,.016);
+    ctx.lineTo(.029,-.022);ctx.lineTo(.076,.044);ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawCartDoors(opening) {
+  ctx.fillStyle = '#0d1110';
+  ctx.fillRect(-.265,-.265,.53,.53);
+  const panelWidth=.265*(1-opening);
+  for (const side of [-1,1]) {
+    const x=side<0?-.265:.265-panelWidth;
+    const steel=ctx.createLinearGradient(x,-.25,x+panelWidth,.25);
+    steel.addColorStop(0,'#777366');steel.addColorStop(.4,'#353e38');steel.addColorStop(1,'#535649');
+    ctx.fillStyle=steel;ctx.fillRect(x,-.265,panelWidth,.53);
+    ctx.strokeStyle='#a79976';ctx.lineWidth=.012;
+    ctx.strokeRect(x,-.265,panelWidth,.53);
+  }
+}
+
+function drawCoupling(cart) {
+  if(!cart)return;
+  const x=boardX(visual.x)+tile*.5,y=boardY(visual.y)+tile*.5;
+  const cx=boardX(cart.x)+tile*.5,cy=boardY(cart.y)+tile*.5;
+  const distance=Math.hypot(cx-x,cy-y);
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(cy-y,cx-x));
+  const tip=distance-tile*.36;
+  const steel=ctx.createLinearGradient(0,-tile*.05,0,tile*.05);
+  steel.addColorStop(0,'#b7ae91');steel.addColorStop(.28,'#716f60');steel.addColorStop(.7,'#343c34');steel.addColorStop(1,'#85816b');
+  ctx.fillStyle=steel;ctx.strokeStyle='#232c26';ctx.lineWidth=tile*.012;
+  ctx.beginPath();ctx.roundRect(tile*.37,-tile*.045,Math.max(tile*.02,tip-tile*.37),tile*.09,tile*.014);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#47483b';ctx.fillRect(tip-tile*.055,-tile*.073,tile*.066,tile*.146);
+  ctx.strokeStyle='#b1a37e';ctx.lineWidth=tile*.012;
+  ctx.beginPath();ctx.moveTo(tip-tile*.035,-tile*.06);ctx.lineTo(tip-tile*.008,-tile*.06);ctx.lineTo(tip-tile*.008,tile*.06);ctx.lineTo(tip-tile*.035,tile*.06);ctx.stroke();
+  ctx.restore();
+}
+
+function startPickup(crate, origin, deposits, level) {
+  if(deposits===level.looseOre)return;
+  const deposit=deposits?.find(point=>sameCell(point,crate));
+  if(deposit){pickups.set(crate.id,{deposit,origin,started:performance.now()});playSound('pickup');}
+}
+
+function drawPickup(crate, position, elapsed) {
+  // Reach the pile before opening the floor. All fragments stay in the well.
+  const lift=liftEase(elapsed,100,PICKUP.approach-100)
+    *(1-liftEase(elapsed,PICKUP.filled,PICKUP.end-PICKUP.filled));
+  const raised={x:position.x,y:position.y-.11*lift};
+  const doors=liftEase(elapsed,PICKUP.approach,180)
+    *(1-liftEase(elapsed,PICKUP.filled-120,260));
+  const fill=liftEase(elapsed,PICKUP.gather+35,PICKUP.filled-PICKUP.gather-35);
+  drawCrate({...crate,empty:fill===0},raised,1+.04*lift,doors||null,1-fill);
+}
+
+function crateAnimating(crate) {
+  const pickup=pickups.get(crate.id);
+  if(pickup&&performance.now()-pickup.started<PICKUP.end)return 'A caixa ainda está recolhendo minério.';
+  return crateUnloading(crate);
+}
+
+function crateUnloading(crate, time = performance.now()) {
+  return deliveries.some(entry=>entry.crate.id===crate.id&&time-entry.started<UNLOAD.end);
+}
+
+function startDelivery(crate, origin, push = null) {
+  deliveries.push({crate:{...crate,empty:false},origin,push,started:performance.now(),soundStage:0});
+  playSound('cargo');
+}
+
+function deliveryPose({crate,origin,push,started},time) {
+    const elapsed=Math.max(0,time-started);
+    const approach=Math.min(1,(1-Math.exp(-elapsed/44))/(1-Math.exp(-UNLOAD.climbEnd/44)));
+    const height=liftEase(elapsed,90,UNLOAD.climbEnd-90)
+      *(1-liftEase(elapsed,UNLOAD.settleStart,UNLOAD.end-UNLOAD.settleStart));
+    const x=origin.x+(crate.x-origin.x)*approach;
+    const y=origin.y+(crate.y-origin.y)*approach;
+    const offset=push?.dy===1?.035:.12;
+    return {x,groundY:y,y:y-offset*height,height};
+}
+
+function drawDeliveries(time) {
+  for (let i = deliveries.length - 1; i >= 0; i--) {
+    const delivery=deliveries[i];
+    const {crate, started} = delivery;
+    const elapsed = time - started;
+    if (elapsed >= UNLOAD.end) {
+      deliveries.splice(i, 1);
+      continue;
+    }
+    const soundStage=elapsed>=UNLOAD.closeStart?3:elapsed>=UNLOAD.dropStart?2:elapsed>=UNLOAD.openStart?1:0;
+    if(soundStage>delivery.soundStage){
+      delivery.soundStage=soundStage;
+      playSound(['cargo','cargoOpen','cargoDrop','cargoClose'][soundStage]);
+    }
+    const {x,groundY,y,height}=deliveryPose(delivery,time);
+    const doors=liftEase(elapsed,UNLOAD.openStart,UNLOAD.openEnd-UNLOAD.openStart)
+      *(1-liftEase(elapsed,UNLOAD.closeStart,UNLOAD.closeEnd-UNLOAD.closeStart));
+    const drop=liftEase(elapsed,UNLOAD.dropStart,UNLOAD.dropEnd-UNLOAD.dropStart);
+    if(height>0){
+      ctx.save();
+      ctx.translate(boardX(x)+tile*(.51+.06*height),boardY(groundY)+tile*(.54+.06*height));
+      ctx.scale(tile,tile*.84);
+      const reach=.46+.08*height;
+      const shadow=ctx.createRadialGradient(0,0,reach*.2,0,0,reach);
+      shadow.addColorStop(0,'#130e0b85');
+      shadow.addColorStop(.56,'#130e0b3b');
+      shadow.addColorStop(1,'#130e0b00');
+      ctx.globalAlpha=height;
+      ctx.fillStyle=shadow;
+      ctx.fillRect(-reach,-reach,2*reach,2*reach);
+      ctx.restore();
+    }
+    drawCrate({...crate,empty:drop===1},{x,y},1+.04*height,
+      elapsed>=UNLOAD.openStart&&elapsed<=UNLOAD.closeEnd?doors:null,drop);
+
+    if (elapsed > UNLOAD.dropEnd) {
+      const rise = liftEase(elapsed,UNLOAD.dropEnd,UNLOAD.end-UNLOAD.dropEnd);
+      ctx.save();
+      ctx.globalAlpha = (1 - rise) * Math.min(1, (elapsed - UNLOAD.dropEnd) / 140);
+      ctx.fillStyle = '#ffe18c';
+      ctx.strokeStyle = '#251a0d';
+      ctx.lineWidth = 2;
+      ctx.textAlign = 'center';
+      ctx.font = `700 ${Math.max(11,tile * .22)}px ui-monospace,monospace`;
+      const label = crate.ore==='R'?'Caixa vazia':`+${crate.value} CR`;
+      const x = boardX(crate.x) + .5 * tile;
+      const y = boardY(crate.y) + (.43 - rise * .64) * tile;
+      ctx.strokeText(label, x, y);
+      ctx.fillText(label, x, y);
+      ctx.restore();
+    }
+  }
+}
+
+function drawContactDust(time) {
+  if(!contactDust)return;
+  const {x,y,dx,dy,started}=contactDust;
+  const progress=Math.max(0,(time-started)/340);
+  if(progress>=1){contactDust=null;return;}
+  ctx.save();
+  for(let i=0;i<7;i++){
+    const spread=(transportNoise(i+240)-.5)*(.16+.33*progress);
+    const retreat=(.06+transportNoise(i+33)*.16)*progress;
+    const px=boardX(x)+tile*(.5+dy*spread-dx*retreat);
+    const py=boardY(y)+tile*(.5-dx*spread-dy*retreat);
+    const radius=tile*(.024+.045*progress);
+    const puff=ctx.createRadialGradient(px,py,0,px,py,radius);
+    puff.addColorStop(0,'#d1b996');
+    puff.addColorStop(1,'#d1b99600');
+    ctx.globalAlpha=.26*Math.sin(progress*Math.PI);
+    ctx.fillStyle=puff;
+    ctx.fillRect(px-radius,py-radius,2*radius,2*radius);
+  }
+  ctx.restore();
+}
+
+function updateEnergyTransfer(time) {
+  if(authoredChallenge.options.preview)return;
+  if(!energyTransfer){
+    if(transition||!canCharge(state)||state.moves===0)return;
+    const count=state.moves;
+    energyTransfer={kind:'station',started:time,duration:650+count*48,startMoves:count,endMoves:0,
+      displayMoves:count,count,wreck:null,applied:0};
+  }
+  const session=energyTransfer;
+  if(session.kind==='station'&&!canCharge(state)){
+    energyTransfer=null;updateBattery();return;
+  }
+  const progress=Math.max(0,Math.min(1,(time-session.started-250)/(session.duration-250)));
+  const received=Math.floor(session.count*progress);
+  if(received>session.applied)playChargeTick(progress);
+  if(session.kind==='station'&&received>session.applied){
+    charge(state,received-session.applied);
+    session.applied=received;
+    session.displayMoves=state.moves;
+    refresh();
+  }else if(session.kind==='salvage'){
+    session.applied=received;
+    const moves=session.startMoves-received;
+    if(moves!==session.displayMoves){session.displayMoves=moves;updateBattery();}
+  }
+  if(progress===1){
+    if(session.endMoves===0)playSound('chargeFull');
+    energyTransfer=null;updateBattery();
+  }
+}
+
+// Interpolate only the presentation. The session owns both reserves.
+const reserves=new WeakMap();
+let lastPulse=-Infinity;
+function energySprite(index,size=1){
+  ctx.drawImage(energyImage,index%4*160,Math.floor(index/4)*160,160,160,-size/2,-size/2,size,size);
+}
+// Silhouettes in the 320 px Blender render. Each shard travels vertically
+// inside the open floor, at a slightly different depth. The rim never moves.
+const energyShards=[
+  [88,94,106,75,131,78,111,103,100,107],
+  [71,122,103,99,118,111,111,134,75,151],
+  [118,100,135,89,182,67,199,75,215,76,228,86,225,104,187,110,159,134,137,139,122,122],
+  [229,124,238,115,250,122,248,149,232,145],
+  [76,164,126,133,140,147,119,173,90,186],
+  [126,157,162,138,198,110,215,122,219,146,191,181,158,201,134,192,122,177],
+  [221,164,240,158,249,165,247,187,226,190],
+  [106,183,125,177,137,202,113,198],
+  [73,220,89,185,118,198,145,207,152,229,140,248,99,242,73,228],
+  [154,214,172,193,213,176,235,197,227,202,245,208,239,226,211,240,204,230,164,234],
+  [146,239,152,227,170,240,163,250,150,248]
+];
+function movingCrystals(energy,drop){
+  if(drop===0){energySprite(energy);return;}
+  ctx.save();
+  ctx.beginPath();ctx.rect(-.31,-.31,.62,.62);ctx.clip();
+  ctx.scale(1/320,1/320);
+  energyShards.forEach((points,i)=>{
+    const depth=Math.min(1,Math.max(0,(drop-.23*transportNoise(83+i))/.77));
+    if(depth===1)return;
+    ctx.save();
+    ctx.translate(0,depth*66);
+    ctx.rotate((transportNoise(29+i)-.5)*.42*depth);
+    ctx.scale(1-.58*depth,1-.58*depth);
+    ctx.beginPath();
+    for(let j=0;j<points.length;j+=2)ctx.lineTo(points[j]-160,points[j+1]-160);
+    ctx.closePath();ctx.clip();
+    ctx.globalAlpha*=1-depth**3;
+    energySprite(energy,320);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+function energyCart(cart,pose,scale,doors,drop){
+  ctx.save();
+  ctx.translate(boardX(pose.x)+tile*.5,boardY(pose.y)+tile*.5);
+  ctx.scale(tile*scale,tile*scale);
+  const energy=cart.energy??0;
+  if(doors===null){
+    energySprite(cart.empty?6:energy);
+  }else{
+    energySprite(6);
+    // The Blender frames contain the whole cart. Move only the cargo cutout,
+    // leaving the chassis, sockets and LED rail anchored to the cart.
+    ctx.save();
+    ctx.scale(1.14,1.14);
+    drawCartDoors(doors);
+    ctx.restore();
+    if(!cart.empty&&drop<1){
+      movingCrystals(energy,drop);
+      ctx.save();
+      ctx.beginPath();ctx.rect(.345,-.29,.12,.58);ctx.clip();
+      energySprite(Math.round(energy*(1-drop)));
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function energyStations(room,time){
+  for(const station of [room,...(room.extraChargers??[])]){
+    const plate=station.receiver;
+    if(!plate)continue;
+    const base=station===room?room.charger:station;
+    if(!energyImage.naturalWidth){
+      drawChargingPlatform(base,station.charges);
+      drawStation(plate,1,'#abdc41');
+      continue;
+    }
+    const dx=plate.x-base.x,dy=plate.y-base.y;
+    const last=reserves.get(station);
+    if(last&&last.count<station.charges&&!reduceMotion.matches)lastPulse=time;
+    const start=last&&last.count<station.charges?time:last?.start??-Infinity;
+    if(!last||last.count!==station.charges)reserves.set(station,{count:station.charges,start});
+    const t=reduceMotion.matches?1:Math.min(1,(time-start)/270);
+    ctx.save();
+    ctx.translate(boardX(base.x)+tile/2,boardY(base.y)+tile/2);
+    ctx.scale(tile,tile);
+    ctx.rotate(Math.atan2(dy,dx));
+    energySprite(8+station.charges);
+    ctx.translate(1,0);energySprite(7);
+    ctx.restore();
+    if(t<1){
+      // Travel along the connection to the LED that just received a charge.
+      ctx.save();
+      ctx.translate(boardX(base.x)+tile/2,boardY(base.y)+tile/2);
+      ctx.scale(tile,tile);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.translate(.63-.2*t,(3-station.charges)*.08*t);
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=Math.sin(Math.PI*t);
+      const glow=ctx.createRadialGradient(0,0,0,0,0,.22);
+      glow.addColorStop(0,'#f9ffd9');glow.addColorStop(.25,'#bafa42');glow.addColorStop(1,'#82ff0000');
+      ctx.fillStyle=glow;ctx.fillRect(-.22,-.22,.44,.44);
+      ctx.restore();
+    }
+  }
+}
+function frame(time) {
+  // Closing a Studio test can collapse the iframe before its pause message arrives.
+  if(!canvas.width||!canvas.height) return;
+  for(const [id,pickup] of pickups){
+    if(time-pickup.started<PICKUP.end)continue;
+    pickups.delete(id);
+  }
+  updateEnergyTransfer(time);
+  const robotTransit = updateTransition(time);
+  if(!ready)return;
+  updateGamepad(time);
+  const audible=!document.hidden&&ready&&!state.over&&!state.completed&&!transition;
+  const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
+  reservePulseStarted=reserve?(reservePulseStarted??time):null;
+  const reservePulse=reserve ? reserveAlertPulse(time-reservePulseStarted):null;
+  updateSoundscape({
+    powered:audible,
+    reservePulse,
+    moving:audible&&Math.hypot(state.x-visual.x,state.y-visual.y)>.07,
+    charge:audible&&energyTransfer
+      ?Math.max(0,Math.min(1,(time-energyTransfer.started)/energyTransfer.duration))
+      :null,
+  });
+  const dt = Math.min((time - lastTime) / 1000, .1); lastTime = time;
+  const ease = 1 - Math.exp(-22 * dt);
+  visual.turns += (state.turns - visual.turns) * ease;
+  if(Math.abs(state.turns-visual.turns)<.001)visual.turns=state.turns;
+  if(workshopArrival){
+    const {started,x,y}=workshopArrival;
+    const elapsed=time-started;
+    const climb=liftEase(elapsed,0,WORKSHOP_CLIMB_MS);
+    visual.x=x+(state.x-x)*climb;
+    visual.y=y+(state.y-y)*climb;
+    if(elapsed>=WORKSHOP_OPEN_MS){
+      workshopArrival=null;
+      openWorkshop();
+    }
+  }else{
+    // Let the drill clear the opening before the robot rolls over it.
+    const pad=current(state).collector;
+    const hit=sameCell(pad,state)&&fractures.get(pad);
+    const approach=hit?ease*liftEase(time-hit.started,390,170):ease;
+    visual.x += (state.x - visual.x) * approach;
+    visual.y += (state.y - visual.y) * approach;
+    if(Math.abs(state.x-visual.x)<.001)visual.x=state.x;
+    if(Math.abs(state.y-visual.y)<.001)visual.y=state.y;
+  }
+  updateRobotTracks(robotTransit,dt);
+  for(const crate of current(state).crates){
+    if(!crateVisuals.has(crate.id))crateVisuals.set(crate.id,{x:crate.x,y:crate.y});
+    const position=crateVisuals.get(crate.id);
+    const pickup=pickups.get(crate.id);
+    for(const axis of ['x','y']){
+      position[axis]=pickup
+        ?pickup.origin[axis]+(crate[axis]-pickup.origin[axis])*liftEase(time-pickup.started,0,PICKUP.approach)
+        :position[axis]+(crate[axis]-position[axis])*ease;
+    }
+  }
+  if (floorDirty) buildFloor();
+  ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
+  drawEnvironment(time, current(state).theme === 'vegetation' && mossRock.naturalWidth ? () => mossRock : undefined);
+  const room=current(state);
+  if(mineralImage.naturalWidth)for(const deposit of room.gravel??[])mineralPiece(deposit,true);
+  energyStations(room,time);
+  const pipes=room.pipes;
+  if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes,pipe=>{
+    if(pipe.power==='off')return false;
+    if(pipe.power!=='pulse')return true;
+    const hazard=room.hazards.find(p=>p.pipe&&sameCell(p,pipe));
+    return poweredHazard(hazard);
+  });
+  drawWreck(time);
+  for(const wreck of current(state).extraWrecks??[])drawWreck(time,wreck);
+  const groundEntries=current(state).tools??[];
+  for(const entry of groundVisuals.keys())if(!groundEntries.includes(entry))groundVisuals.delete(entry);
+  for(const entry of groundEntries){
+    const pose=groundVisuals.get(entry)??{x:entry.x,y:entry.y};
+    pose.x+=(entry.x-pose.x)*ease;pose.y+=(entry.y-pose.y)*ease;
+    groundVisuals.set(entry,pose);
+    const icon=groundToolIcon(entry.tool);
+    if(!icon)continue;
+    ctx.save();
+    ctx.translate(boardX(pose.x)+tile*.27,boardY(pose.y)+tile*.27);
+    ctx.drawImage(icon,0,0,tile*.46,tile*.46);
+    ctx.restore();
+  }
+  for(const crate of current(state).crates){
+    if(cargoTransits.some(e=>e.receiver&&e.cart.id===crate.id))continue;
+    if(!crateUnloading(crate,time)){
+      const position=crateVisuals.get(crate.id);
+      const pickup=pickups.get(crate.id);
+      if(pickup)drawPickup(crate,position,time-pickup.started);
+      else drawCrate(crate,position);
+    }
+  }
+  if(linkedGround(state))drawCoupling(groundVisuals.get(linkedGround(state)));
+  drawCargoTransits(time);
+  drawDeliveries(time);
+  drawMagneticContacts(time);
+  drawMagneticReleases(time);
+  drawContactDust(time);
+  const shop=current(state).shop;
+  const garageDistance=shop?Math.hypot(visual.x-shop.x,visual.y-shop.y):Infinity;
+  const garageAlpha=Math.max(0,Math.min(1,garageDistance/.8));
+  if (ready&&!state.completed&&garageAlpha>0) {
+    if (!robotTransit&&garageAlpha>.65) drawRobotShadow();
+    drawTransportEnergy(robotTransit,time);
+    ctx.save();
+    const robotX = robotTransit?.x ?? visual.x;
+    const robotY = robotTransit?.y ?? visual.y;
+    ctx.translate(boardX(robotX)+.5*tile,boardY(robotY)+.5*tile);
+    ctx.globalAlpha=garageAlpha;
+    if (robotTransit) {
+      ctx.scale(robotTransit.scale,robotTransit.scale);
+      ctx.globalAlpha=robotTransit.alpha;
+    }
+    if(robotTransit?.dissolve!==undefined)clipTransportBody(robotTransit.dissolve);
+    if(state.over)ctx.filter='brightness(.65) saturate(.45)';
+    drawMiner(ctx,tile,time,reservePulse);
+    ctx.restore();
+    drawTransportEnergy(robotTransit,time,true);
+  }
+  if(current(state).shop)drawWorkshopRoof(current(state).shop,time);
+  drawPlants(ctx,current(state),true);
+  drawRobotShock(time);
+  drawDarkness();
+  if (robotTransit?.fade > 0) {
+    ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;
+    ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
+  }
+}
+const renderClock=new RenderClock();
+let frameRequest=null,gamepadConnected=false;
+function activeAnimation(time){
+  const level=current(state);
+  if(level.internalPortals?.length)return true;
+  return level.pipes?.some(piece=>piece.power==='pulse')||!ready||gamepadConnected||transition!==null||workshopArrival!==null||
+    energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
+    reservePulseStarted!==null||
+    cargoTransits.length>0||deliveries.length>0||pickups.size>0||
+    magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
+    time-hatchOpenedAt<900||
+    time-lastPulse<300||time<fractureUntil||time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
+    Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
+    level.crates.some(crate=>{
+      const pose=crateVisuals.get(crate.id);
+      return !pose||Math.hypot(crate.x-pose.x,crate.y-pose.y)>.001;
+    });
+}
+function renderLoop(time){
+  frameRequest=null;
+  if(document.hidden||authoringPaused)return;
+  updateTimedSystems();
+  const phone=phonePortrait();
+  if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
+  startRenderLoop();
+}
+function startRenderLoop(){
+  if(frameRequest===null&&!document.hidden)frameRequest=requestAnimationFrame(renderLoop);
+}
+function stopRenderLoop(){
+  updateTimedSystems();
+  if(frameRequest!==null)cancelAnimationFrame(frameRequest);
+  frameRequest=null;
+  renderClock.invalidate();
+}
+function drawMiner(surface,size,time,pulse,inventory=false){
+  const elapsed=time-drillStarted;
+  const contact=inventory?null:crateContact(state,visual,current(state).crates,crateVisuals);
+  paintMB01(surface,image,size,{
+    contact,
+    drive:inventory?makeDrive():tracks,
+    rotation:inventory?0:visual.turns*Math.PI/2,
+    slots:state.equipment.slots,
+    spent:state.over?MAX_ENERGY:energyTransfer?.displayMoves??state.moves,
+    linkedSlot:linkedCrate(state)?.lastToolSlot??linkedGround(state)?.magnetSlot??contact?.slot,
+    lit:current(state).lit&&!state.over,
+    pulse,drillSlot,drillMs:!inventory&&elapsed>=0&&elapsed<432?elapsed:0,
+    brokenArt:type=>groundToolIcon({type,uses:0}),
+  });
+  if(crateReady&&contact?.slot===-1){
+    const {crate,face,dx,dy}=contact;
+    surface.save();
+    surface.translate(dx*size,dy*size);
+    surface.scale(size,size);
+    surface.rotate(face*Math.PI/2);
+    layer(surface,crateImage,plateFor(crate,face,CRATE_SOCKETS));
+    surface.restore();
+  }
+}
+function drawToolCrack(surface,width,height=width){
+ surface.save();
+ surface.scale(width,height);
+ surface.globalCompositeOperation='source-atop';
+ surface.lineJoin='round';
+ surface.beginPath();
+ surface.moveTo(.42,.09);
+ surface.lineTo(.54,.35);
+ surface.lineTo(.44,.48);
+ surface.lineTo(.59,.60);
+ surface.lineTo(.48,.90);
+ surface.moveTo(.44,.48);
+ surface.lineTo(.33,.50);
+ surface.lineTo(.21,.64);
+ surface.moveTo(.59,.60);
+ surface.lineTo(.74,.54);
+ surface.strokeStyle='#ffe1a2';
+ surface.lineWidth=.060;
+ surface.stroke();
+ surface.strokeStyle='#26130f';
+ surface.lineWidth=.036;
+ surface.stroke();
+ surface.restore();
+}
+function point(event) {
+  const rect = arena.getBoundingClientRect();
+  if (landscape) return {x: event.clientY - rect.top, y: rect.right - event.clientX};
+  return {x: event.clientX - rect.left, y: event.clientY - rect.top};
+}
+function moveInView(dx, dy) {
+  if (landscape) move(dy, -dx);
+  else move(dx, dy);
+}
+stage.addEventListener('pointerdown', event => {
+  if(!event.isPrimary){pointer=null;return;}
+  if (interactionBusy() || pointer || event.button !== 0 || (event.pointerType!=='touch'&&event.target!==canvas)) return;
+  if(event.pointerType==='touch')lockPhonePortrait();
+  pointer = {...point(event), id: event.pointerId, touch:event.pointerType==='touch', screenX:event.clientX, dragged:false};
+  stage.setPointerCapture(event.pointerId);
+});
+stage.addEventListener('pointermove',event=>{
+  if(pointer?.id!==event.pointerId)return;
+  const p=point(event);
+  if(Math.hypot(p.x-pointer.x,p.y-pointer.y)>=Math.min(26,tile*.35))pointer.dragged=true;
+});
+stage.addEventListener('pointerup', event => {
+  if (interactionBusy()) { pointer=null; return; }
+  if (!pointer || pointer.id !== event.pointerId) return;
+  const start = pointer; pointer = null;
+  const end = point(event), dx = end.x - start.x, dy = end.y - start.y;
+  const threshold = Math.min(26, tile * .35);
+  if (Math.hypot(dx, dy) >= threshold) {
+    Math.abs(dx) > Math.abs(dy) ? move(Math.sign(dx), 0) : move(0, Math.sign(dy));
+  } else {
+    if(start.dragged)return;
+    const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
+    if(classic&&homeTarget(state,cell)!==null){
+      resetClassic(true,HOME_PADS.findIndex(p=>sameCell(cell,p)));
+      return;
+    }
+    if(start.touch){
+      if(atWorkshop(state)&&sameCell(cell,current(state).shop)){openWorkshop();return;}
+      const rect=stage.getBoundingClientRect();
+      rotate(start.screenX<rect.left+rect.width/2?-1:1);
+      return;
+    }
+    if(sameCell(cell,current(state).shop)){
+      if(atWorkshop(state))openWorkshop();
+      else refresh('Suba no DOCK para comprar e instalar ferramentas.');
+      return;
+    }
+    const tapped=current(state).crates.find(c=>c.x===cell.x&&c.y===cell.y);
+    if(tapped){describeCrate(tapped);return;}
+    const wreck = wreckAt(current(state),cell);
+    if (wreck) {
+      playSound('inspect');
+      status.textContent = wreck.charge > 0
+        ? `Reserva de ${wreck.charge} LEDs. Encoste no robô avariado para conectar o cabo.`
+        : 'O robô avariado está sem carga.';
+      return;
+    }
+    const rx = boardX(visual.x) + .5 * tile, ry = boardY(visual.y) + .5 * tile;
+    if (Math.abs(start.x - rx) <= tile / 2 && Math.abs(start.y - ry) <= tile / 2 && Math.abs(end.x - rx) <= tile / 2 && Math.abs(end.y - ry) <= tile / 2) rotate();
+    else if (chargerReserve(current(state),cell)) {
+      playSound('inspect');
+      status.textContent = 'Suba na estação para recarregar enquanto houver sessões disponíveis.';
+    }
+  }
+});
+for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
+for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
+stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
+document.querySelector('#reset').addEventListener('click',()=>{if(interactionBusy())return;updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
+const soundButton = document.querySelector('#sound');
+function updateSoundButton() {
+  const enabled=!soundMuted();
+  soundButton.setAttribute('aria-pressed',String(enabled));
+  soundButton.title=enabled?'Silenciar som':'Ativar som';
+  soundButton.textContent=enabled?'🔊':'🔇';
+}
+soundButton.addEventListener('click', () => {
+  toggleSound();
+  updateSoundButton();
+});
+updateSoundButton();
+
+const panel = document.querySelector('#technical-panel');
+const panelButton = document.querySelector('#toggle-panel');
+const techPinDialog=document.querySelector('#technical-pin-dialog');
+const techPinForm=document.querySelector('#technical-pin-form');
+const techPinInput=document.querySelector('#technical-pin');
+const techPinError=document.querySelector('#technical-pin-error');
+
+function setPanelOpen(open) {
+  panel.hidden = !open;
+  panelButton.setAttribute('aria-expanded', String(open));
+}
+panelButton.addEventListener('click',()=>{
+  if(!panel.hidden){setPanelOpen(false);return;}
+  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open)return;
+  techPinInput.value='';
+  techPinError.textContent='';
+  techPinDialog.showModal();
+  techPinInput.focus();
+});
+techPinForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  // This intentionally is a local UI gate, not server-side authentication.
+  if(techPinInput.value!=='4321'){
+    techPinError.textContent='Senha incorreta.';
+    techPinInput.select();
+    return;
+  }
+  techPinInput.value='';
+  techPinDialog.close();
+  setPanelOpen(true);
+});
+document.querySelector('#technical-pin-cancel').addEventListener('click',()=>techPinDialog.close());
+techPinDialog.addEventListener('close',()=>{techPinInput.value='';techPinError.textContent='';if(panel.hidden)panelButton.focus({preventScroll:true});});
+document.addEventListener('pointerdown', event => {
+  if (!panel.hidden && !panel.contains(event.target) && !panelButton.contains(event.target)) {
+    setPanelOpen(false);
+  }
+});
+const gamepadInput=new GamepadInput();
+const gamepadStatus=document.querySelector('#gamepad-status');
+let gamepadStatusKey='';
+function setGamepadStatus(key,label,hint){
+  if(key===gamepadStatusKey)return;
+  gamepadStatusKey=key;gamepadStatus.textContent=label;gamepadStatus.title=hint;
+  gamepadStatus.dataset.connected=key==='connected'?'true':'false';
+}
+function updateGamepad(time){
+  let pads;
+  try{
+    if(typeof navigator.getGamepads!=='function')throw new Error('unsupported');
+    pads=Array.from(navigator.getGamepads()).filter(pad=>pad?.connected);
+  }catch{
+    gamepadConnected=false;
+    gamepadInput.reset();
+    setGamepadStatus('unavailable','🎮 INDISPONÍVEL','Este navegador não disponibilizou acesso ao controle. Abra o jogo no Chrome ou Safari.');
+    return;
+  }
+  const pad=pads.find(pad=>pad.mapping==='standard'&&`${pad.index}:${pad.id}`===gamepadInput.identity)
+    ??pads.find(pad=>pad.mapping==='standard');
+  if(!pad){
+    gamepadConnected=false;
+    gamepadInput.reset();
+    setGamepadStatus(pads.length?'unmapped':'waiting',pads.length?'🎮 SEM MAPEAMENTO':'🎮 PRESSIONE UM BOTÃO',
+      pads.length?'O navegador detectou o controle, mas não reconheceu seu mapeamento padrão.':'Com o jogo em foco, pressione um botão do controle para ativá-lo.');
+    return;
+  }
+  gamepadConnected=true;
+  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':(training?.reading()||state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const input=gamepadInput.sample(pad,time,context,0);
+  if(context==='inactive'||context==='busy')return;
+  if(context==='completed'){
+    if(training)return training.navigate(input);
+    if(input.cancel)completionMenu.click();
+    else if(input.restart)restart();
+    else if(input.confirm)(document.activeElement===completionMenu?completionMenu:completionRestart).click();
+    else if(input.move)(document.activeElement===completionMenu?completionRestart:completionMenu).focus({preventScroll:true});
+    return;
+  }
+  if(context==='over'){
+    if(input.confirm||input.restart)restart();
+    return;
+  }
+  if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
+  if(context==='restart'||context==='phases'){
+    const modal=context==='phases'?phaseDialog:overDialog;
+    if(input.cancel){
+      if(context==='restart'&&state.completed)return;
+      playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;
+    }
+    const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)')).filter(button=>!button.hidden);
+    if(input.move&&buttons.length){
+      const index=buttons.indexOf(document.activeElement),delta=input.move[0]||input.move[1]*(context==='phases'?5:1);
+      buttons[index<0?(delta>0?0:buttons.length-1):(index+delta+buttons.length)%buttons.length].focus({preventScroll:true});
+      playSound('uiMove');
+    }
+    if(input.confirm)(buttons.includes(document.activeElement)?document.activeElement:buttons[0])?.click();
+    return;
+  }
+  if(input.inventory){openRobotInventory();return;}
+  if(input.restart){document.querySelector('#reset').click();return;}
+  if(input.tool!==null){activateTool(input.tool);return;}
+  if(input.dock){
+    if(atWorkshop(state))openWorkshop();
+    else activateTool(state.equipment.slots.findIndex(isSpecial));
+    return;
+  }
+  if(input.turn){rotate(input.turn);return;}
+  if(input.move)moveInView(...input.move);
+}
+window.addEventListener('keydown', event => {
+  if(orientationBlocked){event.preventDefault();return;}
+  if(techPinDialog.open)return;
+  if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
+    event.preventDefault();
+    if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
+    return;
+  }
+  if(interactionBusy()||overDialog.open||phaseDialog.open||workshop.open)return;
+  if(event.key==='Escape'&&!panel.hidden){
+    setPanelOpen(false);
+    panelButton.focus({preventScroll:true});
+    return;
+  }
+  if(panel.contains(event.target))return;
+  const turnLeft=event.code==='KeyA'||(event.shiftKey&&event.key==='ArrowLeft');
+  const turnRight=event.code==='KeyD'||(event.shiftKey&&event.key==='ArrowRight');
+  if(turnLeft||turnRight){
+    if(!ready||event.metaKey||event.ctrlKey||event.altKey)return;
+    event.preventDefault();
+    if(!event.repeat)rotate(turnLeft?-1:1);
+    return;
+  }
+  if(['1','2','3'].includes(event.key)){activateTool(Number(event.key)-1);return;}
+  const directions = {ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0]};
+  if (directions[event.key]) {event.preventDefault();moveInView(...directions[event.key]);}
+  if(event.key==='Enter'&&event.target===canvas&&atWorkshop(state)){event.preventDefault();openWorkshop();return;}
+  if (event.code === 'Space' && event.target === canvas) {event.preventDefault();rotate();}
+});
+const ensureScene=sceneLoader({
+  robot:image, loading:document.querySelector('#loading'), getState:()=>state,
+  terrain(destination){
+    if(destination.mine===1&&destination.floor===0)return loadArt(baseFloorImage);
+    if(current(destination).theme==='vegetation')return loadArt(mossFloor).then(ok=>ok||loadArt(floorImage));
+    return paintSlate.prepare(authoredChallenge.options.slateFloor ?? destination.floor);
+  },
+  sprites(destination){
+    const level=current(destination);
+    const art=[networkDockImage];
+    if(level.crates.length)art.push(crateImage);
+    if(level.collector)art.push(stationImage);
+    if(level.charger||level.extraChargers?.length)art.push(chargerAtlas);
+    if(level.internalPortals?.length)art.push(internalImage);
+    if(level.shop)art.push(workshopImage);
+    if(destination.mine===1&&destination.floor===0)art.push(pipeStraight,pipeElbow,homeArt,homeStencil);
+    else if(level.theme==='vegetation')art.push(mossRock,cavePlants);
+    else if(level.walls.length)art.push(outcrops);
+    return art;
+  },
+  setReady(value){
+    ready=value;
+    if(!ready)return;
+    if(transition?.phase==='arrive')transition.started=performance.now();
+    floorDirty=true;
+    renderClock.invalidate();
+  },
+});
+const layoutObserver=new ResizeObserver(resize);
+layoutObserver.observe(stage);
+let orientationTimers=[];
+function refreshOrientation(){
+  resize();
+  renderClock.invalidate();
+  orientationTimers.forEach(clearTimeout);
+  // WebKit may settle the standalone viewport in several steps after rotation.
+  orientationTimers=[80,250,650].map(delay=>setTimeout(resize,delay));
+}
+window.addEventListener('resize',refreshOrientation);
+window.visualViewport?.addEventListener('resize',refreshOrientation);
+window.addEventListener('orientationchange',refreshOrientation);
+portraitQuery.addEventListener?.('change',refreshOrientation);
+screen.orientation?.addEventListener?.('change',refreshOrientation);
+window.addEventListener('pageshow',refreshOrientation);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopRenderLoop();
+  else{lastTime=performance.now();refreshOrientation();startRenderLoop();}
+});
+lockPhonePortrait();
+for(const event of ['pointerup','touchend','click','keydown'])window.addEventListener(event,e=>{if(e.isTrusted)unlockSound();},{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSound();});
+window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
+window.addEventListener('pageshow',startRenderLoop);
+window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
+classic?.mount(resetClassic);
+training?.mount(challenge=>{
+  Object.assign(authoredChallenge,challenge);
+  state=initializeV100Game(challenge.source,challenge.options);
+  training.prepare(state);
+  Object.assign(tracks,makeDrive());
+  transition=null;
+  gameOverStarted=null;
+  gameOverOverlay.hidden=true;
+  overDialog.close();
+  pointer=null;
+  workshop.close();
+  syncVisuals();
+  invalidateFloor();
+  refresh();
+});
+resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();
+
+
+
+
+addEventListener('message',event=>{
+ if(event.source!==parent||event.origin!==location.origin||event.data?.nonce!==authoredChallenge.options.nonce)return;
+ if(event.data.kind==='minerbot-v100-pause'){
+  const next=Boolean(event.data.paused);if(next===authoringPaused)return;authoringPaused=next;setAuthoringPaused(next);
+  if(next){pauseStarted=performance.now();stopRenderLoop();releaseSound();saveAuthoringProgress();}
+  else{const elapsed=performance.now()-pauseStarted;if(energyTransfer)energyTransfer.started+=elapsed;if(transition)transition.started+=elapsed;lastTime=performance.now();startRenderLoop();}
+ }
+ if(event.data.kind==='minerbot-v100-restart'){authoringPaused=false;setAuthoringPaused(false);restart();startRenderLoop();}
+});
+notifyAuthoring(true);
+
+if(authoredChallenge.options.preview){const style=document.createElement('style');style.textContent='#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}main{width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;padding:0!important;margin:0!important}body{padding:0!important;margin:0!important}';document.head.append(style);resize();}

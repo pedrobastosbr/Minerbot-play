@@ -421,7 +421,7 @@ function refresh(message){
   else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return !ready || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
+  return !ready || training?.reading() || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
 }
 function beginCargoTransfer({cart,origin,portal,receiver}){
   cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -1231,7 +1231,7 @@ function drawEnvironment(time,rockAt){
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)){
     const back=returnPortal(state);
-    drawHatch(level.up,true,back?1:0,back?back.floor+1:0,level.entryModule);
+    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+1:0),level.entryModule);
   }
   if(level.portals){
     for(const portal of level.portals){
@@ -1264,7 +1264,7 @@ function drawEnvironment(time,rockAt){
   }
   if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
   for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
-  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
+  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,training?.destination??'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){
@@ -2331,7 +2331,6 @@ function renderLoop(time){
   frameRequest=null;
   if(document.hidden||authoringPaused)return;
   updateTimedSystems();
-  if(training&&ready&&!transition&&!state.over&&!state.completed&&!orientationBlocked)training.update(state);
   const phone=phonePortrait();
   if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
@@ -2539,7 +2538,7 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':state.completed&&(!gameOverOverlay.hidden||training?.finished())?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':(training?.reading()||state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='completed'){
@@ -2664,7 +2663,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSoun
 window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
 window.addEventListener('pageshow',startRenderLoop);
 window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
-training?.mount(state,challenge=>{
+training?.mount(challenge=>{
   Object.assign(authoredChallenge,challenge);
   state=initializeV100Game(challenge.source,challenge.options);
   training.prepare(state);

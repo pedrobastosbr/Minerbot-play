@@ -6,7 +6,8 @@ import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from '../v1/charger.mjs';
 import {CRUSH,crush,collectFragments} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
-import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
+import {bindInventoryClose} from '../../inventory-dialog.mjs';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=slate-1';
 import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=phase-portals';
@@ -826,10 +827,6 @@ function renderWorkshop(focusGroup,focusIndex){
  }
  blueprint.restore();
 }
-bindModelPicker(document.querySelector('#robot-model'),()=>{
- renderWorkshop();
- renderClock.invalidate();
-});
 function openRobotInventory(){
  if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
@@ -891,7 +888,7 @@ document.querySelector('#drop-controls').addEventListener('click',event=>{
  if(!result){selectedTool=null;refresh();}
  renderWorkshop();
 });
-workshopClose.addEventListener('click',()=>workshop.close());
+bindInventoryClose(workshop,workshopClose);
 workshop.addEventListener('close',()=>{
  breakNotice=null;
  robotInventoryOpen=false;

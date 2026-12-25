@@ -12,7 +12,8 @@
   <title>Minerbot · Laboratório</title>
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="inventory-dialog.css">
   <style>#workshop-dialog [hidden]{display:none!important}#drop-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#drop-controls button{width:32px;min-height:32px;padding:4px}#workshop-open-robot{margin-top:8px}</style>
   <style id="portrait-layout">
     main {
@@ -125,13 +126,10 @@
   <dialog id="workshop-dialog" aria-labelledby="workshop-title">
     <header class="workshop-header">
       <h2 id="workshop-title">Oficina</h2>
-      <select id="robot-model" aria-label="Modelo do robô">
-        <option value="1">MB-01 · Amarelo</option>
-        <option value="2">MB-02 · Vermelho</option>
-        <option value="3">MB-03 · Preto</option>
-        <option value="4">MB-04 · Verde</option>
-      </select>
       <p id="workshop-balance"></p>
+      <button id="workshop-close" type="button" aria-label="Fechar">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg>
+      </button>
     </header>
     <p id="workshop-controls">Controle: direcional ou analógico para navegar · ✕ para selecionar · ○ para cancelar ou voltar</p>
     <div class="workshop-schematic">
@@ -161,7 +159,6 @@
     </div>
     <footer class="workshop-footer">
       <p id="workshop-message" role="status"></p>
-      <button id="workshop-close" type="button">Voltar à mina</button>
     </footer>
   </dialog>
   <dialog id="exit-dialog" aria-labelledby="exit-title">
@@ -183,7 +180,7 @@
     </form>
   </dialog>
   <div id="portrait-notice" role="status"><span>Vire o telefone para a vertical</span><small>Minerbot continua de onde você parou.</small></div>
-  <script type="module" src="game.js?v=base-2"></script>
+  <script type="module" src="game.js?v=inventario-1"></script>
   <script type="module" src="pwa-refresh.mjs?v=1"></script>
 </body>
 </html>

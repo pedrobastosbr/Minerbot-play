@@ -56,7 +56,7 @@
 .tutorial-card::before{
   background:linear-gradient(to top,#03141e,rgba(3,20,30,.90) 54px,transparent 103px);
 }
-.tutorial-card .feature-status,.tutorial-card .feature-icon{
+.tutorial-card .feature-icon{
   background:#03141ee8;color:var(--gold);border-radius:5px;padding:5px;
 }
 

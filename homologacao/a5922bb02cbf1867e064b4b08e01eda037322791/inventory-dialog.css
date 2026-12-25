@@ -1,0 +1,5 @@
+#workshop-dialog .workshop-header h2{margin:0 auto 0 0}
+.workshop-header{margin-bottom:8px}
+#workshop-dialog #workshop-close{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;margin:0;color:#ffe5a4;background:#151b19;border:1px solid #826d49;border-radius:6px}
+#workshop-dialog #workshop-close:hover{border-color:#ffcf78;background:#33352b}
+.workshop-footer:has(#workshop-message:empty){display:none}

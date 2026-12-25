@@ -100,8 +100,6 @@ dialog button:disabled{opacity:.35;cursor:default}
   background:linear-gradient(155deg,#252b28,#171d1b 55%,#26251d);
   box-shadow:inset 0 3px #b8934c,0 20px 70px #000a;
 }
-#robot-model{max-width:55%;padding:7px 5px;border:1px solid #b8934c;border-radius:5px;background:#202421;color:#ffe5a4;font:600 14px system-ui}
-#workshop-dialog:not([data-portable]) #robot-model{display:none}
 .workshop-header,.workshop-footer{
   display:flex;
   align-items:center;
@@ -227,11 +225,10 @@ dialog button:disabled{opacity:.35;cursor:default}
 .tool-leds .lit{background:#c9f879;box-shadow:0 0 4px #9dd65d}
 #tools-readout .tool-leds{margin-left:5px}
 .workshop-repair{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
-#workshop-repair,#workshop-close{width:auto;min-height:36px;margin:0;padding:5px 10px;white-space:nowrap}
+#workshop-repair{width:auto;min-height:36px;margin:0;padding:5px 10px;white-space:nowrap}
 #workshop-balance,#workshop-message{color:#efcd91}
 #workshop-balance{white-space:nowrap}
 .workshop-footer{margin-top:8px}
-#workshop-close{margin-left:auto}
 @media(max-height:570px){
   #workshop-dialog{padding:10px}
   .workshop-schematic{aspect-ratio:1.8}

@@ -6,7 +6,8 @@ import {drawPairs} from './internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from './desafios/v1/phase-portal.mjs?v=3';
 import {drawSingleCharger} from './desafios/v1/charger.mjs';
 import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
-import {bindModelPicker,makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
+import {bindInventoryClose} from './inventory-dialog.mjs';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
 import {isGravel,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=55';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
@@ -858,10 +859,6 @@ function renderWorkshop(focusGroup,focusIndex){
  }
  blueprint.restore();
 }
-bindModelPicker(document.querySelector('#robot-model'),()=>{
- renderWorkshop();
- renderClock.invalidate();
-});
 function openRobotInventory(){
  if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
@@ -923,7 +920,7 @@ document.querySelector('#drop-controls').addEventListener('click',event=>{
  if(!result){selectedTool=null;refresh();}
  renderWorkshop();
 });
-workshopClose.addEventListener('click',()=>workshop.close());
+bindInventoryClose(workshop,workshopClose);
 workshop.addEventListener('close',()=>{
  const returnToMenu=inventoryFromMenu;
  inventoryFromMenu=false;

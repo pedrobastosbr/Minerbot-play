@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=49d1f33d2d3e';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=fe72ef0a8c60';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -184,17 +184,32 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    p.components=[entry,exit];
    p.objectives=[];
    p.environment={dark:false,requiresMagneticDelivery:false};
-  }else if(cmd.type==='duplicate-phase'){
-   if(!p||next.phases.length>=maxPhases)return fail('Não foi possível duplicar esta fase.');
-   const ids=[p.id,...p.components.map(c=>c.id),...p.objectives.map(o=>o.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.components.filter(c=>c.type==='ore').map(c=>c.props.deliveryId)],used=allIds(next),map=new Map();
+  }else if(cmd.type==='duplicate-phase'||cmd.type==='paste-phase'){
+   const pasted=cmd.type==='paste-phase';
+   const original=pasted?cmd.clipboard?.phase:p;
+   if(!original||next.phases.length>=maxPhases)return fail('Não é possível inserir outra fase.');
+   if(pasted&&cmd.clipboard.profile!==next.profile)return fail('As missões usam formatos de fase diferentes.');
+   const ids=[original.id,...original.components.map(c=>c.id),...original.objectives.map(o=>o.id),...original.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...original.components.filter(c=>c.type==='ore').map(c=>c.props.deliveryId)],used=allIds(next),map=new Map();
    for(const id of ids){let n=1;while(used.has('copy-'+n))n++;const value='copy-'+n;used.add(value);map.set(id,value);}
-   const copy=clone(p);copy.id=map.get(p.id);
+   const copy=clone(original);copy.id=map.get(original.id);
+   for(const portal of copy.components.filter(c=>c.type==='exit'&&c.props.fixed&&c.props.destination?.kind==='phase')){
+    if(pasted&&(cmd.clipboard.campaignId!==next.campaignId||!next.phases.some(q=>q.id===portal.props.destination.phaseId))){
+     const target=cmd.destinations?.[portal.props.destination.phaseId];
+     if(!next.phases.some(q=>q.id===target))return fail('Escolha o destino do portal na missão atual.');
+     portal.props.destination={kind:'phase',phaseId:target};
+    }
+   }
    for(const c of copy.components){c.id=map.get(c.id);if(c.props.cargo)c.props.cargo.deliveryId=map.get(c.props.cargo.deliveryId);if(c.type==='ore')c.props.deliveryId=map.get(c.props.deliveryId);if(c.props.selected)c.props.selected=c.props.selected.map(id=>map.get(id));if(c.type==='exit')c.props.objectiveIds=c.props.objectiveIds.map(id=>map.get(id)??id);}
    for(const o of copy.objectives){o.id=map.get(o.id);o.collectorId=map.get(o.collectorId)??o.collectorId;o.deliveryIds=o.deliveryIds.map(id=>map.get(id)??id);}
-   copy.name=([...p.name].slice(0,70).join('')+' · cópia');next.phases.splice(next.phases.indexOf(p)+1,0,copy);
+   if(!pasted)copy.name=([...original.name].slice(0,70).join('')+' · cópia');
+   next.phases.splice(next.phases.indexOf(p)+1,0,copy);
   }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');next.phases.splice(next.phases.indexOf(p),1);
   }else if(cmd.type==='reorder-phase'){
-   if(!p||![-1,1].includes(cmd.direction))return fail('Ordem inválida.');const i=next.phases.indexOf(p),j=i+cmd.direction;if(j<0||j>=next.phases.length)return fail('A fase já está no limite da lista.');[next.phases[i],next.phases[j]]=[next.phases[j],next.phases[i]];
+   const index=next.phases.indexOf(p);
+   const target=cmd.index??(index+cmd.direction);
+   if(index<0||!Number.isInteger(target)||target<0||target>=next.phases.length)return fail('Ordem inválida.');
+   next.phases.splice(index,1);
+   next.phases.splice(target,0,p);
   }else if(cmd.type==='rename-phase'){
    if(!p||typeof cmd.name!=='string'||[...cmd.name].length<1||[...cmd.name].length>80)return fail('Use um nome de 1 a 80 caracteres.');p.name=cmd.name;
   }else if(cmd.type==='place-pair'){

@@ -485,3 +485,8 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 
 #classic-project{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin:12px 0;border:1px solid var(--gold);border-radius:8px}
 #classic-project h2{font-size:18px;margin:0}
+
+.phase-item{cursor:grab;user-select:none}
+.phase-grip{touch-action:none;color:var(--muted);padding:3px}
+.phase-item[data-drop="before"]{box-shadow:inset 0 3px var(--gold)}
+.phase-item[data-drop="after"]{box-shadow:inset 0 -3px var(--gold)}

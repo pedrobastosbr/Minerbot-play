@@ -174,7 +174,7 @@ export function classicRun(storage){
    document.head.append(style);
    const nav=document.createElement('nav');
    nav.id='expedition';
-   nav.innerHTML='<a href="./" aria-label="Voltar às missões">←</a><span role="status" hidden>Sem salvamento</span><button title="Reiniciar somente esta fase">Reiniciar fase</button><button hidden></button>';
+   nav.innerHTML='<a href="./" aria-label="Voltar às missões">←</a><span role="status" hidden>Sem salvamento</span><button id="retry" aria-label="Reiniciar fase"></button><button id="return-to-base" hidden></button>';
    nav.firstChild.href=document.body.dataset.home||'./';
    nav.children[2].onclick=()=>reset(false);
    nav.lastChild.onclick=()=>reset(true);
@@ -187,7 +187,6 @@ export function classicRun(storage){
     nav.closest('.mission-actions-bar').hidden=s.completed||s.over;
     nav.children[1].hidden=!failed;
     homeButton.hidden=!s.floor||!room.dock;
-    homeButton.textContent='H → 00';
    };
   }
  };

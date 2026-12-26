@@ -2740,13 +2740,26 @@ if(!authoredChallenge.options.preview){
   if(studioTest){
     const editorMenu=document.createElement('button');
     editorMenu.className='studio-test-options';
-    editorMenu.textContent='Teste';
     editorMenu.onclick=()=>parent.postMessage({kind:'minerbot-v100-test-menu',nonce:authoredChallenge.options.nonce},location.origin);
     items.append(editorMenu);
   }
   for(const selector of selectors){
     const control=document.querySelector(selector);
     if(control)items.append(control);
+  }
+  // Keep each action's original handler and state when presenting it in the shared bar.
+  const actions=[
+    ['#expedition a,#community-home,#lesson-nav a','Voltar às missões','M19 12H5m7-7-7 7 7 7'],
+    ['#retry','Reiniciar fase','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
+    ['#return-to-base','Voltar à Base 00','m3 10 9-7 9 7M5 9v12h14V9M10 21v-7h4v7'],
+    ['.studio-test-options','Opções de teste','M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'],
+  ];
+  for(const [selector,label,path] of actions){
+    const action=items.querySelector(selector);
+    if(!action)continue;
+    action.setAttribute('aria-label',label);
+    action.title=label;
+    action.innerHTML='<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   }
 }
 resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();

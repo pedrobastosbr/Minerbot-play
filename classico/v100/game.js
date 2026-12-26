@@ -1,5 +1,5 @@
 import {sceneLoader} from '../../scene-art.mjs';
-import {drawBaseArchitecture} from '../v1/base-industrial.mjs';
+import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
 import {slatePainter,loadArt} from '../../slate.mjs?v=2';
 import {drawPairs} from '../../internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
@@ -195,9 +195,6 @@ let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let ready = false;
 
-function desktopBase() {
-  return state.mine===1 && state.floor===0 && !phonePortrait();
-}
 function resize() {
   const phone=phonePortrait();
   const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
@@ -217,11 +214,9 @@ function resize() {
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
   // Turn the view in landscape while keeping the mine and its square cells intact.
-  const sceneTile = Math.min(stageWidth / columns, stageHeight / rows);
-  // Match the classic Base: leave 11% of the artwork on each side.
-  const framed = desktopBase();
+  const {sceneTile,framed,tile:playableTile}=boardLayout(state,stageWidth,stageHeight,columns,rows);
   arena.toggleAttribute('data-framed',framed);
-  tile = framed ? sceneTile * .78 : sceneTile;
+  tile = playableTile;
   cellWidth = cellHeight = tile;
   width = tile * COLS;
   height = tile * ROWS;
@@ -261,7 +256,7 @@ function invalidateFloor() {
 }
 function buildFloor() {
   // Recalculate the grid on both sides of a Base transition.
-  if (arena.hasAttribute('data-framed') !== desktopBase()) resize();
+  if (arena.hasAttribute('data-framed') !== isIndustrialBase(state)) resize();
   floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
   if(floorSurface.width!==canvas.width)floorSurface.width=canvas.width;
@@ -270,7 +265,7 @@ function buildFloor() {
   const ground = floorSurface.getContext('2d');
   const dpr = sceneDpr;
   ground.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
-  const base=state.mine===1&&state.floor===0;
+  const base=isIndustrialBase(state);
   ground.fillStyle = base ? '#3f3c36' : '#38312b';
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   const level = current(state);
@@ -297,7 +292,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow,desktopBase());
+  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);

@@ -1,6 +1,6 @@
 import {sceneLoader} from './scene-art.mjs';
 import {chargeLimit} from './campaign.mjs?v=22';
-import {drawBaseArchitecture} from './desafios/v1/base-industrial.mjs?v=2';
+import {boardLayout,isIndustrialBase,drawBaseArchitecture} from './desafios/v1/base-industrial.mjs?v=3';
 import {slatePainter,loadArt} from './slate.mjs?v=2';
 import {drawPairs} from './internal-art.mjs';
 import {drawHomePortal,drawPhasePortal} from './desafios/v1/phase-portal.mjs?v=3';
@@ -255,9 +255,6 @@ let mineArrival = null;
 let chargeTransferUntil = 0;
 let ready = false;
 
-function desktopBase() {
-  return state.mine===1 && state.floor===0 && !phonePortrait();
-}
 function resize() {
   const phone=phonePortrait();
   const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
@@ -277,11 +274,9 @@ function resize() {
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
   // Turn the view in landscape while keeping the mine and its square cells intact.
-  const sceneTile = Math.min(stageWidth / columns, stageHeight / rows);
-  // The industrial frame occupies about 10% of each side of the artwork.
-  const framed = desktopBase();
+  const {sceneTile,framed,tile:playableTile}=boardLayout(state,stageWidth,stageHeight,columns,rows);
   arena.toggleAttribute('data-framed',framed);
-  tile = framed ? sceneTile * .78 : sceneTile;
+  tile = playableTile;
   cellWidth = cellHeight = tile;
   width = tile * COLS;
   height = tile * ROWS;
@@ -321,7 +316,7 @@ function invalidateFloor() {
 }
 function buildFloor() {
   // A floor change can add or remove the frame without a viewport resize.
-  if (arena.hasAttribute('data-framed') !== desktopBase()) resize();
+  if (arena.hasAttribute('data-framed') !== isIndustrialBase(state)) resize();
   floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
   if(floorSurface.width!==canvas.width)floorSurface.width=canvas.width;
@@ -330,7 +325,7 @@ function buildFloor() {
   const ground = floorSurface.getContext('2d');
   const dpr = sceneDpr;
   ground.setTransform(dpr,0,0,dpr,-sceneX*dpr,-sceneY*dpr);
-  const base=state.mine===1&&state.floor===0;
+  const base=isIndustrialBase(state);
   ground.fillStyle = base ? '#3f3c36' : '#38312b';
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   const nature = currentNature();
@@ -365,7 +360,7 @@ function buildFloor() {
         (x - size / 2) * tile, (y - size / 2) * tile, size * tile, size * tile);
     }
   }
-  if(base)drawBaseArchitecture(ground,level,tile,BASE_RETURNS,pipeStraight,pipeElbow,desktopBase());
+  if(base)drawBaseArchitecture(ground,level,tile,BASE_RETURNS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     if (level.charger) drawStationStones(ground, level.charger, [[.06, .65, .075], [.01, .75, .04]]);

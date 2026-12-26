@@ -1,4 +1,15 @@
-export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pipeElbow,framed=false) {
+export function isIndustrialBase({mine,floor}) {
+  return mine===1 && floor===0;
+}
+
+// The frame belongs to the artwork, regardless of screen size or input device.
+export function boardLayout(state,width,height,columns,rows) {
+  const sceneTile=Math.min(width/columns,height/rows);
+  const framed=isIndustrialBase(state);
+  return {sceneTile,framed,tile:framed ? sceneTile*.78 : sceneTile};
+}
+
+export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pipeElbow) {
   const charger=level.charger;
   const collector=level.collector;
   const shop=level.shop;
@@ -72,16 +83,14 @@ export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pip
     ground.lineWidth=.042;
     ground.stroke();
   }
-  // On the inset desktop grid, route the long runs outside the walking lanes.
-  const left=framed?-.15:.45, right=framed?6.15:5.53, top=framed?-.15:.48;
-  const feed=framed?left:.69;
-  conduit([[feed,charger.y+1.9],[feed,charger.y-.35],[left,charger.y-.62],[left,first.y+.46],[first.x-.12,first.y+.46]]);
+  // Route the long runs outside the walking lanes on every screen.
+  const left=-.15, right=6.15, top=-.15;
+  conduit([[left,charger.y+1.9],[left,charger.y-.35],[left,charger.y-.62],[left,first.y+.46],[first.x-.12,first.y+.46]]);
   for(const pad of returns.slice(1)){
     conduit([[left,pad.y+.46],[pad.x-.12,pad.y+.46]]);
   }
   conduit([[shop.x+1.12,shop.y+.52],[right,shop.y+.52],[right,collector.y+.53],[collector.x+1.16,collector.y+.53]]);
-  const upperRight=framed?right:5.45;
-  conduit([[exit.x+.56,exit.y-.22],[exit.x+.56,top],[upperRight,top],[upperRight,collector.y+.1]]);
+  conduit([[exit.x+.56,exit.y-.22],[exit.x+.56,top],[right,top],[right,collector.y+.1]]);
 
   // Worn guidance marks frame the entrances and the ore handling lane.
   ground.strokeStyle='#d5a451a0';

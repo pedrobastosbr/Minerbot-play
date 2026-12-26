@@ -9,7 +9,12 @@ export function activeDrafts(storage){
   const key=storage.key(i);
   if(!key?.startsWith(prefix))continue;
   const id=key.slice(prefix.length);
+  if(storage.classicDraftSlot&&id==='classic-master-draft')continue;
   if(storage.getItem('minerbot-studio:trash:v1:'+id)!=='trashed')active.add(id);
  }
  return active;
+}
+
+export function hasDraftSlot(storage,id){
+ return (storage.classicDraftSlot&&id==='classic-master-draft') || activeDrafts(storage).size<editableLimit;
 }

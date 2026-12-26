@@ -483,3 +483,6 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .slate-floor{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 
 .phone-test.native-session #test-menu-toggle[aria-expanded=false]{display:none}
+
+#classic-project{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin:12px 0;border:1px solid var(--gold);border-radius:8px}
+#classic-project h2{font-size:18px;margin:0}

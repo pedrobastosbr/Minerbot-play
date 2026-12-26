@@ -14,6 +14,7 @@ body main.mission-viewport {
 }
 body main.mission-viewport[data-phone-bleed] {
   position:fixed;inset:0;width:100%;height:auto;
+  --cell:calc(100vw / 6);
   --menu-height:70px;
   --safe-top:max(env(safe-area-inset-top),var(--embed-safe-top, 0px), clamp(0px, var(--installed-screen-height, 0px) - 100dvh, 10dvh));
 }
@@ -36,7 +37,7 @@ main.mission-viewport #arena {overflow:visible}
 }
 
 body main.mission-viewport[data-phone-bleed] > .mine-stage {
-  width:calc(6 * var(--cell))!important;height:calc(11 * var(--cell));
+  width:100%!important;height:calc(100vw * 11 / 6);
   justify-self:center;align-self:start;
 }
 .mission-actions-bar {max-width:calc(100% - 8px);padding:4px;gap:4px;border:1px solid #59624c;border-radius:28px;background:#171c1c}

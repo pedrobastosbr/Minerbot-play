@@ -195,6 +195,14 @@ let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let ready = false;
 
+let cameraTravel=0,cameraOffset=0;
+function followRobot(row){
+  const offset=Math.max(0,Math.min(cameraTravel,cameraTravel-(ROWS-1-row)*tile));
+  if(offset===cameraOffset)return;
+  cameraOffset=offset;
+  arena.style.transform=offset ? `translateY(${-offset}px)` : '';
+}
+
 function resize() {
   const phone=phonePortrait();
   const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
@@ -224,10 +232,16 @@ function resize() {
   arena.style.width = `${tile * columns}px`;
   arena.style.height = `${tile * rows}px`;
   // Keep input relative to the grid while the canvas extends past its edges.
+  arena.style.transform='';
+  cameraOffset=0;
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
+  const bar=document.querySelector('.mission-actions-bar');
+  if(phone && bar && !bar.hidden){
+    cameraTravel=Math.max(0,board.bottom-bar.getBoundingClientRect().top+10);
+  }else if(!phone || !bar)cameraTravel=0;
   const fullScreen=phone||mainView.classList.contains('mission-viewport');
   sceneWidth=fullScreen?view.width:sceneTile*COLS;
-  sceneHeight=fullScreen?view.height:sceneTile*ROWS;
+  sceneHeight=fullScreen?view.height+cameraTravel:sceneTile*ROWS;
   sceneX=fullScreen?view.left-board.left:(width-sceneWidth)/2;
   sceneY=fullScreen?view.top-board.top:(height-sceneHeight)/2;
   canvas.style.width = `${sceneWidth}px`;
@@ -238,6 +252,7 @@ function resize() {
   pointer = null;
   const dpr=renderPixelRatio(window.devicePixelRatio,phone);
   const nextLayoutKey=[sceneWidth,sceneHeight,sceneX,sceneY,tile,landscape,dpr].join(':');
+  followRobot(state.y);
   if(layoutKey===nextLayoutKey)return;
   layoutKey=nextLayoutKey;
   sceneDpr=dpr;
@@ -417,11 +432,10 @@ function showBoardHint(message){
   boardHintTimer=setTimeout(()=>{hint.hidden=true;},4200);
 }
 function refresh(message){
-  const tip=classic?.update?.(state);
-  if(tip)showBoardHint(tip);
+  classic?.update?.(state);
   if(message){
     status.textContent=message;
-    if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
+    if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida/i.test(message)){
       showBoardHint(message);
     }
   }
@@ -434,7 +448,7 @@ function refresh(message){
   else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return !ready || training?.reading() || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
+  return !ready || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
 }
 function beginCargoTransfer({cart,origin,portal,receiver}){
   cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -2252,6 +2266,7 @@ function frame(time) {
     if(Math.abs(state.x-visual.x)<.001)visual.x=state.x;
     if(Math.abs(state.y-visual.y)<.001)visual.y=state.y;
   }
+  followRobot(robotTransit?.y ?? visual.y);
   updateRobotTracks(robotTransit,dt);
   for(const crate of current(state).crates){
     if(!crateVisuals.has(crate.id))crateVisuals.set(crate.id,{x:crate.x,y:crate.y});
@@ -2569,7 +2584,7 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':(training?.reading()||state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':(state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='completed'){

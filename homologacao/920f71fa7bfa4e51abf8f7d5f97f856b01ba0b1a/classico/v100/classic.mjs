@@ -127,20 +127,20 @@ export function classicRun(storage){
    replaying=false;
   },
   before(s,type,args){
-   if(type==='inspectFloor')return 'Siga pelo portal da fase.';
+   if(type==='inspectFloor')return 'Seleção de fase indisponível.';
    if(type!=='step')return;
    const room=s.floors[s.floor],to={x:s.x+args[0],y:s.y+args[1]};
    if(s.classicEnergy){
     if(settings(s.floor).send&&sameCell(to,room.down)){
      const next=s.floors[s.floor+1];
      if(!next.crates.some(c=>c.transferred)&&next.required.some(id=>!s.paid.includes(id)))
-      return 'Envie a caixa pelo portal primeiro.';
+      return 'Portal bloqueado.';
     }
     return;
    }
    if(sameCell(to,room.up))return 'Portal de chegada.';
    const send=settings(s.floor).send;
-   if(send&&room.crates.length&&sameCell(to,room.down))return 'Envie a caixa pelo portal primeiro.';
+   if(send&&room.crates.length&&sameCell(to,room.down))return 'Portal bloqueado.';
    // Keep the cargo in this room unless this is a freight puzzle.
    const cargo=linkedCrate(s)??room.crates.find(c=>sameCell(c,to));
    if(cargo){
@@ -183,21 +183,11 @@ export function classicRun(storage){
    nav.setAttribute('aria-label','Controles da missão clássica');
    document.body.append(nav);
    this.update=s=>{
-    const room=s.floors[s.floor],opt=settings(s.floor);
+    const room=s.floors[s.floor];
     nav.closest('.mission-actions-bar').hidden=s.completed||s.over;
     nav.children[1].hidden=!failed;
     homeButton.hidden=!s.floor||!room.dock;
     homeButton.textContent='H → 00';
-    const hint=opt.send?'Empurre a caixa pelo portal antes de entrar.':
-     opt.pull?'Oficina · '+TOOLS[opt.pull].name+'. Encaixe, puxe e gire para soltar.':
-     opt.reactor?'Deixe a caixa radioativa na placa até transferir as cinco cargas.':
-     opt.charge?'Fique na placa até completar a recarga.':
-     opt.pitCover||opt.exitCover?'Use a broca para revelar '+(opt.pitCover&&opt.exitCover?'o coletor e a saída.':opt.pitCover?'o coletor.':'a saída.'):
-     opt.drill?'Equipe a broca da oficina e perfure o minério.':opt.dark?'Instale e acione a lanterna.':
-     s.floor===51?'Base antiga · Você concluiu as 50 fases!':
-     s.floor===0?(s.homeLinks?.length?'Use os portais H para retornar à mina.':'Entre no portal 01.'):
-     s.floor===1?'Siga até o portal 02.':s.floor===2?'Empurre a caixa até o coletor.':s.floor===3?'Passe a caixa sobre o minério. Pare na placa para recarregar.':'';
-    if(this.last!==s.floor){this.last=s.floor;return hint||room.name;}
    };
   }
  };

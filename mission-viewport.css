@@ -15,8 +15,9 @@ body main.mission-viewport {
 body main.mission-viewport[data-phone-bleed] {
   position:fixed;inset:0;width:100%;height:auto;
   --cell:calc(100vw / 6);
-  --menu-height:70px;
-  padding-bottom:calc(var(--safe-bottom) + var(--menu-height));
+  --menu-bottom:max(4px,calc(var(--safe-bottom) - 18px));
+  --menu-height:46px;
+  padding-bottom:calc(var(--menu-bottom) + var(--menu-height) + 10px);
   --safe-top:max(env(safe-area-inset-top),var(--embed-safe-top, 0px), clamp(0px, var(--installed-screen-height, 0px) - 100dvh, 10dvh));
 }
 body main.mission-viewport > .mine-stage {
@@ -57,3 +58,6 @@ body main.mission-viewport[data-phone-bleed] > .mine-stage {
   box-sizing:border-box;width:44px!important;height:44px;min-width:44px;
   padding:0!important;flex:none;align-items:center;justify-content:center;text-align:center;
 }
+
+main[data-phone-bleed] .mission-actions-bar {bottom:var(--menu-bottom);padding:0}
+main[data-phone-bleed] #floating-menu-toggle {font-size:21px}

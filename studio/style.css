@@ -180,7 +180,6 @@ html[data-studio-web=true] .manager-service-toolbar,html[data-studio-web=true] .
 
 .manager-open #test-phase{display:none}
 
-#test-checkpoint{display:block;width:100%;min-width:0;margin-top:6px}
 
 /* Desktop component rail and property inspector scroll independently. */
 @media (min-width:701px){

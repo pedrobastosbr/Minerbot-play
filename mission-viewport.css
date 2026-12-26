@@ -29,7 +29,7 @@ main.mission-viewport #arena {overflow:visible}
 
 .mission-actions-bar {
   position:absolute;z-index:8;bottom:calc(6px + var(--safe-bottom));left:50%;
-  transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:5px;
+  transform:translateX(-50%);display:flex;align-items:center;justify-content:center;--action-gap:4px;gap:var(--action-gap);
   width:max-content;max-width:100vw;
 }
 .mission-actions-bar :is(#lesson-nav,#community-home,.view-controls) {position:static!important}
@@ -42,8 +42,8 @@ body main.mission-viewport[data-phone-bleed] > .mine-stage {
   width:100%!important;height:min(calc(100vw * 11 / 6),100%);
   justify-self:center;align-self:start;
 }
-.mission-actions-bar {max-width:calc(100% - 8px);padding:4px;gap:4px}
-.mission-menu-items {display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto}
+.mission-actions-bar {max-width:calc(100% - 8px);padding:4px}
+.mission-menu-items {display:flex;align-items:center;gap:var(--action-gap);min-width:0;overflow-x:auto}
 .mission-menu-items[hidden],.mission-actions-bar[hidden]{display:none}
 .mission-actions-bar :is(button,a) {
   display:grid;place-items:center;box-sizing:border-box;flex:none;width:44px;height:44px;

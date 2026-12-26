@@ -1,4 +1,4 @@
-import {createV100Session,mutableV100State,commandV100Session,validV100Command} from './session.mjs?v=phase-portals';
+import {captureV100Arrival,createV100Session,mutableV100State,commandV100Session,validV100Command} from './session.mjs?v=phase-portals';
 import {campaign,settings} from './classic-maps.mjs';
 import {MAX_ENERGY} from './runtime/battery.mjs?v=5';
 import {sameCell,travel,HOME_PADS,linkedCrate,linkedGround} from './runtime/world.mjs?v=phase-portals';
@@ -80,6 +80,7 @@ export function classicRun(storage){
  function arrive(s){
   if(replaying&&!s.classicEnergy)legacyArrival(s);
   if(s.floor===51)s.classicFinished=true;
+  captureV100Arrival(s);
  }
  function upgrade(s){
   activate(s);
@@ -91,6 +92,9 @@ export function classicRun(storage){
    // Runtime restart templates always have the updated station layout.
    originalRooms=structuredClone(s.floors);
    activate(s);
+  },
+  upgradeArrival(arrival,current){
+   if(current.classicEnergy&&!arrival.classicEnergy)activate(arrival);
   },
   newOperation(s){
    originalRooms=null;

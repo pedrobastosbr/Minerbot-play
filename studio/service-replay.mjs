@@ -1,8 +1,8 @@
-import {readServiceRecord} from './service-record.mjs?build=47a259c75e07';
+import {readServiceRecord} from './service-record.mjs?build=61747eb99deb';
 const fail=message=>({ok:false,message});
 export function describeReplayCommand(command){
  if(!command)return 'Início na base';
- if(Array.isArray(command.args)){const a=command.args;if(command.type==='step')return 'Mover '+(a[0]===1?'para direita':a[0]===-1?'para esquerda':a[1]===1?'para baixo':'para cima');if(command.type==='charge')return 'Receber '+a[0]+' LED(s)';if(command.type==='rotate')return a[0]===1?'Girar à direita':'Girar à esquerda';return ({travel:'Viajar pelo dock',buyTool:'Comprar ferramenta',swapTools:'Trocar equipamento',repairTool:'Reparar equipamento',useTool:'Usar ferramenta',dropTool:'Soltar ferramenta',restartFloor:'Reiniciar fase',inspectFloor:'Inspecionar fase'})[command.type]??'Comando v100';}
+ if(Array.isArray(command.args)){const a=command.args;if(command.type==='step')return 'Mover '+(a[0]===1?'para direita':a[0]===-1?'para esquerda':a[1]===1?'para baixo':'para cima');if(command.type==='charge')return 'Receber '+a[0]+' LED(s)';if(command.type==='rotate')return a[0]===1?'Girar à direita':'Girar à esquerda';return ({travel:'Viajar pelo dock',buyTool:'Comprar ferramenta',swapTools:'Trocar equipamento',repairTool:'Reparar equipamento',useTool:'Usar ferramenta',dropTool:'Soltar ferramenta',continueRun:'Continuar com um coração',restartFloor:'Reiniciar fase',inspectFloor:'Inspecionar fase'})[command.type]??'Comando v100';}
  if(command.type==='move')return 'Mover '+(command.dx===1?'para direita':command.dx===-1?'para esquerda':command.dy===1?'para baixo':'para cima');
  if(command.type==='rotate')return command.direction===1?'Girar à direita':'Girar à esquerda';
  if(command.type==='wait')return 'Esperar '+command.ticks+' unidade(s)';

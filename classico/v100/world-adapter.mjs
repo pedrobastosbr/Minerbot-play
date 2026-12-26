@@ -60,6 +60,8 @@ export function updateStations(room,now,paused){
  });
  return changed;
 }
+export {MAX_CONTINUES} from './session.mjs?v=phase-portals';
+export const continueRun=()=>apply('continueRun',[]);
 export const shock=units=>apply('shock',[units]);
 export const charge=(s,units=1)=>apply('charge',[units]);
 export const travel=(s,destination)=>apply('travel',[destination]);

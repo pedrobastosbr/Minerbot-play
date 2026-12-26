@@ -195,14 +195,6 @@ let chargeTransferUntil = 0;
 const LIFT_DELAY_MS = 2000;
 let ready = false;
 
-let cameraTravel=0,cameraOffset=0;
-function followRobot(row){
-  const offset=Math.max(0,Math.min(cameraTravel,cameraTravel-(ROWS-1-row)*tile));
-  if(offset===cameraOffset)return;
-  cameraOffset=offset;
-  arena.style.transform=offset ? `translateY(${-offset}px)` : '';
-}
-
 function resize() {
   const phone=phonePortrait();
   const standalone=phone&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
@@ -225,23 +217,19 @@ function resize() {
   const {sceneTile,framed,tile:playableTile}=boardLayout(state,stageWidth,stageHeight,columns,rows);
   arena.toggleAttribute('data-framed',framed);
   tile = playableTile;
-  cellWidth = cellHeight = tile;
-  width = tile * COLS;
+  const mobileMission=phone && mainView.classList.contains('mission-viewport');
+  cellWidth = mobileMission ? stageWidth/COLS : tile;
+  cellHeight = tile;
+  width = cellWidth * COLS;
   height = tile * ROWS;
   arena.toggleAttribute('data-landscape', landscape);
-  arena.style.width = `${tile * columns}px`;
+  arena.style.width = `${landscape ? tile * columns : width}px`;
   arena.style.height = `${tile * rows}px`;
   // Keep input relative to the grid while the canvas extends past its edges.
-  arena.style.transform='';
-  cameraOffset=0;
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-  const bar=document.querySelector('.mission-actions-bar');
-  if(phone && bar && !bar.hidden){
-    cameraTravel=Math.max(0,board.bottom-bar.getBoundingClientRect().top+10);
-  }else if(!phone || !bar)cameraTravel=0;
   const fullScreen=phone||mainView.classList.contains('mission-viewport');
   sceneWidth=fullScreen?view.width:sceneTile*COLS;
-  sceneHeight=fullScreen?view.height+cameraTravel:sceneTile*ROWS;
+  sceneHeight=fullScreen?view.height:sceneTile*ROWS;
   sceneX=fullScreen?view.left-board.left:(width-sceneWidth)/2;
   sceneY=fullScreen?view.top-board.top:(height-sceneHeight)/2;
   canvas.style.width = `${sceneWidth}px`;
@@ -252,7 +240,6 @@ function resize() {
   pointer = null;
   const dpr=renderPixelRatio(window.devicePixelRatio,phone);
   const nextLayoutKey=[sceneWidth,sceneHeight,sceneX,sceneY,tile,landscape,dpr].join(':');
-  followRobot(state.y);
   if(layoutKey===nextLayoutKey)return;
   layoutKey=nextLayoutKey;
   sceneDpr=dpr;
@@ -312,7 +299,10 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
+  ground.save();
+  ground.scale(cellWidth/tile,1);
   if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
+  ground.restore();
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
@@ -2266,7 +2256,6 @@ function frame(time) {
     if(Math.abs(state.x-visual.x)<.001)visual.x=state.x;
     if(Math.abs(state.y-visual.y)<.001)visual.y=state.y;
   }
-  followRobot(robotTransit?.y ?? visual.y);
   updateRobotTracks(robotTransit,dt);
   for(const crate of current(state).crates){
     if(!crateVisuals.has(crate.id))crateVisuals.set(crate.id,{x:crate.x,y:crate.y});
@@ -2285,12 +2274,15 @@ function frame(time) {
   if(mineralImage.naturalWidth)for(const deposit of room.gravel??[])mineralPiece(deposit,true);
   energyStations(room,time);
   const pipes=room.pipes;
+  ctx.save();
+  ctx.scale(cellWidth/tile,1);
   if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes,pipe=>{
     if(pipe.power==='off')return false;
     if(pipe.power!=='pulse')return true;
     const hazard=room.hazards.find(p=>p.pipe&&sameCell(p,pipe));
     return poweredHazard(hazard);
   });
+  ctx.restore();
   drawWreck(time);
   for(const wreck of current(state).extraWrecks??[])drawWreck(time,wreck);
   const groundEntries=current(state).tools??[];
@@ -2685,6 +2677,7 @@ const ensureScene=sceneLoader({
 });
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(stage);
+layoutObserver.observe(mainView);
 let orientationTimers=[];
 function refreshOrientation(){
   resize();

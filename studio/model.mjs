@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=f0f2eb5b8760';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=98759d7ac9cc';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -162,11 +162,11 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
  if(new TextEncoder().encode(serializedDraft(input,revision)).length>MAX_BYTES)throw new TypeError('Studio document exceeds 1 MiB.');
  let source=clone(input),rev=revision,past=[],future=[];
  function commit(next,nextRevision){if(same(source,next)&&nextRevision===undefined)return {ok:true,changed:false};if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão atingido.');const target=nextRevision??rev+1;if(new TextEncoder().encode(serializedDraft(next,target)).length>MAX_BYTES)return fail('O rascunho excede 1 MiB. Reduza o conteúdo antes de continuar.');past.push(source);if(past.length>HISTORY_LIMIT)past.shift();source=next;future=[];rev=target;return {ok:true,changed:true};}
- function execute(cmd){
+ function applyCommand(next,cmd){
   if(!cmd||typeof cmd.type!=='string')return fail('Comando de edição inválido.');
   let affectedId=null;
   const maxSessions=chargerSessionLimit(source.profile);
-  const next=clone(source),maxPhases=next.profile===V100_PROFILE?49:50,p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
+  const maxPhases=next.profile===V100_PROFILE?49:50,p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>!VEGETATION_TYPES.includes(c.type)&&c.id!==ignore&&c.at.x===x&&c.at.y===y);
   const canPosition=(type,ignore)=>VEGETATION_TYPES.includes(type)?isPlantPosition(cmd.x,cmd.y):free(cmd.x,cmd.y,ignore);
   if(cmd.type==='metadata'){
@@ -447,11 +447,39 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if((cmd.type==='portal'||cmd.portal)&&!validDraft(next,validate))return fail('Configuração de portal inválida.');
   }
   if(cmd.preset&&!validDraft(next,validate))return fail('Revise as propriedades e a posição da peça.');
-  const result=commit(next);return result.ok&&affectedId?{...result,componentId:affectedId}:result;
+  return {ok:true,componentId:affectedId};
+ }
+ function execute(cmd){
+  const next=clone(source);
+  const result=applyCommand(next,cmd);
+  if(!result.ok)return result;
+  const saved=commit(next);
+  return saved.ok&&result.componentId?{...saved,componentId:result.componentId}:saved;
+ }
+ function editComponents(cmd,ids){
+  const next=clone(source);
+  const phase=next.phases.find(p=>p.id===cmd.phaseId);
+  if(!ids.length||!phase||!ids.every(id=>phase.components.some(c=>c.id===id)))return fail('Seleção inválida.');
+  for(const id of new Set(ids)){
+   // Removing one end of an internal portal also removes its partner.
+   if(cmd.type==='remove'&&!phase.components.some(c=>c.id===id))continue;
+   const command={...cmd,componentId:id};
+   if(cmd.type==='crate'){
+    const cargo=phase.components.find(c=>c.id===id).props.cargo;
+    if(cmd.keepCargo){
+     if(!cargo)return fail('Todas as caixas precisam de conteúdo para vincular uma entrega.');
+     command.ore=cargo.ore;
+    }
+    if(cmd.keepGoal&&cargo)command.goalId=phase.objectives.find(g=>g.deliveryIds.includes(cargo.deliveryId))?.id??'none';
+   }
+   const result=applyCommand(next,command);
+   if(!result.ok)return result;
+  }
+  return commit(next);
  }
  return Object.freeze({
   get source(){return clone(source);},get revision(){return rev;},get contentVersion(){return 'studio-'+rev;},get canUndo(){return past.length>0;},get canRedo(){return future.length>0;},
-  validate:()=>validate(source),execute,
+  validate:()=>validate(source),execute,editComponents,
   importRevision(input,nextRevision){
    if(!Number.isSafeInteger(nextRevision)||nextRevision<=rev||input?.campaignId!==source.campaignId)return fail('A resolução exige uma revisão nova da mesma campanha.');
    const result=validate(input);if(!result.ok)return {ok:false,message:'Corrija a campanha antes de resolver.',issues:result.issues};

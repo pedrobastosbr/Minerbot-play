@@ -776,7 +776,7 @@ export function travel(s,destination,{hatch=false,home=false,onToolBreak}={}){
  if(!Number.isInteger(destination)||destination<0||destination>=s.floors.length||(!hatch&&destination>s.unlocked))return 'Andar ainda fechado.';
  if(!hatch&&!dockActive(s,destination))return 'Portal H de destino ainda desativado.';
  if(destination===s.floor)return 'Andar atual.';
- const cost=hatch?1:liftEnergyCost(s.floor,destination);
+ const cost=hatch||s.classicEnergy?1:liftEnergyCost(s.floor,destination);
  const arrival=s.floors[destination];
  const landing=hatch?route.pad:home&&destination===0?HOME_PADS[0]:dockPosition(destination);
  const remaining=MAX_ENERGY-s.moves;

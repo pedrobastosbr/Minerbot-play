@@ -163,7 +163,7 @@ export function commandV100Session(runtime,command,callbacks={}){
  if(restart&&world.current(s)!==restart.level){
   // Authored loose deposits can be collected by any empty cart. Reconcile the
   // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.
-  const authored=c.source.phases[restart.floor-1];
+  const authored=c.source.phases.find(phase=>phase.id===s.phaseIds[restart.floor]);
   if(authored){const prices={bronze:15,silver:25,gold:40,radioactive:0},values=new Map(authored.components.flatMap(component=>component.props.cargo?[[component.props.cargo.deliveryId,prices[component.props.cargo.ore]]]:component.type==='ore'?[[component.props.deliveryId,prices[component.props.ore]]]:[]));const earned=restart.paid.filter(id=>!s.paid.includes(id)).reduce((sum,id)=>sum+(values.get(id)??0),0),refund=Math.min(restart.credits,earned);s.credits=restart.credits-refund;s.score=Math.max(0,restart.score-earned);s.creditDebt=restart.debt+earned-refund;if(!s.creditDebt)delete s.creditDebt;}
  }
 

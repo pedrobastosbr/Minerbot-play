@@ -642,7 +642,7 @@ function move(dx,dy){
   }
   if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(/^(Envie a caixa|Esta caixa fica|Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
+    if(/^(Envie a caixa|Bateria insuficiente|Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
@@ -1097,7 +1097,7 @@ if(studioTest){
     if(state.completed)parent.postMessage({kind:'minerbot-v100-finish-action',nonce:authoredChallenge.options.nonce},location.origin);
   });
 }
-document.querySelector('#reset-phase').addEventListener('click',()=>{
+function resetCurrentPhase(){
   transition=null;pointer=null;
   let brokenTool;
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
@@ -1107,7 +1107,8 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
   syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
-});
+}
+document.querySelector('#reset-phase').addEventListener('click',resetCurrentPhase);
 overDialog.addEventListener('cancel',e=>e.preventDefault());
 function showChallengeCompletion(){
   if(!gameOverOverlay.hidden&&gameOverOverlay.dataset.result==='completed')return;
@@ -1155,7 +1156,8 @@ function resetClassic(home,slot){
     beginTransition(before,state,current(state).name,HOME_PADS[slot]??current(before).dock);
     return;
   }
-  classic.retry(state);
+  if(!state.over)return resetCurrentPhase();
+  state=restartAuthoringOperation();
   overDialog.close();phaseDialog.close();Object.assign(tracks,makeDrive());
   syncVisuals();invalidateFloor();refresh();canvas.focus({preventScroll:true});playSound('liftReady');
 }
@@ -1256,7 +1258,7 @@ function drawEnvironment(time,rockAt){
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)){
     const back=returnPortal(state);
-    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+1:0),level.entryModule);
+    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+(classic?0:1):0),level.entryModule);
   }
   if(level.portals){
     for(const portal of level.portals){
@@ -1593,7 +1595,7 @@ const portalLabelArt = new Map();
 function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
   const isExit=destination==='EXIT';
-  if(!isExit&&(!Number.isInteger(destination)||destination<1||destination>99))return;
+  if(!isExit&&(!Number.isInteger(destination)||destination<(classic?0:1)||destination>99))return;
   const label=classic&&destination===1?'A1':isExit?destination:String(destination).padStart(2,'0');
   if(!portalLabelArt.has(label)){
     const surface=document.createElement('canvas');

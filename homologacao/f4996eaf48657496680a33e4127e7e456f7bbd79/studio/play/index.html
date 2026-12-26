@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'"><style>#share-publish,#share-publish-help,#install-studio{display:none!important}</style>
+  <base href="../../">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#171c1c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>HOMOLOGAÇÃO · f4996eaf · Minerbot · Lab</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
+  <link rel="stylesheet" href="desafios/v100/style.css?v=37">
+  <link rel="stylesheet" href="inventory-dialog.css">
+  <style>#workshop-dialog [hidden]{display:none!important}#drop-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#drop-controls button{width:32px;min-height:32px;padding:4px}#workshop-open-robot{margin-top:8px}</style>
+  <style>
+    #game-over:not([data-result="completed"]) .mission-result,
+    #game-over [hidden],
+    #game-over[data-result="completed"] :is(#game-over-title,#restart,#continue-run,#hearts){display:none}
+    #game-over[data-result="completed"]{gap:clamp(10px,3vh,23px);padding:16px}
+    #hearts{display:flex;gap:8px;color:#ffcf62;filter:drop-shadow(2px 2px #241a10)}
+    #hearts svg{width:22px;height:20px;fill:currentColor}
+    #hearts .spent .heart-core{fill:#382f22}
+    #game-over #continue-run{position:relative;width:min(192px,90%);height:auto;min-height:44px;margin:0;padding:10px;border:0;border-radius:0;background:transparent;color:#f1c56f;filter:drop-shadow(2px 2px #17110c)}
+    #game-over #continue-run:is(:hover,:focus-visible){color:#fff4cf}
+    #game-over #continue-run:focus-visible{outline:none}
+    #game-over #continue-run:focus-visible::before{content:"▶";position:absolute;left:-12px;top:50%;transform:translateY(-50%);font:14px monospace}
+    #game-over #completion-title{width:min(76%,280px)}
+    #completion-time{margin:0;width:min(92%,256px);color:#fff1d5;filter:drop-shadow(2px 2px 0 #17110c)}
+    .mission-actions{display:grid;justify-items:center;gap:4px;width:min(94%,336px)}
+    #game-over .mission-actions :is(button,a){
+      position:relative;display:grid;place-items:center;width:100%;min-height:44px;padding:7px 24px;
+      border:0;border-radius:0;background:transparent;color:#f1c56f;text-decoration:none;
+      filter:drop-shadow(2px 2px 0 #17110c);
+    }
+    #game-over .mission-actions :is(button,a):is(:hover,:focus){outline:none;color:#fff4cf}
+    .mission-actions :is(button,a):is(:hover,:focus)::before{
+      content:'▶';position:absolute;left:4px;top:50%;transform:translateY(-50%);font:14px monospace;
+    }
+    .mission-actions:has(:hover:is(button,a)) :focus:not(:hover)::before{content:none}
+  </style>
+  <style id="portrait-layout">
+    #arena[data-framed]{overflow:visible}
+    /* Keep the 6 × 11 mine upright even inside a wide desktop/test viewport. */
+    body main > .mine-stage {
+      width:100%!important;
+      max-width:calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 6 / 11)!important;
+      justify-self:center;
+    }
+  </style>
+  <link rel="stylesheet" href="mission-viewport.css">
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><path id="result-glyph-84" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1z"/><path id="result-glyph-69" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM0 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-77" d="M0 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-80" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM0 8h1v1h-1zM0 9h1v1h-1z"/><path id="result-glyph-79" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-67" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM0 7h1v1h-1zM0 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-82" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM2 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-73" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-68" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-205" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM3 1h1v1h-1zM4 0h1v1h-1z"/><path id="result-glyph-83" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 7h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-86" d="M0 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM2 9h1v1h-1z"/><path id="result-glyph-76" d="M0 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM0 7h1v1h-1zM0 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-48" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-49" d="M2 3h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-50" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM4 5h1v1h-1zM3 6h1v1h-1zM2 7h1v1h-1zM1 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-51" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 4h1v1h-1zM4 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 7h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-52" d="M3 3h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM3 8h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-53" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 7h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-54" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-55" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM4 4h1v1h-1zM3 5h1v1h-1zM2 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1z"/><path id="result-glyph-56" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-57" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM4 7h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-183" d="M2 6h1v1h-1z"/><path id="result-glyph-78" d="M0 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-85" d="M0 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1z"/><path id="result-glyph-65" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-71" d="M1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM0 7h1v1h-1zM4 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1z"/><path id="result-glyph-89" d="M0 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1z"/><path id="result-glyph-70" d="M0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM0 7h1v1h-1zM0 8h1v1h-1zM0 9h1v1h-1z"/><path id="heart-edge" d="M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1z"/><path id="heart-core" d="M1 1h3v1h1v1h1V2h1V1h3v4H9v1H8v1H7v1H6v1H5V8H4V7H3V6H2V5H1z"/></defs></svg>
+  <main>
+    <div class="view-controls" role="group" aria-label="Game display">
+      <button id="open-inventory-mobile" type="button" aria-label="Open inventory" aria-haspopup="dialog" aria-controls="workshop-dialog" title="Inventory"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></svg></button>
+    </div>
+    <aside id="technical-panel" class="mine-sidebar" aria-labelledby="technical-title" hidden>
+      <header class="mine-header">
+        <div>
+          <h1>MINER<span>BOT</span><i></i></h1>
+          <h2 id="technical-title">Technical panel</h2>
+          <div class="mine-readout">
+            <strong id="floor-name">01 · BASE</strong>
+            <strong id="credits">0 CR</strong>
+            <span id="score">ORE 0 · IN TRANSIT 0</span>
+            <span id="gamepad-status" role="status" aria-live="polite">🎮 PRESS A BUTTON</span>
+          </div>
+        </div>
+        <div class="header-controls"><button id="sound" type="button" aria-label="Sound" aria-pressed="true">🔊</button><button id="reset" aria-label="Restart game">↺</button></div>
+      </header>
+      <div id="tools-readout" role="group" aria-label="Installed tools"></div>
+      <div class="phase-stats" aria-label="Level stats">
+        <span>Battery <strong id="energy-count">53 / 53</strong> LEDs</span>
+        <span>Level moves <strong id="phase-moves">0</strong></span>
+        <span id="phase-completion" role="status"></span>
+        <span id="phase-move-result" role="status"></span>
+      </div>
+      <p class="control-guide">Move with the arrow keys or drag. Press A or D to turn. On a phone, tap the left or right side to turn.</p>
+    </aside>
+    <div class="mine-stage">
+    <div id="arena"><canvas id="board" aria-label="Game board. Drag to move. On a phone, tap the left or right side to turn." tabindex="0"></canvas><div id="board-hint" aria-hidden="true" hidden></div><div id="loading">Loading level…</div>
+      <section id="game-over" aria-labelledby="game-over-title" hidden>
+        <h2 id="game-over-title"><span class="visually-hidden">GAME OVER</span><svg viewBox="0 0 51 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM6 1h1v1h-1zM10 1h1v1h-1zM6 2h1v1h-1zM10 2h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM6 6h1v1h-1zM10 6h1v1h-1zM12 0h1v1h-1zM16 0h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM16 3h1v1h-1zM12 4h1v1h-1zM16 4h1v1h-1zM12 5h1v1h-1zM16 5h1v1h-1zM12 6h1v1h-1zM16 6h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM18 1h1v1h-1zM18 2h1v1h-1zM18 3h1v1h-1zM19 3h1v1h-1zM20 3h1v1h-1zM21 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM29 0h1v1h-1zM30 0h1v1h-1zM31 0h1v1h-1zM28 1h1v1h-1zM32 1h1v1h-1zM28 2h1v1h-1zM32 2h1v1h-1zM28 3h1v1h-1zM32 3h1v1h-1zM28 4h1v1h-1zM32 4h1v1h-1zM28 5h1v1h-1zM32 5h1v1h-1zM29 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM34 0h1v1h-1zM38 0h1v1h-1zM34 1h1v1h-1zM38 1h1v1h-1zM34 2h1v1h-1zM38 2h1v1h-1zM34 3h1v1h-1zM38 3h1v1h-1zM34 4h1v1h-1zM38 4h1v1h-1zM35 5h1v1h-1zM37 5h1v1h-1zM36 6h1v1h-1zM40 0h1v1h-1zM41 0h1v1h-1zM42 0h1v1h-1zM43 0h1v1h-1zM44 0h1v1h-1zM40 1h1v1h-1zM40 2h1v1h-1zM40 3h1v1h-1zM41 3h1v1h-1zM42 3h1v1h-1zM43 3h1v1h-1zM40 4h1v1h-1zM40 5h1v1h-1zM40 6h1v1h-1zM41 6h1v1h-1zM42 6h1v1h-1zM43 6h1v1h-1zM44 6h1v1h-1zM46 0h1v1h-1zM47 0h1v1h-1zM48 0h1v1h-1zM49 0h1v1h-1zM46 1h1v1h-1zM50 1h1v1h-1zM46 2h1v1h-1zM50 2h1v1h-1zM46 3h1v1h-1zM47 3h1v1h-1zM48 3h1v1h-1zM49 3h1v1h-1zM46 4h1v1h-1zM48 4h1v1h-1zM46 5h1v1h-1zM49 5h1v1h-1zM46 6h1v1h-1zM50 6h1v1h-1z"/></svg></h2>
+        <div id="hearts" role="img" hidden><svg aria-hidden="true" viewBox="0 0 11 10" shape-rendering="crispEdges"><use href="#heart-edge"/><use class="heart-core" href="#heart-core"/></svg><svg aria-hidden="true" viewBox="0 0 11 10" shape-rendering="crispEdges"><use href="#heart-edge"/><use class="heart-core" href="#heart-core"/></svg><svg aria-hidden="true" viewBox="0 0 11 10" shape-rendering="crispEdges"><use href="#heart-edge"/><use class="heart-core" href="#heart-core"/></svg></div>
+        <button id="continue-run" aria-label="Continue" type="button" hidden><span class="visually-hidden">CONTINUE</span><svg viewBox="0 3 47 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"><use href="#result-glyph-67" x="0"/><use href="#result-glyph-79" x="6"/><use href="#result-glyph-78" x="12"/><use href="#result-glyph-84" x="18"/><use href="#result-glyph-73" x="24"/><use href="#result-glyph-78" x="30"/><use href="#result-glyph-85" x="36"/><use href="#result-glyph-69" x="42"/></svg></button>
+        <button id="restart" aria-label="Restart from the beginning" type="button"><span class="visually-hidden">RESTART</span><svg viewBox="0 0 41 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM4 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM4 6h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM6 1h1v1h-1zM6 2h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM12 1h1v1h-1zM12 2h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM16 4h1v1h-1zM16 5h1v1h-1zM12 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM15 6h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM20 1h1v1h-1zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM24 1h1v1h-1zM28 1h1v1h-1zM24 2h1v1h-1zM28 2h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM27 3h1v1h-1zM28 3h1v1h-1zM24 4h1v1h-1zM28 4h1v1h-1zM24 5h1v1h-1zM28 5h1v1h-1zM24 6h1v1h-1zM28 6h1v1h-1zM30 0h1v1h-1zM31 0h1v1h-1zM32 0h1v1h-1zM33 0h1v1h-1zM30 1h1v1h-1zM34 1h1v1h-1zM30 2h1v1h-1zM34 2h1v1h-1zM30 3h1v1h-1zM31 3h1v1h-1zM32 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM32 4h1v1h-1zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM34 6h1v1h-1zM36 0h1v1h-1zM37 0h1v1h-1zM38 0h1v1h-1zM39 0h1v1h-1zM40 0h1v1h-1zM38 1h1v1h-1zM38 2h1v1h-1zM38 3h1v1h-1zM38 4h1v1h-1zM38 5h1v1h-1zM38 6h1v1h-1z"/></svg></button>
+        <h2 id="completion-title" class="mission-result"><span class="visually-hidden">MISSION COMPLETE</span><svg viewBox="0 3 95 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"><use href="#result-glyph-77" x="0"/><use href="#result-glyph-73" x="6"/><use href="#result-glyph-83" x="12"/><use href="#result-glyph-83" x="18"/><use href="#result-glyph-73" x="24"/><use href="#result-glyph-79" x="30"/><use href="#result-glyph-78" x="36"/><use href="#result-glyph-67" x="48"/><use href="#result-glyph-79" x="54"/><use href="#result-glyph-77" x="60"/><use href="#result-glyph-80" x="66"/><use href="#result-glyph-76" x="72"/><use href="#result-glyph-69" x="78"/><use href="#result-glyph-84" x="84"/><use href="#result-glyph-69" x="90"/></svg></h2>
+        <p id="completion-time" class="mission-result"><span class="visually-hidden"></span><svg aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"><g/></svg></p>
+        <div class="mission-result mission-actions">
+          <button id="completion-restart" type="button"><span class="visually-hidden">PLAY AGAIN</span><svg viewBox="0 3 59 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"><use href="#result-glyph-80" x="0"/><use href="#result-glyph-76" x="6"/><use href="#result-glyph-65" x="12"/><use href="#result-glyph-89" x="18"/><use href="#result-glyph-65" x="30"/><use href="#result-glyph-71" x="36"/><use href="#result-glyph-65" x="42"/><use href="#result-glyph-73" x="48"/><use href="#result-glyph-78" x="54"/></svg></button>
+          <a id="completion-menu" href="./" target="_top"><span class="visually-hidden">MAIN MENU</span><svg viewBox="0 3 53 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"><use href="#result-glyph-77" x="0"/><use href="#result-glyph-65" x="6"/><use href="#result-glyph-73" x="12"/><use href="#result-glyph-78" x="18"/><use href="#result-glyph-77" x="30"/><use href="#result-glyph-69" x="36"/><use href="#result-glyph-78" x="42"/><use href="#result-glyph-85" x="48"/></svg></a>
+        </div>
+      </section>
+    </div>
+    <div class="visually-hidden"><span id="online">ROBOT ONLINE</span><span id="position"></span><p id="status" role="status" aria-live="polite"></p></div>
+    </div>
+  </main>
+  <dialog id="restart-dialog" aria-labelledby="over-title"><span class="eyebrow">MINERBOT / OPERATION</span><h2 id="over-title">BATTERY EMPTY</h2><p id="over-copy"></p><button id="confirm-restart">Restart game</button><button id="continue" hidden>Resume game</button></dialog>
+  <dialog id="workshop-dialog" aria-labelledby="workshop-title">
+    <header class="workshop-header">
+      <h2 id="workshop-title">Workshop</h2>
+      <p id="workshop-balance"></p>
+      <button id="workshop-close" type="button" aria-label="Close">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg>
+      </button>
+    </header>
+    <p id="workshop-controls">Gamepad: D-pad or stick to navigate · ✕ to select · ○ to go back</p>
+    <div class="workshop-schematic">
+      <canvas id="workshop-blueprint" width="384" height="384" aria-label="Robot top view"></canvas>
+      <div id="workshop-slots" role="group" aria-label="Mounted tools"></div>
+    </div>
+    <div id="carry-inventory">
+      <h3>Carry slots</h3>
+      <div id="carry-bag" role="group" aria-label="Five robot carry slots"></div>
+    </div>
+    <div id="workshop-inventory">
+      <div id="workshop-bag" hidden></div>
+      <h3>Tools for sale</h3>
+      <div id="workshop-catalog" role="group" aria-label="Tool catalog"></div>
+      <button id="workshop-open-robot" type="button">Open robot inventory</button>
+    </div>
+    <div class="workshop-repair">
+      <p id="workshop-selection">Select a tool, then choose a slot to move it to.</p>
+      <button id="workshop-repair" type="button" disabled>Repair</button>
+      <div id="drop-controls" hidden aria-label="Drop tool">
+        Drop on floor:
+        <button type="button" data-direction="0,-1">↑</button>
+        <button type="button" data-direction="1,0">→</button>
+        <button type="button" data-direction="0,1">↓</button>
+        <button type="button" data-direction="-1,0">←</button>
+      </div>
+    </div>
+    <footer class="workshop-footer">
+      <p id="workshop-message" role="status"></p>
+    </footer>
+  </dialog>
+  <div id="portrait-notice" role="status"><span>Turn your phone upright</span><small>Your game will resume where you left off.</small></div>
+  <script type="module" src="desafios/v100/game.js?v=base-studio-1"></script>
+<a href="./" aria-label="Back to missions" style="position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:50;background:#232b2a;color:#eee3ca;padding:10px 14px;border:1px solid #59624c;border-radius:8px;font:14px system-ui;text-decoration:none" id="community-home">← Missions</a><script>if(parent!==window)document.getElementById("community-home").remove();</script></body>
+</html>
+
+
+

@@ -2,7 +2,7 @@ const buttons=document.querySelectorAll('[data-refresh-app]');
 for(const button of buttons){
  button.addEventListener('click',()=>{
   if(navigator.onLine===false){
-   window.alert('Conecte-se à internet para atualizar o app.');
+   window.alert('Connect to the internet to update the app.');
    return;
   }
   const url=new URL(window.location.href);

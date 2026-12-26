@@ -1,3 +1,4 @@
+import {gameText} from './english.mjs';
 import {sceneLoader} from '../../scene-art.mjs';
 import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
 import {slatePainter,loadArt} from '../../slate.mjs?v=2';
@@ -72,7 +73,7 @@ function updateBattery() {
   const count=document.querySelector('#energy-count');
   count.textContent=`${level.remaining} / ${MAX_ENERGY}`;
   count.classList.toggle('on-reserve',level.onReserve);
-  document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
+  document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBOT ONLINE' : '<i class="empty"></i> NO POWER';
 }
 const training=authoredChallenge.training;
 const classic=authoredChallenge.options.classic;
@@ -393,24 +394,24 @@ function updateLabel() {
   document.querySelector('#position').textContent = `${String(state.x + 1).padStart(2, '0')} : ${String(state.y + 1).padStart(2, '0')}`;
   document.querySelector('#floor-name').textContent=current(state).name;
   document.querySelector('#credits').textContent=`${state.credits} CR`;
-  document.querySelector('#score').textContent=`MINÉRIO ${state.score}`;
+  document.querySelector('#score').textContent=`ORE ${state.score}`;
   const {actions,completedIn,lastAttempt}=current(state);
   document.querySelector('#phase-moves').textContent=actions??0;
   const result=document.querySelector('#phase-move-result');
   result.textContent=lastAttempt
     ?lastAttempt.completedIn==null
-      ?`Tentativa anterior incompleta · ${lastAttempt.actions} jogadas`
-      :`Tentativa anterior · concluída em ${lastAttempt.completedIn} jogadas`
+      ?`Previous attempt incomplete · ${lastAttempt.actions} moves`
+      :`Previous attempt completed in ${lastAttempt.completedIn} moves`
     :'';
   const completion=document.querySelector('#phase-completion');
-  completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
+  completion.textContent=completedIn==null?'':`Level completed in ${completedIn} moves`;
   updateEquipmentReadout();
 }
 function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
-  hint.textContent=message;
+  hint.textContent=gameText(message);
   hint.hidden=false;
   clearTimeout(boardHintTimer);
   boardHintTimer=setTimeout(()=>{hint.hidden=true;},4200);
@@ -418,7 +419,7 @@ function showBoardHint(message){
 function refresh(message){
   classic?.update?.(state);
   if(message){
-    status.textContent=message;
+    status.textContent=gameText(message);
     if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida/i.test(message)){
       showBoardHint(message);
     }
@@ -443,7 +444,7 @@ function beginTransition(before, after, message, portal) {
   state = before;
   if(!after.completed)ensureScene.preload(after);
   transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
-  status.textContent = transition.teleport && !after.completed ? 'Teletransporte: convertendo o robô em energia…' : message;
+  status.textContent = transition.teleport && !after.completed ? 'Teleporting…' : gameText(message);
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
 }
 function updateTransition(time) {
@@ -454,14 +455,14 @@ function updateTransition(time) {
     if(state.completed){
       transition = null;
       syncVisuals();
-      refresh('Desafio concluído!');
+      refresh('Challenge complete!');
       return null;
     }
     transition.phase = 'arrive';
     transition.started = time;
     syncVisuals();
     invalidateFloor();
-    refresh(transition.teleport ? 'Sinal recebido. Reconstituindo o robô…' : transition.message);
+    refresh(transition.teleport ? 'Signal received. Restoring robot…' : transition.message);
     playSound(transition.teleport ? 'teleportIn' : 'liftReady');
     elapsed = 0;
   }
@@ -470,11 +471,11 @@ function updateTransition(time) {
     transition = null;
     refresh(message);
     if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
-      showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
+      showBoardHint(state.floor===9?'Align the red LEDs. They turn green when connected. The workshop sells the square coupling.':'Align the red LEDs. When they turn green, move the pair with the square coupling.');
     }else if(!classic&&state.mine===1&&state.floor===9&&before.floor===8){
-      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do portal H.');
+      showBoardHint('Square coupling available at the workshop beside the H portal.');
     }else if(!classic&&state.mine===1&&state.floor===10&&before.floor===9){
-      showBoardHint('Use o encaixe quadrado para puxar a caixa para fora da borda.');
+      showBoardHint('Use the square coupling to pull the crate away from the edge.');
     }
     return null;
   }
@@ -531,7 +532,7 @@ function updateTimedSystems(){
   if(cost>0 && shock(cost)===cost){
     shockStarted=now;
     playSound('surge');
-    refresh('Choque! Restam '+(MAX_ENERGY-state.moves)+' LEDs.');
+    refresh('Electric shock! Remaining LEDs: '+(MAX_ENERGY-state.moves)+' LEDs.');
   }
 }
 function move(dx,dy){
@@ -574,7 +575,7 @@ function move(dx,dy){
     steer(tracks,dx,dy);
   }
   if(state.completed){
-    beginTransition(before,state,'Saindo pelo portal EXIT…',destination);
+    beginTransition(before,state,'Leaving through the exit…',destination);
     return;
   }
   if (state.mine !== previousMine || state.floor !== previousFloor || internalTravel) {
@@ -667,10 +668,10 @@ function rotate(direction=1){
 function describeCrate(crate){
   playSound('inspect');
   const fit=contactFit({...state,crate});
-  const ore=crate.empty?'Caixa vazia. Passe sobre minério solto para carregar.':
-    crate.ore==='R'?(!crate.radioactive?'Radioativo · sem geração de energia.':crate.energy?'Radioativo · '+crate.energy+'/5 cargas.':'Esgotado. Esvazie no coletor.'):
-    `${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
-  status.textContent=crate.linked?`${ore} Caixa conectada.`:fit?`${ore} Ferramenta ${TOOL_NAMES[fit.tool]}, encaixe ${TOOL_NAMES[fit.socket]}.`:ore;
+  const ore=crate.empty?'Empty crate. Move it over loose ore to load it.':
+    crate.ore==='R'?(!crate.radioactive?'Radioactive · no power output.':crate.energy?'Radioactive · '+crate.energy+'/5 charges.':'Depleted. Empty it at the collector.'):
+    `${gameText(ORES[crate.ore]?.name) ?? 'Ore'} · ${crate.value} CR.`;
+  status.textContent=crate.linked?`${ore} Crate connected.`:fit?`${ore} Tool ${gameText(TOOL_NAMES[fit.tool])}, socket ${gameText(TOOL_NAMES[fit.socket])}.`:ore;
 }
 const workshop=document.querySelector('#workshop-dialog');
 const workshopMessage=document.querySelector('#workshop-message');
@@ -682,7 +683,7 @@ const workshopBlueprint=document.querySelector('#workshop-blueprint');
 const workshopRepair=document.querySelector('#workshop-repair');
 const workshopClose=document.querySelector('#workshop-close');
 const workshopSelection=document.querySelector('#workshop-selection');
-const slotSides=['Direita','Traseira','Esquerda'];
+const slotSides=['Right','Rear','Left'];
 let selectedTool=null;
 let breakNotice=null;
 let robotInventoryOpen=false;
@@ -696,7 +697,7 @@ function makeEquipmentButton(label,action,disabled=false){
  return button;
 }
 function toolLabel(tool){
- return tool?`${TOOLS[tool.type].symbol} ${TOOLS[tool.type].name}`:'Vazio';
+ return tool?`${TOOLS[tool.type].symbol} ${gameText(TOOLS[tool.type].name)}`:'Empty';
 }
 function isSpecial(tool){
  return tool?.uses>0&&TOOLS[tool.type].special;
@@ -708,7 +709,7 @@ function updateEquipmentReadout(){
   const button=toolButtons[slot];
   button.textContent=`${slot+1} · ${toolLabel(tool)}`;
   button.append(makeToolLeds(tool));
-  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.type==='magnet'?'permanente, 5 LEDs por passo com carga':`${tool.uses} de ${toolCapacity(tool.type)} LEDs`}`:`${slot+1} · Vazio`);
+  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.type==='magnet'?'permanent, 5 LEDs per loaded step':`${tool.uses} of ${toolCapacity(tool.type)} LEDs`}`:`${slot+1} · Empty`);
   button.disabled=!isSpecial(tool);
  });
 }
@@ -743,16 +744,16 @@ function makeWorkshopIcon(type,broken=false){
 function purchaseWorkshopTool(type){
  const issue=buyTool(state,type);
  if(issue){
-  workshopMessage.textContent=issue;
+  workshopMessage.textContent=gameText(issue);
   playSound('pushDenied');
   return;
  }
  selectedTool=null;
- workshopMessage.textContent='Compra concluída. Ferramenta adicionada ao inventário do robô.';
+ workshopMessage.textContent='Tool purchased and added to your inventory.';
  playSound('equip');
  refresh();
  renderWorkshop();
- (Array.from(workshopCatalog.children).find(button=>!button.disabled&&button.title.startsWith('Comprar '+TOOLS[type].name))??workshop.querySelector('#workshop-open-robot')).focus();
+ (Array.from(workshopCatalog.children).find(button=>!button.disabled&&button.title.startsWith('Buy '+gameText(TOOLS[type].name)))??workshop.querySelector('#workshop-open-robot')).focus();
 }
 function selectWorkshopCell(group,index){
  const tool=state.equipment[group][index];
@@ -767,7 +768,7 @@ function selectWorkshopCell(group,index){
     refresh(result);
     return;
    }
-   workshopMessage.textContent=result;
+   workshopMessage.textContent=gameText(result);
    playSound(result?'pushDenied':'equip');
    refresh();
   }
@@ -787,9 +788,9 @@ function renderWorkshop(focusGroup,focusIndex){
  for(const [group,container] of [['slots',workshopSlots],['carry',carryBag],['bag',workshopBag]]){
   const items=group==='slots'?slots:group==='carry'?carry:inventory;
   const buttons=items.map((tool,index)=>{
-   const position=group==='slots'?slotSides[index]:group==='carry'?`Reserva portátil ${index+1}`:`Estoque local ${index+1}`;
+   const position=group==='slots'?slotSides[index]:group==='carry'?`Carry slots ${index+1}`:`Local storage ${index+1}`;
    const pending=group==='slots'&&index===lastToolSlot;
-   const label=tool?`${position}, ${TOOLS[tool.type].name}, ${tool.type==='magnet'?'permanente, 5 LEDs por passo com carga':pending?'acoplada com zero LEDs':tool.uses?`${tool.uses} de ${toolCapacity(tool.type)} LEDs`:'quebrada'}`:`${position}, vazio`;
+   const label=tool?`${position}, ${gameText(TOOLS[tool.type].name)}, ${tool.type==='magnet'?'permanent, 5 LEDs per loaded step':pending?'attached with zero LEDs':tool.uses?`${tool.uses} of ${toolCapacity(tool.type)} LEDs`:'broken'}`:`${position}, empty`;
    const button=makeEquipmentButton('',()=>selectWorkshopCell(group,index),Boolean(breakNotice));
    button.setAttribute('aria-label',label);
    button.title=label;
@@ -805,13 +806,13 @@ function renderWorkshop(focusGroup,focusIndex){
   const offers=Object.entries(TOOLS).map(([type,{name,price}])=>{
    const issue=toolPurchaseIssue(state,type);
    const button=makeEquipmentButton('',()=>purchaseWorkshopTool(type),Boolean(issue));
-   const label=`Comprar ${name} por ${price} CR${issue?`. ${issue}`:''}`;
+   const label=`Buy ${gameText(name)} for ${price} CR${issue?`. ${gameText(issue)}`:''}`;
    button.setAttribute('aria-label',label);
    button.title=label;
    const details=document.createElement('span');
    const cost=document.createElement('small');
    cost.textContent=`${price} CR`;
-   details.append(name,cost);
+   details.append(gameText(name),cost);
    button.append(makeWorkshopIcon(type),details);
    return button;
   });
@@ -820,9 +821,9 @@ function renderWorkshop(focusGroup,focusIndex){
  const tool=selectedTool&&(selectedTool.group==='slots'?slots:selectedTool.group==='carry'?carry:inventory)[selectedTool.index];
  const pending=selectedTool?.group==='slots'&&selectedTool.index===lastToolSlot;
  const cost=tool&&!pending?repairPrice(tool):0;
- const condition=tool?.type==='magnet'?' · 5 LEDs por passo com carga':pending?' · Ainda acoplada':tool&&!tool.uses?' · Quebrada':'';
- workshopSelection.textContent=tool?`${TOOLS[tool.type].name}${condition}`:'Selecione uma ferramenta e depois outro espaço para movê-la.';
- workshopRepair.textContent=cost?`Reparar · ${cost} CR`:'Reparar';
+ const condition=tool?.type==='magnet'?' · 5 LEDs per loaded step':pending?' · Still attached':tool&&!tool.uses?' · Broken':'';
+ workshopSelection.textContent=tool?`${gameText(TOOLS[tool.type].name)}${condition}`:'Select a tool, then choose a slot to move it to.';
+ workshopRepair.textContent=cost?`Repair · ${cost} CR`:'Repair';
  workshopRepair.hidden=tool?.type==='magnet'||Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
  workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!cost||cost>state.credits;
  document.querySelector('#drop-controls').hidden=!robotInventoryOpen||!tool;
@@ -852,11 +853,11 @@ function openWorkshop(brokenTool,inventoryOnly=false){
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
  robotInventoryOpen=inventoryOnly&&!brokenTool;
  workshop.toggleAttribute('data-portable',robotInventoryOpen);
- document.querySelector('#workshop-title').textContent=robotInventoryOpen?'Inventário':'Oficina';
+ document.querySelector('#workshop-title').textContent=robotInventoryOpen?'Inventory':'Workshop';
  document.querySelector('#workshop-balance').hidden=robotInventoryOpen;
  breakNotice=brokenTool??null;
  selectedTool=brokenTool?{group:'slots',index:brokenTool.slot}:null;
- workshopMessage.textContent=brokenTool?'A ferramenta continua encaixada. Visite uma oficina para repará-la.':'';
+ workshopMessage.textContent=brokenTool?'The tool is still attached. Visit a workshop to repair it.':'';
  document.querySelector('#workshop-controls').hidden=Boolean(brokenTool);
  document.querySelector('#carry-inventory').hidden=Boolean(brokenTool)||!robotInventoryOpen;
  workshop.querySelector('.workshop-schematic').hidden=!robotInventoryOpen&&!brokenTool;
@@ -872,7 +873,7 @@ document.querySelector('#workshop-open-robot').addEventListener('click',()=>{
  if(!workshop.open||breakNotice)return;
  robotInventoryOpen=true;
  workshop.setAttribute('data-portable','');
- document.querySelector('#workshop-title').textContent='Inventário';
+ document.querySelector('#workshop-title').textContent='Inventory';
  document.querySelector('#workshop-balance').hidden=true;
  document.querySelector('#carry-inventory').hidden=false;
  workshop.querySelector('.workshop-schematic').hidden=false;
@@ -883,7 +884,7 @@ document.querySelector('#workshop-open-robot').addEventListener('click',()=>{
 workshopRepair.addEventListener('click',()=>{
  if(!selectedTool)return;
  const {group,index}=selectedTool;
- workshopMessage.textContent=repairTool(state,group,index);
+ workshopMessage.textContent=gameText(repairTool(state,group,index));
  playSound('repair');
  refresh();
  renderWorkshop(group,index);
@@ -894,7 +895,7 @@ document.querySelector('#drop-controls').addEventListener('click',event=>{
  const [screenX,screenY]=button.dataset.direction.split(',').map(Number);
  const [dx,dy]=landscape?[screenY,-screenX]:[screenX,screenY];
  const result=dropTool(state,selectedTool.group,selectedTool.index,dx,dy);
- workshopMessage.textContent=result||'Ferramenta deixada no chão.';
+ workshopMessage.textContent=gameText(result)||'Tool dropped.';
  if(!result){selectedTool=null;refresh();}
  renderWorkshop();
 });
@@ -997,6 +998,10 @@ function activateTool(slot){
  refresh(message);
 }
 
+const artworkURL=location.href.split('#')[0];
+for(const mark of document.querySelectorAll('#game-over use[href^="#"]')){
+ mark.setAttribute('href',artworkURL+mark.getAttribute('href'));
+}
 const overDialog=document.querySelector('#restart-dialog');
 const gameOverOverlay=document.querySelector('#game-over');
 const completionRestart=document.querySelector('#completion-restart');
@@ -1009,10 +1014,10 @@ if(studioTest){
   const isolated=authoredChallenge.options.mode==='phase-sequence';
   if(isolated){
     const title=document.querySelector('#completion-title');
-    title.textContent='FASE CONCLUÍDA';
+    title.textContent='LEVEL COMPLETE';
     title.style.cssText='width:95%;font-size:clamp(12px,5vw,26px);text-align:center;white-space:normal';
   }
-  completionMenu.textContent=isolated?'Testar desafio completo':'Compartilhar desafio';
+  completionMenu.textContent=isolated?'Test full mission':'Share challenge';
   completionMenu.style.font='bold clamp(14px,4vw,20px)/1.25 monospace';
   completionMenu.addEventListener('click',event=>{
     event.preventDefault();
@@ -1037,13 +1042,13 @@ function showChallengeCompletion(){
   overDialog.close();
   const duration=missionDuration();
   const seconds=duration===null?null:Math.floor(duration/1000);
-  const time=seconds===null?'Tempo indisponível':`Tempo corrido · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
+  const time=seconds===null?'Time not recorded':`Time · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
   const timeRow=document.querySelector('#completion-time');
   timeRow.querySelector('span').textContent=time;
   const timeArt=timeRow.querySelector('svg');
   const marks=[...time.toUpperCase()].map((character,index)=>{
    const mark=document.createElementNS(timeArt.namespaceURI,'use');
-   mark.setAttribute('href','#result-glyph-'+character.codePointAt(0));
+   mark.setAttribute('href',artworkURL+'#result-glyph-'+character.codePointAt(0));
    mark.setAttribute('x',index*6);
    return mark;
   });
@@ -1052,7 +1057,7 @@ function showChallengeCompletion(){
   gameOverOverlay.dataset.result='completed';
   gameOverOverlay.setAttribute('aria-labelledby','completion-title');
   gameOverOverlay.hidden=false;
-  status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Fase concluída. ':'Missão concluída. ')+time+'.';
+  status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Level complete. ':'Mission complete. ')+time+'.';
   completionRestart.focus({preventScroll:true});
 }
 function showGameOver(){
@@ -1066,10 +1071,10 @@ function showGameOver(){
   const remaining=state.continuesLeft??MAX_CONTINUES;
   const hearts=document.querySelector('#hearts');
   hearts.hidden=!missionWithHearts;
-  hearts.textContent='♥'.repeat(remaining)+'♡'.repeat(MAX_CONTINUES-remaining);
-  hearts.setAttribute('aria-label',remaining+' de '+MAX_CONTINUES+' chances restantes');
+  Array.from(hearts.children).forEach((heart,index)=>heart.classList.toggle('spent',index>=remaining));
+  hearts.setAttribute('aria-label',remaining+' of '+MAX_CONTINUES+' hearts remaining');
   continueButton.hidden=!missionWithHearts||remaining===0;
-  status.textContent=continueButton.hidden?'Game Over. Bateria esgotada.':'Game Over. Continue com um coração ou recomece do zero.';
+  status.textContent=continueButton.hidden?'Game over. Battery empty.':'Game over. Spend one heart to continue, or restart.';
   playSound('powerDown');
   (continueButton.hidden?restartButton:continueButton).focus({preventScroll:true});
 }
@@ -1079,7 +1084,7 @@ function resetClassic(home,slot){
   if(home){
     if(interactionBusy())return;
     const before=structuredClone(state);
-    if(!classic.home(state,slot))return showBoardHint('Solte a carga e confira a bateria.');
+    if(!classic.home(state,slot))return showBoardHint('Release the cargo and check the battery.');
     beginTransition(before,state,current(state).name,HOME_PADS[slot]??current(before).dock);
     return;
   }
@@ -1094,7 +1099,7 @@ function restart(){
   transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
   state=restartAuthoringOperation();overDialog.close();syncVisuals();invalidateFloor();
-  refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
+  refresh('New mission.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
 }
@@ -1969,7 +1974,7 @@ function drawDeliveries(time) {
       ctx.lineWidth = 2;
       ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(11,tile * .22)}px ui-monospace,monospace`;
-      const label = crate.ore==='R'?'Caixa vazia':`+${crate.value} CR`;
+      const label = crate.ore==='R'?'Empty crate':`+${crate.value} CR`;
       const x = boardX(crate.x) + .5 * tile;
       const y = boardY(crate.y) + (.43 - rise * .64) * tile;
       ctx.strokeText(label, x, y);
@@ -2396,7 +2401,7 @@ stage.addEventListener('pointerup', event => {
     }
     if(sameCell(cell,current(state).shop)){
       if(atWorkshop(state))openWorkshop();
-      else refresh('Suba no DOCK para comprar e instalar ferramentas.');
+      else refresh('Enter the dock to buy and install tools.');
       return;
     }
     const tapped=current(state).crates.find(c=>c.x===cell.x&&c.y===cell.y);
@@ -2405,27 +2410,27 @@ stage.addEventListener('pointerup', event => {
     if (wreck) {
       playSound('inspect');
       status.textContent = wreck.charge > 0
-        ? `Reserva de ${wreck.charge} LEDs. Encoste no robô avariado para conectar o cabo.`
-        : 'O robô avariado está sem carga.';
+        ? `Reserve: ${wreck.charge} LEDs. Touch the damaged robot to connect the cable.`
+        : 'The damaged robot is out of power.';
       return;
     }
     const rx = boardX(visual.x) + .5 * tile, ry = boardY(visual.y) + .5 * tile;
     if (Math.abs(start.x - rx) <= tile / 2 && Math.abs(start.y - ry) <= tile / 2 && Math.abs(end.x - rx) <= tile / 2 && Math.abs(end.y - ry) <= tile / 2) rotate();
     else if (chargerReserve(current(state),cell)) {
       playSound('inspect');
-      status.textContent = 'Suba na estação para recarregar enquanto houver sessões disponíveis.';
+      status.textContent = 'Move onto the station to recharge while it has power.';
     }
   }
 });
 for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
 for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
 stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
-document.querySelector('#reset').addEventListener('click',()=>{if(missionWithHearts||interactionBusy())return;updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
+document.querySelector('#reset').addEventListener('click',()=>{if(missionWithHearts||interactionBusy())return;updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='RESTART MISSION?';document.querySelector('#over-copy').textContent='Return to the start of Mine 1.';if(!overDialog.open)overDialog.showModal();});
 const soundButton = document.querySelector('#sound');
 function updateSoundButton() {
   const enabled=!soundMuted();
   soundButton.setAttribute('aria-pressed',String(enabled));
-  soundButton.title=enabled?'Silenciar som':'Ativar som';
+  soundButton.title=enabled?'Mute sound':'Enable sound';
   soundButton.textContent=enabled?'🔊':'🔇';
 }
 soundButton.addEventListener('click', () => {
@@ -2450,7 +2455,7 @@ function updateGamepad(time){
   }catch{
     gamepadConnected=false;
     gamepadInput.reset();
-    setGamepadStatus('unavailable','🎮 INDISPONÍVEL','Este navegador não disponibilizou acesso ao controle. Abra o jogo no Chrome ou Safari.');
+    setGamepadStatus('unavailable','🎮 UNAVAILABLE','Gamepad access is unavailable. Try Chrome or Safari.');
     return;
   }
   const pad=pads.find(pad=>pad.mapping==='standard'&&`${pad.index}:${pad.id}`===gamepadInput.identity)
@@ -2458,12 +2463,12 @@ function updateGamepad(time){
   if(!pad){
     gamepadConnected=false;
     gamepadInput.reset();
-    setGamepadStatus(pads.length?'unmapped':'waiting',pads.length?'🎮 SEM MAPEAMENTO':'🎮 PRESSIONE UM BOTÃO',
-      pads.length?'O navegador detectou o controle, mas não reconheceu seu mapeamento padrão.':'Com o jogo em foco, pressione um botão do controle para ativá-lo.');
+    setGamepadStatus(pads.length?'unmapped':'waiting',pads.length?'🎮 UNMAPPED':'🎮 PRESS A BUTTON',
+      pads.length?'Gamepad detected with an unrecognized mapping.':'Focus the game and press a gamepad button.');
     return;
   }
   gamepadConnected=true;
-  setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
+  setGamepadStatus('connected','🎮 GAMEPAD ACTIVE','D-pad / stick: move · L2 / R2: turn · X: confirm · ○: back · □: workshop / tool · L1, △, R1: tools · Share/Create: inventory · Options: restart');
   const context=orientationBlocked||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':overDialog.open?'restart':(state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
@@ -2604,14 +2609,14 @@ if(!authoredChallenge.options.preview){
   mainView.classList.add('mission-viewport');
   const bar=document.createElement('nav');
   bar.className='mission-actions-bar';
-  bar.setAttribute('aria-label','Ações do jogo');
-  bar.innerHTML='<button type="button" id="floating-menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="mission-menu-items">+</button><div class="mission-menu-items" id="mission-menu-items" hidden></div>';
+  bar.setAttribute('aria-label','Game actions');
+  bar.innerHTML='<button type="button" id="floating-menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mission-menu-items">+</button><div class="mission-menu-items" id="mission-menu-items" hidden></div>';
   const toggle=bar.firstElementChild,items=bar.lastElementChild;
   const setMenu=open=>{
     items.hidden=!open;
     toggle.textContent=open?'×':'+';
     toggle.setAttribute('aria-expanded',String(open));
-    toggle.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+    toggle.setAttribute('aria-label',open?'Close menu':'Open menu');
   };
   toggle.onclick=()=>setMenu(items.hidden);
   bar.onkeydown=event=>{
@@ -2637,8 +2642,8 @@ if(!authoredChallenge.options.preview){
     else resetCurrentPhase();
   };
   const actions=[
-    [back,studioTest?'Voltar ao Studio':'Voltar às missões','M19 12H5m7-7-7 7 7 7'],
-    [missionWithHearts?null:retry,'Reiniciar fase','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
+    [back,studioTest?'Back to Studio':'Back to missions','M19 12H5m7-7-7 7 7 7'],
+    [missionWithHearts?null:retry,'Restart level','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
   ];
   for(const [action,label,path] of actions){
     if(!action)continue;
@@ -2652,7 +2657,7 @@ if(!authoredChallenge.options.preview){
   document.querySelector('#lesson-nav')?.remove();
   classic?.mount(bar,items);
 }
-resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();
+resize();refresh(state.completed?'Challenge complete!':undefined);startRenderLoop();
 
 
 

@@ -43,10 +43,10 @@ export function sceneLoader({terrain, sprites, robot, loading, setReady, getStat
     loading.hidden = false;
     loading.style.display = 'grid';
     const retry = document.createElement('button');
-    retry.textContent = 'Recarregar imagens';
+    retry.textContent = 'Reload images';
     retry.style.width = 'auto';
     retry.onclick = () => {
-      loading.textContent = 'Carregando cenário…';
+      loading.textContent = 'Loading level…';
       activate(getState());
     };
     loading.replaceChildren(retry);

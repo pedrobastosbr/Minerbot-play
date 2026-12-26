@@ -41,14 +41,14 @@ function prepareRooms(s){
  const base=s.floors[0];
  Object.assign(base,{name:'00 · Base',required:[],crates:[],dock:HOME_PADS[0],
   extraChargers:[{x:2,y:8},{x:2,y:9},{x:1,y:9}].map(p=>({...p,charges:4}))});
- const first=emptyRoom('01 · Primeiro acesso',2,9);
+ const first=emptyRoom('01 · First access',2,9);
  first.down={x:3,y:1};
  first.portals=[{...first.down,target:2,required:[]}];
  for(const room of s.floors.slice(1)){
   for(const p of room.portals)p.target=p.target===null?51:p.target+1;
   if(room.exit){room.down=room.exit;delete room.exit;}
  }
- const old=emptyRoom('51 · Base antiga',3,9);
+ const old=emptyRoom('51 · Old Base',3,9);
  Object.assign(old,{theme:'vegetation',charger:{x:1,y:2},charges:2,
   extraChargers:[{x:2,y:2,charges:3},{x:3,y:2,charges:1},{x:4,y:2,charges:4}],
   shop:{x:1,y:6,facing:'east'},collector:{x:1,y:4},
@@ -172,7 +172,7 @@ export function classicRun(storage){
   mount(bar,items){
    const status=document.createElement('span');
    status.setAttribute('role','status');
-   status.textContent='Sem salvamento';
+   status.textContent='Progress not saved';
    items.append(status);
    this.update=s=>{
     bar.hidden=s.completed||s.over;

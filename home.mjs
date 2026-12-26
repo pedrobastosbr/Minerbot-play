@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),base=new URL('./',location.href),node=(t
 try{
  const saved=JSON.parse(localStorage.getItem('minerbot-classic-v2')??'null');
  if(saved?.revision===2){
-  $('classic-play').textContent=saved.floor===51?'Missão concluída →':'Continuar na fase '+String(saved.floor).padStart(2,'0')+' →';
+  $('classic-play').textContent=saved.floor===51?'Mission complete →':'Continue at level '+String(saved.floor).padStart(2,'0')+' →';
  }
 }catch{}
 // Miniaturas estáticas com a arte do Studio. A API fornece tipo e posição.
@@ -14,7 +14,7 @@ function cover(preview){
   icon.src='assets/minerbot-icon.png';icon.alt='';return icon;
  }
  const board=node('div',null,'cover-board');
- board.setAttribute('role','img');board.setAttribute('aria-label','Mapa da primeira fase');
+ board.setAttribute('role','img');board.setAttribute('aria-label','Map of the first level');
  const mossy=preview.some(c=>['fern','sprout','ivy','moss'].includes(c.type));
  if(mossy)board.classList.add('mossy');
  for(const {type,x,y} of preview){
@@ -35,19 +35,19 @@ function card(mission,locked=false){
  const title=node('h3',mission.title);
  title.title=mission.title;
  const meta=[];
- if(Number.isInteger(mission.phases))meta.push(mission.phases+(mission.phases===1?' fase':' fases'));
- if(mission.publishedAt)meta.push(new Date(mission.publishedAt).toLocaleDateString('pt-BR'));
+ if(Number.isInteger(mission.phases))meta.push(mission.phases+(mission.phases===1?' level':' levels'));
+ if(mission.publishedAt)meta.push(new Date(mission.publishedAt).toLocaleDateString('en'));
  const heading=node('div');
  heading.append(title,node('p',meta.join(' · '),'muted'));
  if(mission.description)heading.append(node('p',mission.description,'description'));
- info.append(node('span',mission.author||'Comunidade','mission-author'),heading);
+ info.append(node('span',mission.author||'Community','mission-author'),heading);
  if(locked){
   card.classList.add('mission-locked');card.setAttribute('aria-disabled','true');
-  const lock=node('span','Bloqueada','card-action');
+  const lock=node('span','Locked','card-action');
   lock.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>');
   info.append(lock);
  }else{
-  const action=saved?'Continuar':'Jogar';
+  const action=saved?'Continue':'Play';
   const play=node('span',action,'card-action');
   play.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9z"/></svg>');
   info.append(play);
@@ -74,7 +74,7 @@ function renderRanking(){
  const sorted=[...players].sort((a,b)=>key==='time'?a.time-b.time:b[key]-a[key]);
  const score=p=>key==='time'
   ?Math.floor(p.time/60)+':'+String(p.time%60).padStart(2,'0')
-  :p[key]+(key==='missions'?' missões':' prêmios');
+  :p[key]+(key==='missions'?' missions':' awards');
  const [first,...rest]=sorted;
  $('winner').textContent=first.name;
  $('record').textContent=score(first);
@@ -99,7 +99,7 @@ async function load(reset=false){
  if(busy&&!reset)return;
  const token=++generation;
  busy=true;$('refresh').disabled=$('load-more').disabled=true;
- $('feed-status').hidden=false;$('feed-status').textContent='Buscando missões…';
+ $('feed-status').hidden=false;$('feed-status').textContent='Loading missions…';
  try{
   const result=await communityRequest('/v1/missions'+(!reset&&cursor?'?before='+encodeURIComponent(cursor):''));
   if(token!==generation)return;
@@ -107,12 +107,12 @@ async function load(reset=false){
   for(const mission of result.items)if(!catalog.has(mission.id))catalog.set(mission.id,mission);
   cursor=result.next;$('load-more').hidden=!cursor;
   const count=renderMissions();
-  $('feed-status').textContent=count?'':'A primeira missão pode ser a sua. Crie no Studio e publique aqui.';
+  $('feed-status').textContent=count?'':'Publish your first Studio mission here.';
   $('feed-status').hidden=Boolean(count);
  }catch{
   if(token!==generation)return;
   renderMissions();
-  $('feed-status').textContent='Não foi possível carregar a comunidade. Tente atualizar depois.';
+  $('feed-status').textContent='Could not load community missions. Refresh to try again.';
  }finally{
   if(token===generation){busy=false;$('refresh').disabled=$('load-more').disabled=false;}
  }
@@ -160,11 +160,11 @@ $('creator-form').addEventListener('submit',async event=>{
   if(!creatorDialog.open||creatorPassword.value!==candidate)return;
   const matches=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')===creatorPasswordCheck;
   if(matches){location.assign(destination);return;}
-  creatorError.textContent='Senha incorreta.';
+  creatorError.textContent='Incorrect password.';
   creatorPassword.select();
  }catch{
   if(!creatorDialog.open)return;
-  creatorError.textContent='Não foi possível verificar a senha. Tente novamente.';
+  creatorError.textContent='Could not verify the password. Please try again.';
  }
  creatorError.hidden=false;
 });

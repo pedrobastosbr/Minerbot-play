@@ -1,15 +1,15 @@
 import {MAX_ENERGY} from './runtime/battery.mjs?v=5';
 
 const maps=[
-  {title:'Primeiros passos',entry:[2,9],exit:[2,1],
+  {title:'First steps',entry:[2,9],exit:[2,1],
    rocks:[[0,7],[1,7],[2,7],[0,6],[2,4],[3,4],[4,4],[5,4],[5,5]]},
-  {title:'Primeira entrega',entry:[2,9],exit:[4,2],box:[2,7],ore:[2,5],collector:[4,5],
+  {title:'First delivery',entry:[2,9],exit:[4,2],box:[2,7],ore:[2,5],collector:[4,5],
    rocks:[[1,7],[3,7],[2,4],[3,4],[4,4],[5,4],[0,8],[5,8]]},
-  {title:'Bateria',entry:[1,9],exit:[4,1],charger:[2,7],
+  {title:'Battery',entry:[1,9],exit:[4,1],charger:[2,7],
    rocks:[[0,6],[1,6],[2,6],[3,6],[3,3],[4,3],[5,3],[5,9]]},
-  {title:'Encaixe quadrado',entry:[2,8],exit:[4,2],tool:'bar',box:[2,4],collector:[4,6],
+  {title:'Square coupling',entry:[2,8],exit:[4,2],tool:'bar',box:[2,4],collector:[4,6],
    rocks:[[2,2],[1,3],[3,3],[1,4],[3,4],[1,5],[3,5],[0,8],[5,9]]},
-  {title:'Mineração',entry:[1,9],exit:[4,2],tool:'drill',box:[2,8],ore:[2,6],collector:[2,4],
+  {title:'Mining',entry:[1,9],exit:[4,2],tool:'drill',box:[2,8],ore:[2,6],collector:[2,4],
    rocks:[[0,5],[1,5],[3,5],[4,5],[5,5],[0,7],[4,8],[5,8],[5,9]]}
 ];
 
@@ -46,7 +46,7 @@ export function prepare(state,n){
 }
 
 const styles=`
-body>a[aria-label="Voltar às missões"],#technical-panel,#toggle-panel,#board-hint,.robot-status-strip{display:none!important}
+body>a[aria-label="Back to missions"],#technical-panel,#toggle-panel,#board-hint,.robot-status-strip{display:none!important}
 .view-controls #open-inventory-mobile{display:grid;touch-action:manipulation}
 #lesson-nav{position:fixed;top:max(6px,env(safe-area-inset-top));left:8px;z-index:8;display:flex;gap:5px}
 #lesson-nav button,#lesson-nav a{display:grid;place-items:center;width:auto;height:38px;padding:0 11px;font:600 14px system-ui;color:#ffdb95;background:#161d1eee;border:1px solid #73664a;border-radius:6px;text-decoration:none}
@@ -81,11 +81,11 @@ export async function loadV100Challenge(){
     style.textContent=styles;
     document.head.append(style);
     document.body.insertAdjacentHTML('beforeend',`
-      <nav id="lesson-nav"><a href="${home}">‹ Sair</a><button id="retry">↻ Reiniciar</button></nav>
+      <nav id="lesson-nav"><a href="${home}">‹ Exit</a><button id="retry">↻ Restart</button></nav>
       <dialog id="diploma" aria-labelledby="congrats"><img src="assets/minerbot-icon.png" alt="" width="68">
-        <h2 id="congrats">Treinamento concluído!</h2>
-        <p>Você entregou o ouro e atravessou o último portal. Explore a Missão Clássica e conheça a comunidade.</p>
-        <a href="${document.body.dataset.classic||'classico/v100/'}">Jogar Missão Clássica →</a><button>Repetir tutorial</button><a href="${home}">Voltar ao início</a></dialog>`);
+        <h2 id="congrats">Training complete!</h2>
+        <p>You delivered the gold and crossed the final portal. Explore the Classic Mission or try a community mission.</p>
+        <a href="${document.body.dataset.classic||'classico/v100/'}">Play Classic Mission →</a><button>Replay tutorial</button><a href="${home}">Main menu</a></dialog>`);
     $('retry').onclick=()=>start(n);
     $('diploma').oncancel=e=>e.preventDefault();
     $('diploma').querySelector('button').onclick=()=>{$('diploma').close();start(1);};

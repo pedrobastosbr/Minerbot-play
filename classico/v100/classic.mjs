@@ -170,13 +170,9 @@ export function classicRun(storage){
    style.textContent=`
     body>a[aria-label="Voltar às missões"],#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}
     .view-controls{display:none}
-    body main > .mine-stage{
-      --safe-top:max(env(safe-area-inset-top),clamp(0px,var(--installed-screen-height,0px) - 100dvh,10dvh));
-      --stage-height:calc(100dvh - var(--safe-top) - 56px - env(safe-area-inset-bottom));
-      position:fixed;top:var(--safe-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);
-      height:var(--stage-height);width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right))!important;
-      max-width:calc(var(--stage-height)*6/11)!important;margin-inline:auto;overflow:hidden
-    }
+    main{overflow:hidden}
+    main[data-phone-bleed]{height:100dvh;padding-top:max(env(safe-area-inset-top),clamp(0px,var(--installed-screen-height,0px) - 100dvh,10dvh))}
+    #arena{overflow:visible}
     #expedition{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;z-index:8}
     #expedition>*{width:auto;white-space:nowrap;display:grid;place-items:center;padding:0 7px;min-width:44px;height:44px;background:#111c20ee;color:#ffda94;border:1px solid #806341;border-radius:6px;font:600 14px system-ui;text-decoration:none}
     #expedition button:last-child{color:#8fe6f3;border-color:#397887}

@@ -225,14 +225,15 @@ function resize() {
   arena.style.height = `${tile * rows}px`;
   // Keep input relative to the grid while the canvas extends past its edges.
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-  sceneWidth=phone?view.width:sceneTile*COLS;
-  sceneHeight=phone?view.height:sceneTile*ROWS;
-  sceneX=phone?view.left-board.left:(width-sceneWidth)/2;
-  sceneY=phone?view.top-board.top:(height-sceneHeight)/2;
+  const fullScreen=phone||classic;
+  sceneWidth=fullScreen?view.width:sceneTile*COLS;
+  sceneHeight=fullScreen?view.height:sceneTile*ROWS;
+  sceneX=fullScreen?view.left-board.left:(width-sceneWidth)/2;
+  sceneY=fullScreen?view.top-board.top:(height-sceneHeight)/2;
   canvas.style.width = `${sceneWidth}px`;
   canvas.style.height = `${sceneHeight}px`;
-  canvas.style.left = phone||framed?`${sceneX}px`:'';
-  canvas.style.top = phone||framed?`${sceneY}px`:'';
+  canvas.style.left = fullScreen||framed?`${sceneX}px`:'';
+  canvas.style.top = fullScreen||framed?`${sceneY}px`:'';
 
   pointer = null;
   const dpr=renderPixelRatio(window.devicePixelRatio,phone);
@@ -274,10 +275,11 @@ function buildFloor() {
   if (!base && !vegetation) {
     paintSlate(ground, authoredChallenge.options.slateFloor ?? state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
   } else if (base && terrain.naturalWidth) {
-    // Fill the board with the central floor, cropping the decorative frame.
-    const inset = .11;
-    ground.drawImage(terrain, terrain.width*inset, terrain.height*inset,
-      terrain.width*(1-2*inset), terrain.height*(1-2*inset), 0, 0, width, height);
+    // Extend the cropped industrial floor behind the whole scene.
+    const scale = Math.max(sceneWidth/(terrain.width*.78), sceneHeight/(terrain.height*.78));
+    const cropWidth = sceneWidth/scale, cropHeight = sceneHeight/scale;
+    ground.drawImage(terrain, (terrain.width-cropWidth)/2, (terrain.height-cropHeight)/2,
+      cropWidth, cropHeight, sceneX, sceneY, sceneWidth, sceneHeight);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
     const artWidth = terrain.width * scale;

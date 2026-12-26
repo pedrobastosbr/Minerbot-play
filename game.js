@@ -335,10 +335,11 @@ function buildFloor() {
   if (!base && !nature) {
     paintSlate(ground, state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
   } else if (base && terrain.naturalWidth) {
-    // Fill the board with the central floor, cropping the decorative frame.
-    const inset = .11;
-    ground.drawImage(terrain, terrain.width*inset, terrain.height*inset,
-      terrain.width*(1-2*inset), terrain.height*(1-2*inset), 0, 0, width, height);
+    // Extend the cropped industrial floor behind the whole scene.
+    const scale = Math.max(sceneWidth/(terrain.width*.78), sceneHeight/(terrain.height*.78));
+    const cropWidth = sceneWidth/scale, cropHeight = sceneHeight/scale;
+    ground.drawImage(terrain, (terrain.width-cropWidth)/2, (terrain.height-cropHeight)/2,
+      cropWidth, cropHeight, sceneX, sceneY, sceneWidth, sceneHeight);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
     const artWidth = terrain.width * scale;

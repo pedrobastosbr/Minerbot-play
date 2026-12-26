@@ -79,7 +79,7 @@ const classic=authoredChallenge.options.classic;
 let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
 training?.prepare(state);
 document.title=authoredChallenge.source.title+' · Minerbot v100';
-let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
+let tile = 0, width = 0, height = 0;
 let landscape = false;
 let orientationBlocked=false;
 const portraitQuery=matchMedia('(orientation: portrait)');
@@ -88,8 +88,8 @@ let sceneX=0,sceneY=0,sceneWidth=0,sceneHeight=0;
 let layoutKey='', sceneDpr=1;
 const phonePortrait=()=>matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
 function lockPhonePortrait(){if(phonePortrait()){try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{});}catch{}}}
-const boardX = column => column * cellWidth + (cellWidth - tile) / 2;
-const boardY = row => row * cellHeight + (cellHeight - tile) / 2;
+const boardX = column => column * tile;
+const boardY = row => row * tile;
 let visual = {x:state.x,y:state.y,turns:state.turns}, lastTime = 0, pointer = null;
 const tracks={...makeDrive(),x:state.x,y:state.y};
 let drillStarted=-Infinity,drillSlot;
@@ -217,10 +217,7 @@ function resize() {
   const {sceneTile,framed,tile:playableTile}=boardLayout(state,stageWidth,stageHeight,columns,rows);
   arena.toggleAttribute('data-framed',framed);
   tile = playableTile;
-  const mobileMission=phone && mainView.classList.contains('mission-viewport');
-  cellWidth = mobileMission ? stageWidth/COLS : tile;
-  cellHeight = tile;
-  width = cellWidth * COLS;
+  width = tile * COLS;
   height = tile * ROWS;
   arena.toggleAttribute('data-landscape', landscape);
   arena.style.width = `${landscape ? tile * columns : width}px`;
@@ -299,10 +296,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  ground.save();
-  ground.scale(cellWidth/tile,1);
   if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
-  ground.restore();
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
@@ -2274,15 +2268,12 @@ function frame(time) {
   if(mineralImage.naturalWidth)for(const deposit of room.gravel??[])mineralPiece(deposit,true);
   energyStations(room,time);
   const pipes=room.pipes;
-  ctx.save();
-  ctx.scale(cellWidth/tile,1);
   if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes,pipe=>{
     if(pipe.power==='off')return false;
     if(pipe.power!=='pulse')return true;
     const hazard=room.hazards.find(p=>p.pipe&&sameCell(p,pipe));
     return poweredHazard(hazard);
   });
-  ctx.restore();
   drawWreck(time);
   for(const wreck of current(state).extraWrecks??[])drawWreck(time,wreck);
   const groundEntries=current(state).tools??[];
@@ -2457,7 +2448,7 @@ stage.addEventListener('pointerup', event => {
     Math.abs(dx) > Math.abs(dy) ? move(Math.sign(dx), 0) : move(0, Math.sign(dy));
   } else {
     if(start.dragged)return;
-    const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
+    const cell={x:Math.floor(end.x / tile),y:Math.floor(end.y / tile)};
     if(classic&&homeTarget(state,cell)!==null){
       resetClassic(true,HOME_PADS.findIndex(p=>sameCell(cell,p)));
       return;

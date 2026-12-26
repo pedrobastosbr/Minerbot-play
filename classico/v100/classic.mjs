@@ -170,9 +170,6 @@ export function classicRun(storage){
    style.textContent=`
     body>a[aria-label="Voltar às missões"],#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}
     .view-controls{display:none}
-    main{overflow:hidden}
-    main[data-phone-bleed]{height:100dvh;padding-top:max(env(safe-area-inset-top),clamp(0px,var(--installed-screen-height,0px) - 100dvh,10dvh))}
-    #arena{overflow:visible}
     #expedition{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;z-index:8}
     #expedition>*{width:auto;white-space:nowrap;display:grid;place-items:center;padding:0 7px;min-width:44px;height:44px;background:#111c20ee;color:#ffda94;border:1px solid #806341;border-radius:6px;font:600 14px system-ui;text-decoration:none}
     #expedition button:last-child{color:#8fe6f3;border-color:#397887}

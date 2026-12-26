@@ -285,14 +285,14 @@ function resize() {
   arena.style.height = `${tile * rows}px`;
   // Keep input relative to the grid while the canvas extends past its edges.
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-  sceneWidth=phone?view.width:sceneTile*COLS;
-  sceneHeight=phone?view.height:sceneTile*ROWS;
-  sceneX=phone?view.left-board.left:(width-sceneWidth)/2;
-  sceneY=phone?view.top-board.top:(height-sceneHeight)/2;
+  sceneWidth=view.width;
+  sceneHeight=view.height;
+  sceneX=view.left-board.left;
+  sceneY=view.top-board.top;
   canvas.style.width = `${sceneWidth}px`;
   canvas.style.height = `${sceneHeight}px`;
-  canvas.style.left = phone||framed?`${sceneX}px`:'';
-  canvas.style.top = phone||framed?`${sceneY}px`:'';
+  canvas.style.left = `${sceneX}px`;
+  canvas.style.top = `${sceneY}px`;
 
   pointer = null;
   const dpr=renderPixelRatio(window.devicePixelRatio,phone);

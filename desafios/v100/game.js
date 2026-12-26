@@ -225,7 +225,7 @@ function resize() {
   arena.style.height = `${tile * rows}px`;
   // Keep input relative to the grid while the canvas extends past its edges.
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-  const fullScreen=phone||classic;
+  const fullScreen=phone||mainView.classList.contains('mission-viewport');
   sceneWidth=fullScreen?view.width:sceneTile*COLS;
   sceneHeight=fullScreen?view.height:sceneTile*ROWS;
   sceneX=fullScreen?view.left-board.left:(width-sceneWidth)/2;
@@ -2710,6 +2710,18 @@ training?.mount(challenge=>{
   invalidateFloor();
   refresh();
 });
+if(!authoredChallenge.options.preview){
+  mainView.classList.add('mission-viewport');
+  if(!classic){
+    const bar=document.createElement('div');
+    bar.className='mission-actions-bar';
+    mainView.append(bar);
+    for(const selector of ['#lesson-nav','#community-home','.view-controls']){
+      const control=document.querySelector(selector);
+      if(control && !(training && selector==='#community-home'))bar.append(control);
+    }
+  }
+}
 resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();
 
 

@@ -1,20 +1,24 @@
-import {storage as localStorage} from './preview-storage.mjs';
-import {sceneLoader} from './scene-art.mjs';
-import {chargeLimit} from './campaign.mjs?v=22';
-import {boardLayout,isIndustrialBase,drawBaseArchitecture} from './desafios/v1/base-industrial.mjs?v=3';
-import {slatePainter,loadArt} from './slate.mjs?v=2';
-import {drawPairs} from './internal-art.mjs';
-import {drawHomePortal,drawPhasePortal} from './desafios/v1/phase-portal.mjs?v=3';
-import {drawSingleCharger} from './desafios/v1/charger.mjs';
-import {layer,plateFor,drawJoint,MOUTH,campaignFinish} from './mc07.mjs?v=2';
-import {bindInventoryClose} from './inventory-dialog.mjs';
-import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from './mb01.mjs?v=8';
-import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './battery.mjs?v=5';
-import {isGravel,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,travel,hasLift,canUseLift,checkpointTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RETURNS,checkpointAt,chargerReserve,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world.mjs?v=55';
-import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './sound.mjs?v=25';
-import {TOOLS,toolCapacity,repairPrice} from './equipment.mjs?v=8';
-import {GamepadInput} from './gamepad.mjs?v=5';
-import {RenderClock,renderPixelRatio} from './render-clock.mjs?v=1';
+import {sceneLoader} from '../../scene-art.mjs';
+import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
+import {slatePainter,loadArt} from '../../slate.mjs?v=2';
+import {drawPairs} from '../../internal-art.mjs';
+import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
+import {drawSingleCharger} from '../v1/charger.mjs';
+import {CRUSH,crush,collectFragments} from './mining.mjs';
+import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
+import {bindInventoryClose} from '../../inventory-dialog.mjs';
+import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
+import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
+import {loadV100Challenge} from './boot.mjs?v=slate-1';
+import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=phase-portals';
+const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
+let authoringPaused=false,pauseStarted=0;
+import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
+import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
+import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
+import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
+import {GamepadInput} from './runtime/gamepad.mjs?v=5';
+import {RenderClock,renderPixelRatio} from './runtime/render-clock.mjs?v=1';
 
 const canvas = document.querySelector('#board');
 const ctx = canvas.getContext('2d');
@@ -27,107 +31,22 @@ const paintSlate = slatePainter(floorImage, invalidateFloor);
 const outcrops = new Image();
 outcrops.onload = () => renderClock.invalidate();
 outcrops.src = 'assets/afloramentos.png';
-floorImage.onload = () => {if (state.mine !== 1 || state.floor !== 0) invalidateFloor();};
-
-const cavePlants = new Image();
 const mossFloor = new Image();
 const mossRock = new Image();
-cavePlants.onload = mossFloor.onload = () => {
-  if (currentNature()) invalidateFloor();
-};
-// Fases da Mina 1, numeradas como no seletor. O atlas 2×2 usa centros e tamanhos em casas.
-const fern = 0, sprout = 1, ivy = 2, moss = 3;
-const natureFloors = {
-  8: {
-    rocks: [{x:0,y:1}, {x:2,y:2}, {x:4,y:5}, {x:2,y:10}],
-    plants: [
-      [fern, 1.16, .6, .76], [sprout, 1.48, .82, .4],
-      [ivy, .47, 2.27, .78], [moss, 1.96, 2.9, .63],
-      [fern, 5.48, .47, .72], [ivy, 5.67, 4.72, .77],
-      [fern, 4.01, 5.65, .66], [sprout, 3.78, 5.91, .38],
-      [moss, .38, 6.19, .63], [fern, .58, 6.4, .7],
-      [ivy, 1.8, 10.45, .79], [sprout, 3.14, 10.61, .46],
-      [moss, 5.31, 9.95, .73], [fern, 5.54, 10.21, .76],
-    ],
-  },
-  10: {
-    rocks: [{x:4,y:2}, {x:5,y:3}, {x:4,y:6}, {x:1,y:9}],
-    plants: [
-      [fern, .47, .6, .8], [moss, .81, .82, .57],
-      [ivy, .33, 1.36, .66], [sprout, 5.55, .48, .52],
-      [moss, 4.14, 1.92, .59], [fern, 4.48, 1.88, .71],
-      [ivy, 5.59, 2.72, .78], [sprout, 3.86, 6.31, .49],
-      [fern, 4.12, 8.08, .69], [moss, 4.47, 8.12, .49],
-      [ivy, .83, 9.91, .71], [fern, 1.9, 10.53, .62],
-      [moss, 5.41, 10.38, .72], [sprout, 5.12, 10.58, .45],
-    ],
-  },
-  12: {
-    rocks: [{x:1,y:2}, {x:3,y:4}, {x:0,y:5}],
-    plants: [
-      [ivy, .51, .71, .83], [sprout, .87, 1.05, .39],
-      [fern, 1.04, 2.91, .63], [moss, 1.36, 3.06, .43],
-      [moss, 5.19, .82, .61], [fern, 5.47, .62, .69],
-      [ivy, 5.67, 3.86, .69], [sprout, 4.08, 4.87, .46],
-      [moss, .57, 6.1, .76], [fern, .4, 6.28, .8],
-      [sprout, .82, 6.44, .35], [fern, 5.6, 7.74, .64],
-      [ivy, .46, 10.23, .76], [moss, 4.98, 10.56, .73],
-      [sprout, 5.33, 10.41, .57],
-    ],
-  },
-  14: {
-    rocks: [{x:5,y:0}, {x:1,y:2}, {x:5,y:3}, {x:0,y:5}, {x:2,y:7}, {x:3,y:8}],
-    plants: [
-      [ivy, .57, .54, .87], [sprout, .88, .97, .44],
-      [fern, 3.93, .43, .63], [moss, .94, 2.65, .57],
-      [fern, .72, 2.91, .77], [sprout, 1.21, 4.08, .45],
-      [ivy, 5.64, 2.49, .76], [fern, 5.12, 4.67, .69], [sprout, 5.42, 4.89, .39],
-      [moss, .46, 4.94, .7], [fern, .42, 7.16, .74],
-      [sprout, 2.09, 8.04, .47], [ivy, 4.23, 7.43, .76],
-      [moss, .81, 10.49, .69], [fern, .49, 10.33, .74],
-      [sprout, 5.59, 10.44, .53],
-    ],
-  },
-  16: {
-    rocks: [{x:0,y:0}, {x:4,y:0}, {x:2,y:3}, {x:5,y:5}, {x:3,y:9}, {x:0,y:10}],
-    plants: [
-      [moss, 1.12, .43, .64], [fern, 1.46, .62, .73],
-      [ivy, .44, 1.29, .71], [fern, 5.48, 1.15, .73],
-      [sprout, 5.16, 1.38, .43], [ivy, 1.85, 3.27, .66],
-      [moss, 5.47, 4.89, .69], [fern, 5.23, 4.67, .78],
-      [sprout, .46, 6.48, .52], [ivy, .72, 9.73, .79],
-      [fern, 3.91, 10.12, .68], [moss, 3.59, 10.17, .57],
-      [ivy, 5.54, 10.36, .75],
-    ],
-  },
-  17: {
-    bareFloor: true,
-    rocks: [{x:0,y:2}, {x:4,y:6}],
-    plants: [
-      [fern, .56, 1.94, .68], [moss, .91, 1.83, .46],
-      [ivy, 5.55, 2.99, .65], [sprout, 1.04, 5.92, .44],
-      [fern, 4.96, 6.93, .6], [ivy, .77, 10.15, .65],
-    ],
-  },
-  18: {
-    bareFloor: true,
-    rocks: [{x:3,y:4}],
-    plants: [
-      [ivy, .91, .82, .66], [fern, 5.48, 3.65, .62],
-      [sprout, 4.08, 4.83, .42], [moss, 1.95, 10.13, .56],
-    ],
-  },
-};
-function currentNature() {
-  return state.mine === 1 ? natureFloors[state.floor + 1] : undefined;
-}
+const cavePlants = new Image();
+mossFloor.onload = cavePlants.onload = () => invalidateFloor();
+mossRock.onload = () => renderClock.invalidate();
+mossFloor.src = 'assets/moss-floor-compact.png';
+mossRock.src = 'assets/moss-rock.png';
+cavePlants.src = 'assets/cave-plants.png';
+floorImage.onload = invalidateFloor;
+floorImage.src = 'assets/ardosia.png';
 const baseFloorImage = new Image();
-baseFloorImage.onload = () => {if (state.mine === 1 && state.floor === 0) invalidateFloor();};
-
+baseFloorImage.onload = () => invalidateFloor();
+baseFloorImage.src = 'assets/base-industrial.png';
 const status = document.querySelector('#status');
 const toolsReadout=document.querySelector('#tools-readout');
 const image = new Image();
-image.fetchPriority = 'high';
 image.src = 'assets/mb-family-v6-compact.png';
 const workshopImage = new Image();
 workshopImage.src = 'assets/workshop-garage-v2.png';
@@ -138,13 +57,12 @@ pipeStraight.src = 'assets/pipe-straight-v1.png';
 pipeElbow.src = 'assets/pipe-elbow-v1.png';
 const hazardImage = new Image();
 hazardImage.src = 'assets/electric-conduit-v1.png';
+const homeArt=new Image(),homeStencil=new Image();
+homeArt.onload=homeStencil.onload=()=>renderClock.invalidate();
+homeArt.src='assets/checkpoint-base.png';
+homeStencil.src='assets/checkpoint-stencil.png';
 const networkDockImage = new Image();
 networkDockImage.src = 'assets/network-dock-v1.png';
-const internalImage=new Image();
-internalImage.src='assets/portal-interno-a.png';
-const checkpointImage=new Image(),checkpointStencil=new Image();
-checkpointImage.src='assets/checkpoint-base.png';
-checkpointStencil.src='assets/checkpoint-stencil.png';
 const crateImage = new Image();
 let crateReady = false;
 crateImage.onload = () => {crateReady = true;renderClock.invalidate();};
@@ -156,11 +74,11 @@ function updateBattery() {
   count.classList.toggle('on-reserve',level.onReserve);
   document.querySelector('#online').innerHTML = level.remaining ? '<i></i> ROBÔ ONLINE' : '<i class="empty"></i> SEM ENERGIA';
 }
-let state = newGame();
-try {
-  const saved = JSON.parse(localStorage.getItem('minerbot-operation-v1'));
-  if (saved) state = restoreGame(saved);
-} catch { /* Storage may be unavailable in a private browser session. */ }
+const training=authoredChallenge.training;
+const classic=authoredChallenge.options.classic;
+let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
+training?.prepare(state);
+document.title=authoredChallenge.source.title+' · Minerbot v100';
 let tile = 0, width = 0, height = 0, cellWidth = 0, cellHeight = 0;
 let landscape = false;
 let orientationBlocked=false;
@@ -182,6 +100,8 @@ function spinDrill(slot){
 const crateVisuals = new Map();
 const groundVisuals = new Map();
 const groundArt = new Map();
+const internalImage=new Image();
+internalImage.src='assets/portal-interno-a.png';
 const cargoTransits = [];
 const deliveries = [];
 const magneticContacts = new Map();
@@ -204,16 +124,65 @@ const WORKSHOP_OPEN_MS = 1000;
 let gameOverStarted = null;
 let reservePulseStarted = null;
 let energyTransfer = null;
-
 let hatchOpenedAt = -Infinity;
 let hatchUnlockSoundPending = false;
 const stationImage = new Image();let stationReady=false;
 stationImage.onload=()=>{stationReady=true;};stationImage.src='assets/stations-v1-compact.png';
+const lampGlassStates=new WeakMap();
 const lampStationImage=new Image();
+lampStationImage.onload=()=>makeLampGlass(lampStationImage);
 lampStationImage.src='assets/stations-v2-compact.png';
 const rockImage = new Image();
 rockImage.onload = () => invalidateFloor();
 rockImage.src = 'assets/deep-rock-v1.png';
+const energyImage=new Image();
+energyImage.onload=()=>renderClock.invalidate();
+energyImage.src='assets/energia-dupla.png';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const mineralImage=new Image();
+mineralImage.onload=()=>renderClock.invalidate();
+mineralImage.src='assets/minerais-128.png?v=5';
+const fractures=new WeakMap();
+let fractureUntil=-Infinity;
+function onCrush(rock,dx,dy){
+  if(!mineralImage.naturalWidth)return;
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=128;
+  mineralTile(sprite.getContext('2d'),rock,false,0,0,128);
+  const started=performance.now();
+  const collector=current(state).collector;
+  const intoCollector=sameCell(collector,rock);
+  if(intoCollector&&reduceMotion.matches)return;
+  fractures.set(intoCollector?collector:rock,{rock,dx,dy,sprite,started});
+  fractureUntil=started+CRUSH;
+}
+function mineralTile(context,p,loose,x,y,size){
+  const row={B:0,S:1,G:2,R:3,gravel:4,obsidian:5}[p.ore],column=loose?3:(p.x+2*p.y)%3;
+  const art = !loose && outcrops.naturalWidth && current(state).theme !== 'vegetation' ? outcrops : mineralImage;
+  context.drawImage(art,column*128,row*128,128,128,x,y,size,size);
+}
+function mineralPiece(p,loose,scale=1,opacity=1){
+  const hit=fractures.get(p),ms=hit?performance.now()-hit.started:Infinity;
+  const amount=hit?liftEase(ms,185,315):1;
+  const size=tile*1.11*scale*(.28+.72*amount);
+  ctx.save();
+  ctx.translate(boardX(p.x)+tile*.5,boardY(p.y)+tile*.5);
+  ctx.save();
+  // Keep the destination legible when a covering rock leaves grains on the pad.
+  if(loose&&current(state).portals?.some(q=>sameCell(q,p))){
+    ctx.translate(-tile*.28,tile*.28);
+    ctx.scale(.45,.45);
+  }
+  ctx.globalAlpha=opacity*amount;
+  ctx.shadowColor='#08040166';ctx.shadowOffsetY=tile*.025;ctx.shadowBlur=tile*.043;
+  mineralTile(ctx,p,loose,-size/2,-size/2,size);
+  ctx.restore();
+  if(ms<CRUSH){
+    ctx.scale(tile,tile);
+    crush(ctx,hit.sprite,hit,ms,liftEase,transportNoise,pileColors);
+  }else if(hit)fractures.delete(p);
+  ctx.restore();
+}
 const fragileRockImage = new Image();
 fragileRockImage.onload = () => renderClock.invalidate();
 fragileRockImage.src = 'assets/fragile-rock-v1.png';
@@ -221,39 +190,9 @@ const originalWreck = new Image();
 originalWreck.src = 'assets/minerbot-wreck-v1.png';
 const crushedWreck = new Image();
 const burntWreck = new Image();
-const scenery = new Map([
-  [floorImage, 'assets/ardosia.png'],
-  [baseFloorImage, 'assets/base-industrial.png'],
-  [crushedWreck, 'assets/wreck-crushed.png'],
-  [burntWreck, 'assets/wreck-burnt.png'],
-  [mossFloor, 'assets/moss-floor-compact.png'],
-  [mossRock, 'assets/moss-rock.png'],
-  [cavePlants, 'assets/cave-plants.png'],
-]);
-function prepareArt(art, priority) {
-  // Retry a failed background request only when the scene needs it.
-  if (art.src && !(priority === 'high' && art.complete && !art.naturalWidth)) return;
-  art.fetchPriority = priority;
-  art.src = scenery.get(art);
-}
-function prepareFloorArt(destination) {
-  const base = destination.mine === 1 && destination.floor === 0;
-  prepareArt(base ? baseFloorImage : floorImage, 'high');
-  if (destination.mine !== 1) return;
-  const phase = destination.floor + 1;
-  if (phase === 2) prepareArt(crushedWreck,'high');
-  if (phase === 3) prepareArt(burntWreck,'high');
-  const nature = natureFloors[phase];
-  if (!nature) return;
-  if (!nature.bareFloor) prepareArt(mossFloor,'high');
-  prepareArt(mossRock,'high');
-  prepareArt(cavePlants,'high');
-}
-const chargerAtlas = new Image();
-chargerAtlas.onload=()=>invalidateFloor();
-chargerAtlas.src='assets/energia-dupla.png';
-let mineArrival = null;
+const chargerAtlas=energyImage;
 let chargeTransferUntil = 0;
+const LIFT_DELAY_MS = 2000;
 let ready = false;
 
 function resize() {
@@ -316,7 +255,7 @@ function invalidateFloor() {
   renderClock.invalidate();
 }
 function buildFloor() {
-  // A floor change can add or remove the frame without a viewport resize.
+  // Recalculate the grid on both sides of a Base transition.
   if (arena.hasAttribute('data-framed') !== isIndustrialBase(state)) resize();
   floorDirty = false;
   // Cache the continuous terrain at display resolution, without cell outlines.
@@ -329,14 +268,16 @@ function buildFloor() {
   const base=isIndustrialBase(state);
   ground.fillStyle = base ? '#3f3c36' : '#38312b';
   ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
-  const nature = currentNature();
-  const useMossFloor = nature && !nature.bareFloor;
-  const terrain = base ? baseFloorImage :
-    (useMossFloor && mossFloor.naturalWidth ? mossFloor : floorImage);
-  if (!base && !nature) {
-    paintSlate(ground, state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
+  const level = current(state);
+  const vegetation = level.theme === 'vegetation';
+  const terrain = base ? baseFloorImage : vegetation && mossFloor.naturalWidth ? mossFloor : floorImage;
+  if (!base && !vegetation) {
+    paintSlate(ground, authoredChallenge.options.slateFloor ?? state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
   } else if (base && terrain.naturalWidth) {
-    ground.drawImage(terrain,sceneX,sceneY,sceneWidth,sceneHeight);
+    // Fill the board with the central floor, cropping the decorative frame.
+    const inset = .11;
+    ground.drawImage(terrain, terrain.width*inset, terrain.height*inset,
+      terrain.width*(1-2*inset), terrain.height*(1-2*inset), 0, 0, width, height);
   } else if (terrain.naturalWidth) {
     const scale = Math.max(sceneWidth / terrain.width, sceneHeight / terrain.height);
     const artWidth = terrain.width * scale;
@@ -353,22 +294,25 @@ function buildFloor() {
     ground.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   }
 
-  const level = current(state);
-  if (nature && cavePlants.naturalWidth) {
-    const side = cavePlants.naturalWidth / 2;
-    for (const [plant, x, y, size] of nature.plants) {
-      ground.drawImage(cavePlants, plant % 2 * side, Math.floor(plant / 2) * side, side, side,
-        (x - size / 2) * tile, (y - size / 2) * tile, size * tile, size * tile);
-    }
-  }
-  if(base)drawBaseArchitecture(ground,level,tile,BASE_RETURNS,pipeStraight,pipeElbow);
+  drawPlants(ground,level,false);
+  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
-    if (level.charger) drawStationStones(ground, level.charger, [[.06, .65, .075], [.01, .75, .04]]);
+    for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
     if (level.collector) drawStationStones(ground, level.collector, [[.29, .91, .07], [.38, .96, .045]]);
   }
 }
 
+
+function drawPlants(surface,level,above) {
+  if (level.theme !== 'vegetation' || !cavePlants.naturalWidth || !level.plants?.length) return;
+  const side = cavePlants.naturalWidth / 2, size = tile * .8;
+  for (const {x,y,sprite,layer} of level.plants) {
+    if ((layer === 'above') !== above) continue;
+    surface.drawImage(cavePlants, sprite % 2 * side, Math.floor(sprite / 2) * side, side, side,
+      boardX(x) + (tile - size) / 2, boardY(y) + (tile - size) / 2, size, size);
+  }
+}
 
 function drawFloorStencil(ground, hatch, destination, used, approach) {
   const level = current(state);
@@ -461,7 +405,7 @@ function updateLabel() {
   completion.textContent=completedIn==null?'':`Fase concluída em ${completedIn} jogadas`;
   updateEquipmentReadout();
 }
-function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;hatchUnlockSoundPending=false;chargeTransferUntil=0;mineArrival=null;workshopArrival=null;}
+function syncVisuals(){drillStarted=-Infinity;visual={x:state.x,y:state.y,turns:state.turns};tracks.x=state.x;tracks.y=state.y;crateVisuals.clear();cargoTransits.length=0;deliveries.length=0;magneticContacts.clear();magneticReleases.length=0;pickups.clear();contactDust=null;shockStarted=-Infinity;energyTransfer=null;hatchUnlockSoundPending=false;chargeTransferUntil=0;workshopArrival=null;}
 let boardHintTimer;
 function showBoardHint(message){
   const hint=document.querySelector('#board-hint');
@@ -471,18 +415,24 @@ function showBoardHint(message){
   boardHintTimer=setTimeout(()=>{hint.hidden=true;},4200);
 }
 function refresh(message){
+  const tip=classic?.update?.(state);
+  if(tip)showBoardHint(tip);
   if(message){
     status.textContent=message;
-    if(/checkpoint|chegada ocupada|bateria insuficiente|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
+    if(/carga obrigatória descartada|sem carga|iluminada|puxada|removida|Aponte|oficina/i.test(message)){
       showBoardHint(message);
     }
   }
   updateLabel();updateBattery();
-  try {localStorage.setItem('minerbot-operation-v1',JSON.stringify({version:4,state}));} catch { /* Play continues without saved progress. */ }
-  if(state.over&&!workshop.open)showGameOver();
+  saveAuthoringProgress();
+  if(state.completed&&!transition&&!authoredChallenge.options.preview){
+    if(training)training.finish();
+    else showChallengeCompletion();
+  }
+  else if(state.over&&!workshop.open)showGameOver();
 }
 function interactionBusy() {
-  return !ready || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage' || mineArrival !== null;
+  return !ready || training?.reading() || authoredChallenge.options.preview || authoringPaused || state.completed || orientationBlocked || state.over || transition !== null || cargoTransits.length>0 || workshopArrival !== null || energyTransfer?.kind==='salvage';
 }
 function beginCargoTransfer({cart,origin,portal,receiver}){
   cargoTransits.push({receiver,cart:structuredClone(cart),origin:{...(crateVisuals.get(cart.id)??origin)},portal,started:performance.now()});
@@ -492,8 +442,8 @@ function beginTransition(before, after, message, portal) {
 
   state = before;
   if(!after.completed)ensureScene.preload(after);
-  transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:before.mine===after.mine||sameCell(portal,current(before).exit)};
-  status.textContent = transition.teleport ? 'Teletransporte: convertendo o robô em energia…' : message;
+  transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
+  status.textContent = transition.teleport && !after.completed ? 'Teletransporte: convertendo o robô em energia…' : message;
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
 }
 function updateTransition(time) {
@@ -501,6 +451,12 @@ function updateTransition(time) {
   let elapsed = time - transition.started;
   if (transition.phase === 'depart' && elapsed >= (transition.teleport ? 1550 : 1150)) {
     state = transition.after;
+    if(state.completed){
+      transition = null;
+      syncVisuals();
+      refresh('Desafio concluído!');
+      return null;
+    }
     transition.phase = 'arrive';
     transition.started = time;
     syncVisuals();
@@ -513,15 +469,11 @@ function updateTransition(time) {
     const {message,before}=transition;
     transition = null;
     refresh(message);
-    if(state.mine===1 && state.floor===39 && before.floor===38){
-      showBoardHint('Use o teletransporte para voltar à Base. Leve o perfurador com 4 cargas para as próximas barreiras.');
-    }else if(state.mine===1 && [42,46,48].includes(state.floor) && current(state).fragile?.length){
-      showBoardHint('Aponte o perfurador para o cascalho e avance. A fase 40 tem teletransporte para a Base.');
-    }else if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
+    if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Junte os LEDs vermelhos. Os dois ficam verdes ao conectar. Compre o encaixe quadrado na oficina.':'Junte os LEDs vermelhos. Quando ficarem verdes, mova o par com o encaixe quadrado.');
-    }else if(state.mine===1&&state.floor===9&&before.floor===8){
-      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do checkpoint.');
-    }else if(state.mine===1&&state.floor===10&&before.floor===9){
+    }else if(!classic&&state.mine===1&&state.floor===9&&before.floor===8){
+      showBoardHint('Encaixe quadrado à venda na oficina, ao lado do portal H.');
+    }else if(!classic&&state.mine===1&&state.floor===10&&before.floor===9){
       showBoardHint('Use o encaixe quadrado para puxar a caixa para fora da borda.');
     }
     return null;
@@ -551,13 +503,44 @@ function updateTransition(time) {
   const rise = liftEase(elapsed, 90, 700);
   return {x:state.x,y:state.y,scale:.07 + .93 * rise,alpha:rise,fade:1 - liftEase(elapsed,0,220)};
 }
+const pipeTicks=pipeClock();
+const pulses=new WeakMap();
+let previousPipeRoom=null;
+const poweredHazard=piece=>pulses.get(piece)?.status.powered??true;
+function updateTimedSystems(){
+  const room=current(state);
+  const paused=authoredChallenge.options.preview || authoringPaused || state.over ||
+    state.completed || transition || orientationBlocked || document.hidden || document.querySelector('dialog[open]');
+  const now=performance.now();
+  if(updateStations(room,now,paused)){
+    renderClock.invalidate();
+    refresh();
+  }
+  if(previousPipeRoom!==room){
+    for(const hazard of previousPipeRoom?.hazards??[])pulses.get(hazard)?.clock(now,true);
+    previousPipeRoom=room;
+  }
+  for(const hazard of room.pipes?room.hazards:[]){
+    if(!hazard.interval)continue;
+    if(!pulses.has(hazard))pulses.set(hazard,{clock:pipePulseClock(hazard.interval)});
+    const pulse=pulses.get(hazard);
+    pulse.status=pulse.clock(now,paused);
+  }
+  const piece=room.pipes&&room.hazards.find(p=>p.pipe&&sameCell(p,state));
+  const cost=Math.min(MAX_ENERGY-state.moves,pipeTicks(piece,pulses.get(piece)?.status.energized??now,paused));
+  if(cost>0 && shock(cost)===cost){
+    shockStarted=now;
+    playSound('surge');
+    refresh('Choque! Restam '+(MAX_ENERGY-state.moves)+' LEDs.');
+  }
+}
 function move(dx,dy){
+  updateTimedSystems();
   if (interactionBusy()) return;
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
-  const enteringCheckpoint=checkpointAt(state,destination);
-  const enteringPair=current(state).internalPortals?.some(p=>sameCell(p,destination));
-  const changingRoom = enteringPair || enteringCheckpoint || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
+  if(training && sameCell(destination,current(state).up))return;
+  const changingRoom = homeTarget(state,destination)!==null || current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'){
     // A blocked attempt keeps the session alive; cancel only after moving off.
     updateEnergyTransfer(performance.now());
@@ -570,26 +553,18 @@ function move(dx,dy){
   const level = current(state);
   const linked = linkedCrate(state);
   const movingCrate = linked || level.crates.find(crate => crate.x === x + dx && crate.y === y + dy);
-  const carts=level.crates.map(cart=>({cart,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
+  const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
   const deposits = level.looseOre;
   const wasPaid = state.paid.length;
-  const wreck = level.wreck;
+  const wreck = availableWreck(level,destination);
   const previousCharge = wreck?.charge;
   const previousMoves = state.moves;
-  const previousRocks = level.walls.length;
+  const previousRocks = level.fragile?.length;
   let brokenTool,internalTravel=false;
-  let message = step(state, dx, dy, {crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onInternalTravel:()=>{internalTravel=true;},onCargoTransfer:beginCargoTransfer});
-  // Only a step onto H initiates a trip. Materializing on H must not send the robot back.
-  if(enteringCheckpoint && state.floor===previousFloor && !state.over && sameCell(state,destination)){
-    if(canUseLift(state)){
-      const target=checkpointTarget(state);
-      message=travel(state,target,{onToolBreak:tool=>{brokenTool=tool;}});
-      if(state.floor!==previousFloor)message=target===0
-        ? 'Base · retorno vinculado à fase '+String(previousFloor+1).padStart(2,'0')+'.'
-        : 'Checkpoint · fase '+String(target+1).padStart(2,'0')+'.';
-    }else message='Use um checkpoint H na mina para vincular a Base.';
-  }
-  if(level.walls.length < previousRocks){
+  const hazard=level.hazards.find(p=>sameCell(p,destination));
+  const pipeOff=Boolean(hazard?.interval&&!poweredHazard(hazard));
+  const message = step(state, dx, dy, {onCrush,pipeOff,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onInternalTravel:()=>{internalTravel=true;},onCargoTransfer:beginCargoTransfer});
+  if(level.fragile?.length < previousRocks){
     invalidateFloor();
     const side=dx===1?1:dx===-1?3:dy===1?2:0;
     spinDrill((side-state.turns+4)%4-1);
@@ -598,12 +573,16 @@ function move(dx,dy){
   if(state.x!==x||state.y!==y||state.floor!==previousFloor||state.mine!==previousMine){
     steer(tracks,dx,dy);
   }
+  if(state.completed){
+    beginTransition(before,state,'Saindo pelo portal EXIT…',destination);
+    return;
+  }
   if (state.mine !== previousMine || state.floor !== previousFloor || internalTravel) {
     if(brokenTool){
       openWorkshop(brokenTool);
       refresh(message);
     }
-    beginTransition(before, state, message, destination);
+    beginTransition(before, state, classic?current(state).name:message, destination);
     return;
   }
   if(energyTransfer?.kind==='station'&&(state.x!==x||state.y!==y)){
@@ -621,7 +600,7 @@ function move(dx,dy){
     hatchOpenedAt = performance.now();
     hatchUnlockSoundPending = true;
   }
-  for(const {cart,origin} of unloaded)startDelivery(cart,origin,linked?null:{dx,dy});
+  for(const {cart,origin,energy} of unloaded)startDelivery(cart.radioactive?{...cart,energy}:cart,origin,linked?null:{dx,dy});
   if(delivered&&movingCrate&&!linked){
     const {origin}=carts.find(({cart})=>cart===movingCrate);
     contactDust={x:origin.x-dx*.5,y:origin.y-dy*.5,dx,dy,started:performance.now()};
@@ -629,10 +608,11 @@ function move(dx,dy){
   }
   const salvaged = wreck && wreck.charge < previousCharge;
   const moved = state.x !== x || state.y !== y;
-  const shocked=moved&&level.hazards.some(point=>sameCell(state,point));
+  const shocked=moved&&hazard&&!pipeOff;
+  if(moved)updateTimedSystems();
   if(shocked){shockStarted=performance.now();playSound('surge');}
   if (moved && !state.over && (salvaged || canCharge(state))) {
-    const consumed=level.hazards.some(p=>sameCell(p,state))?2:1;
+    const consumed=shocked?2:1;
     const startMoves=salvaged?Math.min(MAX_ENERGY,previousMoves+consumed):state.moves;
     const targetMoves=salvaged?state.moves:0;
     const count=startMoves-targetMoves;
@@ -660,12 +640,12 @@ function move(dx,dy){
   }
   if (!linked && linkedCrate(state)) playSound('connect');
   else if (state.x === x && state.y === y) {
-    if(/^(Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
+    if(/^(Envie a caixa|Bateria insuficiente|Lado bloqueado|Entre na oficina|Separe as caixas|Chegada ocupada|Portal de chegada cercado|Portal de chegada ocupado|Sem espaço livre ao lado|Minério no caminho)/.test(message)){showBoardHint(message);playSound('pushDenied');}
     else playSound('bump');
   }
   else if (salvaged) playSound('salvage');
   else if (shocked) return;
-  else if (!delivered && !(level.walls.length < previousRocks)) playSound(movingCrate ? 'push' : 'move');
+  else if (!delivered && !(level.fragile?.length < previousRocks)) playSound(movingCrate ? 'push' : 'move');
 }
 function rotate(direction=1){
   if (interactionBusy()) return;
@@ -687,7 +667,9 @@ function rotate(direction=1){
 function describeCrate(crate){
   playSound('inspect');
   const fit=contactFit({...state,crate});
-  const ore=crate.empty?'Caçambinha vazia. Passe sobre minério solto para carregar.':`${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
+  const ore=crate.empty?'Caixa vazia. Passe sobre minério solto para carregar.':
+    crate.ore==='R'?(!crate.radioactive?'Radioativo · sem geração de energia.':crate.energy?'Radioativo · '+crate.energy+'/5 cargas.':'Esgotado. Esvazie no coletor.'):
+    `${ORES[crate.ore]?.name ?? 'Minério'} · ${crate.value} CR.`;
   status.textContent=crate.linked?`${ore} Caixa conectada.`:fit?`${ore} Ferramenta ${TOOL_NAMES[fit.tool]}, encaixe ${TOOL_NAMES[fit.socket]}.`:ore;
 }
 const workshop=document.querySelector('#workshop-dialog');
@@ -859,11 +841,11 @@ function openRobotInventory(){
  if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
-document.querySelector('#open-inventory-mobile').addEventListener('click',()=>{
- if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
- inventoryFromMenu=true;
- setFloatingMenu(false);
- openRobotInventory();
+const inventoryButton=document.querySelector('#open-inventory-mobile');
+inventoryButton.addEventListener('click',openRobotInventory);
+// A tap immediately after a swipe can lack a synthetic click on mobile.
+if(training||classic)inventoryButton.addEventListener('pointerup',event=>{
+ if(event.isPrimary&&event.pointerType==='touch')openRobotInventory();
 });
 function openWorkshop(brokenTool,inventoryOnly=false){
  if(phaseDialog.open||overDialog.open)return;
@@ -918,14 +900,11 @@ document.querySelector('#drop-controls').addEventListener('click',event=>{
 });
 bindInventoryClose(workshop,workshopClose);
 workshop.addEventListener('close',()=>{
- const returnToMenu=inventoryFromMenu;
- inventoryFromMenu=false;
  breakNotice=null;
  robotInventoryOpen=false;
  workshop.removeAttribute('data-portable');
  playSound('uiBack');
  if(state.over)showGameOver();
- else if(returnToMenu){setFloatingMenu(true);document.querySelector('#open-inventory-mobile').focus({preventScroll:true});}
  else canvas.focus({preventScroll:true});
 });
 
@@ -988,23 +967,23 @@ function activateTool(slot){
  if(!ready||interactionBusy()||workshop.open||phaseDialog.open||overDialog.open)return;
  const level=current(state);
  const wasDownOpen=downHatchOpen(state);
- const carts=level.crates.map(cart=>({cart,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
+ const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
  const deposits=level.looseOre;
  const previousActions=level.actions;
  const tool=state.equipment.slots[slot];
  const position={x:state.x,y:state.y};
  let brokenTool;
- const message=useTool(state,slot,{crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
+ const message=useTool(state,slot,{onCrush,crateBusy:crateAnimating,onToolBreak:tool=>{brokenTool=tool;},onCargoTransfer:beginCargoTransfer});
  if(!sameCell(state,position)){
   steer(tracks,state.x-position.x,state.y-position.y);
   if(energyTransfer?.kind==='station')energyTransfer=null;
-  if(level.hazards.some(p=>sameCell(p,state))){shockStarted=performance.now();playSound('surge');}
+  if(level.hazards.some(p=>sameCell(p,state)&&poweredHazard(p))){shockStarted=performance.now();playSound('surge');}
  }
  for(const {cart,empty,origin} of carts){
   if(empty&&!cart.empty)startPickup(cart,origin,deposits,level);
  }
  const unloaded=carts.filter(({cart,empty})=>!empty&&cart.empty);
- for(const {cart,origin} of unloaded)startDelivery(cart,origin);
+ for(const {cart,origin,energy} of unloaded)startDelivery(cart.radioactive?{...cart,energy}:cart,origin);
  if(!wasDownOpen&&downHatchOpen(state)){
   hatchOpenedAt=performance.now();
   hatchUnlockSoundPending=true;
@@ -1029,7 +1008,7 @@ function renderCampaignGuide(){
   const phases=matches=>floors.flatMap((level,index)=>matches(level,index)?[number(index)]:[]).join(', ');
   const sections=[
     ['Oficinas', floors.flatMap((level,index)=>level.shop?[
-      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (acima do portal H)'}.`
+      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (próxima ao portal H)'}.`
     ]:[])],
     ['Ferramentas à venda nas oficinas', Object.entries({
       bar:'Acopla e puxa caixas com encaixe quadrado.',
@@ -1042,23 +1021,23 @@ function renderCampaignGuide(){
     ['Mudanças de regra e de desafio', [
       `Fases ${phases(level=>level.wreck)} — recupere LEDs da bateria ao passar ao lado de um destroço.`,
       `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
-      'A partir da fase 11, as estações comuns oferecem uma recarga; fases com checkpoint oferecem duas.',
+      'As luzes de cada estação indicam as recargas disponíveis nesta fase.',
       `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
-      `Fases ${DOCK_FLOORS.slice(1).map(number).join(', ')} — entre no H para voltar à Base. A Base guarda os quatro últimos destinos. Empurre uma caixa para o H ativo e retire-a na faixa CARGA da Base. A viagem custa até 10 LEDs.`,
+      `Fases ${DOCK_FLOORS.filter(Boolean).map(number).join(', ')} — entre no H para voltar à Base. Os quatro retornos guardam os últimos destinos. A viagem custa até 10 LEDs.`,
       `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
-      'Fase 11 — use o encaixe quadrado para puxar a caixa vazia para fora da borda.',
+      'Use o encaixe quadrado para puxar uma caixa presa na borda.',
       `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
-      `A partir da fase ${number(floors.findIndex(level=>level.hazards.length))} — há pisos eletrificados. Entrar neles custa pelo menos 2 LEDs.`,
+      `Fases ${phases(level=>level.hazards.length)} — entrar em pisos eletrificados custa pelo menos 2 LEDs.`,
       `Fases ${phases(level=>level.required.length>1)} — duas entregas por fase.`,
-      'O perfurador remove o cascalho da mina. Aponte a broca para a rocha e avance.',
-      `Fase ${phases(level=>level.exit)} — as entregas abrem a porta para a entrada da Mina 2.`,
+      `Fases ${phases(level=>level.fragile?.length)} — rochas frágeis removíveis com o perfurador.`,
+      `Fase ${phases(level=>level.exit)} — o portal EXIT conclui o desafio.`,
     ]],
   ];
   const content=document.querySelector('#campaign-guide-content');
   for(const [title,entries] of sections){
     const heading=document.createElement('h3');heading.textContent=title;
     const list=document.createElement('ul');
-    for(const entry of entries){
+    for(const entry of entries.filter(text=>!text.startsWith('Fases  —'))){
       const item=document.createElement('li');item.textContent=entry;list.append(item);
     }
     content.append(heading,list);
@@ -1099,7 +1078,24 @@ phaseButtons.addEventListener('click',event=>{
   if(brokenTool)openWorkshop(brokenTool);
 });
 const gameOverOverlay=document.querySelector('#game-over');
-document.querySelector('#reset-phase').addEventListener('click',()=>{
+const completionRestart=document.querySelector('#completion-restart');
+const completionMenu=document.querySelector('#completion-menu');
+const studioTest=authoredChallenge.options.nonce&&!authoredChallenge.options.preview&&!authoredChallenge.options.practice;
+if(studioTest){
+  const isolated=authoredChallenge.options.mode==='phase-sequence';
+  if(isolated){
+    const title=document.querySelector('#completion-title');
+    title.textContent='FASE CONCLUÍDA';
+    title.style.cssText='width:95%;font-size:clamp(12px,5vw,26px);text-align:center;white-space:normal';
+  }
+  completionMenu.textContent=isolated?'Testar desafio completo':'Compartilhar desafio';
+  completionMenu.style.font='bold clamp(14px,4vw,20px)/1.25 monospace';
+  completionMenu.addEventListener('click',event=>{
+    event.preventDefault();
+    if(state.completed)parent.postMessage({kind:'minerbot-v100-finish-action',nonce:authoredChallenge.options.nonce},location.origin);
+  });
+}
+function resetCurrentPhase(){
   transition=null;pointer=null;
   let brokenTool;
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
@@ -1109,28 +1105,72 @@ document.querySelector('#reset-phase').addEventListener('click',()=>{
   syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
-});
+}
+document.querySelector('#reset-phase').addEventListener('click',resetCurrentPhase);
 overDialog.addEventListener('cancel',e=>e.preventDefault());
+function showChallengeCompletion(){
+  if(!gameOverOverlay.hidden&&gameOverOverlay.dataset.result==='completed')return;
+  pointer=null;
+  overDialog.close();
+  const duration=missionDuration();
+  const seconds=duration===null?null:Math.floor(duration/1000);
+  const time=seconds===null?'Tempo indisponível':`Tempo corrido · ${Math.floor(seconds/60)} min ${String(seconds%60).padStart(2,'0')} s`;
+  const timeRow=document.querySelector('#completion-time');
+  timeRow.querySelector('span').textContent=time;
+  const timeArt=timeRow.querySelector('svg');
+  const marks=[...time.toUpperCase()].map((character,index)=>{
+   const mark=document.createElementNS(timeArt.namespaceURI,'use');
+   mark.setAttribute('href','#result-glyph-'+character.codePointAt(0));
+   mark.setAttribute('x',index*6);
+   return mark;
+  });
+  timeArt.setAttribute('viewBox',`0 0 ${time.length*6-1} 10`);
+  timeArt.querySelector('g').replaceChildren(...marks);
+  gameOverOverlay.dataset.result='completed';
+  gameOverOverlay.setAttribute('aria-labelledby','completion-title');
+  gameOverOverlay.hidden=false;
+  status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Fase concluída. ':'Missão concluída. ')+time+'.';
+  completionRestart.focus({preventScroll:true});
+}
 function showGameOver(){
   overDialog.close();pointer=null;
   energyTransfer=null;chargeTransferUntil=0;
   if(gameOverStarted!==null)return;
   gameOverStarted=performance.now();
+  delete gameOverOverlay.dataset.result;
+  gameOverOverlay.setAttribute('aria-labelledby','game-over-title');
   gameOverOverlay.hidden=false;
   status.textContent='Game Over. Bateria esgotada. Selecione Restart para começar uma nova partida.';
   playSound('powerDown');
   document.querySelector('#restart').focus({preventScroll:true});
 }
+function resetClassic(home,slot){
+  if(workshop.open||transition||cargoTransits.length||workshopArrival)return;
+  pointer=null;energyTransfer=null;gameOverStarted=null;gameOverOverlay.hidden=true;
+  if(home){
+    if(interactionBusy())return;
+    const before=structuredClone(state);
+    if(!classic.home(state,slot))return showBoardHint('Solte a carga e confira a bateria.');
+    beginTransition(before,state,current(state).name,HOME_PADS[slot]??current(before).dock);
+    return;
+  }
+  if(!state.over)return resetCurrentPhase();
+  state=restartAuthoringOperation();
+  overDialog.close();phaseDialog.close();Object.assign(tracks,makeDrive());
+  syncVisuals();invalidateFloor();refresh();canvas.focus({preventScroll:true});playSound('liftReady');
+}
 function restart(){
-  setFloatingMenu(false);
+  if(classic)return resetClassic(false);
+  if(training)return training.retry();
   transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
   Object.assign(tracks,makeDrive());
-  state=newGame();overDialog.close();syncVisuals();invalidateFloor();
+  state=restartAuthoringOperation();overDialog.close();syncVisuals();invalidateFloor();
   refresh('Nova operação. Leve a primeira caixa ao coletor para obter créditos.');
   canvas.focus({preventScroll:true});
   playSound('powerOn');
 }
 document.querySelector('#restart').addEventListener('click',restart);
+completionRestart.addEventListener('click',restart);
 document.querySelector('#confirm-restart').addEventListener('click',restart);
 document.querySelector('#continue').addEventListener('click',()=>overDialog.close());
 
@@ -1211,52 +1251,58 @@ function liftEase(elapsed, start, duration) {
 function drawEnvironment(time,rockAt){
   if(hatchUnlockSoundPending && time >= hatchOpenedAt){hatchUnlockSoundPending=false;playSound('portalReady');}
   const level = current(state);
-  if (hasLift(state)) drawDock();
+  if (hasLift(state)) drawHomePads(time);
+  else if(level.checkpoints) drawHomePads(time);
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
-  if (hasUpHatch(state)) drawHatch(level.up,true,1);
-  if (hasDownHatch(state)) {
+  if (hasUpHatch(state)){
+    const back=returnPortal(state);
+    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+(classic?0:1):0),level.entryModule);
+  }
+  if(level.portals){
+    for(const portal of level.portals){
+      if(level.walls.some(w=>sameCell(w,portal)))continue;
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':classic?portal.target:portal.target+1);
+    }
+  }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
-    drawHatch(level.down,false,progress);
+    drawHatch(level.down,false,progress,classic?state.floor+1:undefined);
   }
   if(level.shop){
+    if(state.mine===1&&state.floor===0&&!classic)drawReserveBerths();
     drawWorkshop(level.shop);
+  }
+  if(level.collector&&!level.walls.some(w=>sameCell(w,level.collector))){
+    const pad=level.collector,hit=fractures.get(pad);
+    drawStation(pad,1,'#e9ba61');
+    if(hit&&time-hit.started<CRUSH){
+      ctx.save();
+      ctx.translate(boardX(pad.x)+tile*.5,boardY(pad.y)+tile*.5);
+      ctx.scale(tile,tile);
+      collectFragments(ctx,hit,time-hit.started,liftEase,transportNoise,pileColors);
+      ctx.restore();
+    }else if(hit)fractures.delete(pad);
   }
   for(const deposit of level.looseOre??[])drawOrePile(deposit);
   for(const {deposit,started} of pickups.values()){
     const gathered=liftEase(time-started,PICKUP.gather,PICKUP.filled-PICKUP.gather);
     if(gathered<1)drawOrePile(deposit,1-gathered*.72,1-gathered);
   }
-  if (level.collector) drawStation(level.collector, 1, '#e9ba61');
-  if(level.charger)drawChargingPlatform(level.charger,level.charges);
-  for(const pad of level.extraChargers??[]){
-    // An unused reserve bay looks idle, but its stored energy stays available.
-    const idle=state.mine===1&&state.floor===0&&pad.charges===chargeLimit(0)&&!sameCell(pad,state);
-    drawChargingPlatform(pad,idle?0:pad.charges);
-  }
-  if (level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,'EXIT');
+  if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
+  for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
+  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,training?.destination??'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){
+    if(p.ore&&mineralImage.naturalWidth){mineralPiece(p,false);continue;}
     if(p.pipe && hasPipeArt)continue;
     const x=boardX(p.x),y=boardY(p.y);
-    if (outcrops.naturalWidth && !currentNature() && !(state.mine===1 && state.floor===0)) {
-      const row = isGravel(state,p) ? 4 : 5;
-      const column = (p.x + 2*p.y) % 3;
-      ctx.save();
-      ctx.shadowColor='#08040166';
-      ctx.shadowOffsetY=tile*.025;
-      ctx.shadowBlur=tile*.043;
-      ctx.drawImage(outcrops,column*128,row*128,128,128,x-tile*.055,y-tile*.055,tile*1.11,tile*1.11);
-      ctx.restore();
-      continue;
-    }
     if (rockImage.naturalWidth) {
       ctx.save();
       ctx.translate(x + tile / 2, y + tile / 2);
       ctx.rotate(((p.x * 7 + p.y * 3) % 5 - 2) * .18 + (p.rotation ?? 0) * Math.PI / 180);
       ctx.scale((p.x + p.y) % 2 ? 1 : -1, 1);
-      const fragile = isGravel(state,p);
-      const rock = !rockAt && fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
+      const fragile = level.fragile?.some(q=>sameCell(p,q));
+      const rock = fragile && fragileRockImage.naturalWidth ? fragileRockImage : (rockAt?.(p) ?? rockImage);
       ctx.drawImage(rock, -tile * .49, -tile * .49, tile * .98, tile * .98);
       ctx.restore();
       continue;
@@ -1404,9 +1450,10 @@ function drawRobotShock(time){
 }
 
 function wreckArtwork(wreck) {
-  const model = state.mine === 1 ? ({2:'crushed',3:'burnt'})[state.floor+1] : undefined;
+  const model = wreck.model;
   if (model !== 'crushed' && model !== 'burnt') return originalWreck;
   const art = model === 'crushed' ? crushedWreck : burntWreck;
+  if (!art.src) art.src = 'assets/wreck-'+model+'.png';
   return art.naturalWidth ? art : originalWreck;
 }
 function drawWreck(time, wreck=current(state).wreck) {
@@ -1487,28 +1534,67 @@ function drawWreck(time, wreck=current(state).wreck) {
   ctx.restore();
 }
 
+function makeLampGlass(source) {
+  const surface=document.createElement('canvas');
+  surface.width=source.naturalWidth;surface.height=source.naturalHeight;
+  const paint=surface.getContext('2d',{willReadFrequently:true});
+  paint.drawImage(source,0,0);
+  const pixels=paint.getImageData(0,0,surface.width,surface.height);
+  const data=pixels.data;
+  for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    if(g<=r*1.08||g<=b*1.3||g-r<=12){data[i+3]=0;continue;}
+    const gray=18+(.2126*r+.7152*g+.0722*b)*.16;
+    data[i]=gray*.96;data[i+1]=gray;data[i+2]=gray*.98;
+  }
+  paint.putImageData(pixels,0,0);
+  lampGlassStates.set(source,surface);
+}
+
+function drawLampState(point,corner,intensity,source=lampStationImage) {
+  if(intensity>=.999)return;
+  const x=boardX(point.x),y=boardY(point.y);
+  const material=lampGlassStates.get(source);
+  if(!material)return;
+  const [column,row]=[[0,0],[1,0],[1,1],[0,1]][corner];
+  const sw=source.naturalWidth/3;
+  const sh=source.naturalHeight;
+  const inset=.025;
+  const scale=.95;
+  ctx.save();
+  ctx.globalAlpha=1-Math.max(0,intensity);
+  ctx.drawImage(material,2*sw+column*sw/2,row*sh/2,sw/2,sh/2,
+    x+tile*(inset+column*scale/2),y+tile*(inset+row*scale/2),tile*scale/2,tile*scale/2);
+  ctx.restore();
+}
+
+function drawReserveBerths(){
+  for(const point of BASE_RESERVE_BERTHS)drawChargingPlatform(point,0);
+}
+
 function drawChargingPlatform(point,charges) {
   if(!chargerAtlas.naturalWidth)return;
   drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
 }
 
-function drawDock(){
-  const points=state.floor===0?BASE_RETURNS:[dockPosition(state.floor)];
-  for(const point of points){
-    const target=checkpointTarget(state,point);
-    const side=state.floor===0?'west':[19,29].includes(state.floor)?'north':'east';
-    drawHomePortal(ctx,checkpointImage,checkpointStencil,boardX(point.x),boardY(point.y),
-      tile,side,target!==null,performance.now(),landscape);
-    if(target>0)drawPortalLabel({...point,x:point.x-240/390},target+1);
+function drawHomePads(time){
+  const base=state.floor===0;
+  for(const point of base?HOME_PADS:current(state).checkpoints??[current(state).dock]){
+    const target=homeTarget(state,point);
+    const side=base?'west':point.module??(point.x===COLS-1?'west':'east');
+    drawHomePortal(ctx,homeArt,homeStencil,boardX(point.x),boardY(point.y),tile,side,target!==null,time,landscape);
+    if(target>0)drawPortalLabel({...point,x:point.x-240/390},classic?target:target+1);
   }
 }
 
+// Conventional hatches retain their original compact platform beneath the blue field.
+// Cache the tiny worn stencils; the central disk is about .26 of a tile.
 const portalLabelArt = new Map();
 function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
   const isExit=destination==='EXIT';
-  if(!isExit&&(!Number.isInteger(destination)||destination<1||destination>99))return;
-  const label=isExit?destination:String(destination).padStart(2,'0');
+  if(!isExit&&(!Number.isInteger(destination)||destination<(classic?0:1)||destination>99))return;
+  const label=classic&&destination===1?'A1':isExit?destination:String(destination).padStart(2,'0');
   if(!portalLabelArt.has(label)){
     const surface=document.createElement('canvas');
     surface.width=surface.height=128;
@@ -1532,55 +1618,16 @@ function drawPortalLabel(point,destination){
     portalLabelArt.set(label,surface);
   }
   ctx.save();
-  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.5);
+  ctx.translate(boardX(point.x)+tile*.5,boardY(point.y)+tile*.48);
   if(landscape)ctx.rotate(-Math.PI/2);
   const size=tile*(isExit?.29:.235);
   ctx.drawImage(portalLabelArt.get(label),-size/2,-size/2,size,size);
   ctx.restore();
 }
 
-// Coordinates relative to the landing pad, in network-dock-v1 pixels.
-function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2) {
-  const x=boardX(point.x),y=boardY(point.y);
-  const side=point.x===COLS-1?'west':'east';
-  if(!networkDockImage.naturalWidth)drawStation(point,2,'#91b8b0');
-  else if(Number.isInteger(destination)){
-    drawPhasePortal(ctx,networkDockImage,x,y,tile,up,opening,side,point.x,performance.now());
-  }else drawExitPortal(x,y,side,up,opening);
+function drawHatch(point,up,opening,destination=up?state.floor:state.floor+2,side=point.module,column=point.x){
+  drawPhasePortal(ctx,networkDockImage,boardX(point.x),boardY(point.y),tile,up,opening,side,column,performance.now());
   drawPortalLabel(point,destination);
-}
-
-function drawExitPortal(x,y,side,up,opening){
-  ctx.save();
-  ctx.translate(x+tile*.5,y+tile*.5);
-  ctx.save();
-  ctx.rotate(side==='west'?Math.PI:0);
-  ctx.scale(tile/390,tile/390);
-  ctx.drawImage(networkDockImage,-200,-204,512,412);
-  ctx.restore();
-  if(opening>0){
-    const time=performance.now(),pulse=.7+.3*Math.sin(time/600);
-    const active=opening*pulse;
-    ctx.scale(tile*.62,tile*.62);
-    ctx.globalCompositeOperation='lighter';
-    const glow=ctx.createRadialGradient(0,0,.02,0,0,.37);
-    glow.addColorStop(0,`rgba(161,247,255,${active*.48})`);
-    glow.addColorStop(.65,`rgba(37,160,205,${active*.33})`);
-    glow.addColorStop(1,'rgba(26,125,184,0)');
-    ctx.fillStyle=glow;ctx.fillRect(-.38,-.38,.76,.76);
-    ctx.shadowColor='#69e9ff';ctx.shadowBlur=tile*active*.12;
-    for(const radius of [.24,.34]){
-      ctx.strokeStyle=`rgba(121,232,255,${opening*(.2+pulse*.7)})`;
-      ctx.lineWidth=radius===.34?.025:.012;
-      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
-    }
-    ctx.strokeStyle=`rgba(205,253,255,${active})`;ctx.lineWidth=.018;
-    for(let i=0;i<3;i++){
-      const angle=time/1400*(up?-1:1)+i*Math.PI*2/3;
-      ctx.beginPath();ctx.arc(0,0,.29,angle,angle+.52);ctx.stroke();
-    }
-  }
-  ctx.restore();
 }
 
 function transportNoise(index) {
@@ -1647,16 +1694,22 @@ function drawTransportEnergy(transit,time,foreground=false) {
 }
 
 function drawOre(crate) {
+  if(crate.ore==='R'&&mineralImage.naturalWidth){
+    if(crate.radioactive&&!crate.energy)ctx.filter='grayscale(1) brightness(.65)';
+    mineralTile(ctx,crate,true,-.37,-.37,.74);return;
+  }
   layer(ctx,crateImage,({B:12,S:13,G:14})[crate.ore]??12);
 }
 
 const pileColors = {
+  R: ['#142c07','#429610','#abf420','#f2ffd6'],
   B: ['#463026','#81543a','#be8256','#dfaa78'],
   S: ['#44494b','#767f82','#adb7b8','#dae0dc'],
   G: ['#554020','#956e32','#cc9e45','#edd17a'],
 };
 
 function drawOrePile(deposit, scale = 1, opacity = 1) {
+  if(mineralImage.naturalWidth)return mineralPiece(deposit,true,scale,opacity);
   const [shadow,base,face,glint]=pileColors[deposit.ore]??pileColors.S;
   const seed=deposit.x*419+deposit.y*179+state.floor*613;
   ctx.save();
@@ -1704,13 +1757,15 @@ function drawOrePile(deposit, scale = 1, opacity = 1) {
   ctx.restore();
 }
 
-const crateFinish=campaignFinish;
+const crateFinish=crate=>crate.finish??0;
 function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
+  if(crate.radioactive&&energyImage.naturalWidth&&(crate.empty||crate.ore==='R'))return energyCart(crate,crateVisual,scale,doors,drop);
   const cx = boardX(crateVisual.x) + .5 * tile;
   const cy = boardY(crateVisual.y) + .5 * tile;
   ctx.save();ctx.translate(cx,cy);ctx.scale(tile*scale,tile*scale);
   if(crateReady){
-    layer(ctx,crateImage,crateFinish(crate));
+    if(crate.radioactive&&energyImage.naturalWidth)energySprite(6);
+    else layer(ctx,crateImage,crateFinish(crate));
     if(doors!==null)drawCartDoors(doors);
     if(!crate.empty&&drop<1){
       ctx.save();
@@ -1723,7 +1778,7 @@ function drawCrate(crate, crateVisual, scale = 1, doors = null, drop = 0) {
       }
       drawOre(crate);ctx.restore();
     }
-    for(let side=0;side<4;side++){
+    if(!crate.radioactive)for(let side=0;side<4;side++){
       layer(ctx,crateImage,plateFor(crate,side,CRATE_SOCKETS));
       ctx.rotate(Math.PI/2);
     }
@@ -1979,7 +2034,7 @@ function drawDeliveries(time) {
       ctx.lineWidth = 2;
       ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(11,tile * .22)}px ui-monospace,monospace`;
-      const label = `+${crate.value} CR`;
+      const label = crate.ore==='R'?'Caixa vazia':`+${crate.value} CR`;
       const x = boardX(crate.x) + .5 * tile;
       const y = boardY(crate.y) + (.43 - rise * .64) * tile;
       ctx.strokeText(label, x, y);
@@ -2011,27 +2066,8 @@ function drawContactDust(time) {
   ctx.restore();
 }
 
-function drawMineArrival(time) {
-  if (mineArrival === null) return;
-  const elapsed = time - mineArrival;
-  if (elapsed >= 1750) {
-    mineArrival = null;
-    return;
-  }
-  const fade = 1 - liftEase(elapsed, 540, 1210);
-  ctx.save();
-  ctx.globalAlpha = fade;
-  ctx.fillStyle = '#110e0b';
-  ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
-  ctx.fillStyle = '#efd093';
-  ctx.font = `700 ${Math.min(44,width * .12)}px Georgia,serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText('MINA 2', width / 2, height * .47);
-  ctx.font = '600 12px ui-monospace,monospace';
-  ctx.fillText('MINA 1 CONCLUÍDA', width / 2, height * .47 + 25);
-  ctx.restore();
-}
 function updateEnergyTransfer(time) {
+  if(authoredChallenge.options.preview)return;
   if(!energyTransfer){
     if(transition||!canCharge(state)||state.moves===0)return;
     const count=state.moves;
@@ -2061,7 +2097,115 @@ function updateEnergyTransfer(time) {
   }
 }
 
+// Interpolate only the presentation. The session owns both reserves.
+const reserves=new WeakMap();
+let lastPulse=-Infinity;
+function energySprite(index,size=1){
+  ctx.drawImage(energyImage,index%4*160,Math.floor(index/4)*160,160,160,-size/2,-size/2,size,size);
+}
+// Silhouettes in the 320 px Blender render. Each shard travels vertically
+// inside the open floor, at a slightly different depth. The rim never moves.
+const energyShards=[
+  [88,94,106,75,131,78,111,103,100,107],
+  [71,122,103,99,118,111,111,134,75,151],
+  [118,100,135,89,182,67,199,75,215,76,228,86,225,104,187,110,159,134,137,139,122,122],
+  [229,124,238,115,250,122,248,149,232,145],
+  [76,164,126,133,140,147,119,173,90,186],
+  [126,157,162,138,198,110,215,122,219,146,191,181,158,201,134,192,122,177],
+  [221,164,240,158,249,165,247,187,226,190],
+  [106,183,125,177,137,202,113,198],
+  [73,220,89,185,118,198,145,207,152,229,140,248,99,242,73,228],
+  [154,214,172,193,213,176,235,197,227,202,245,208,239,226,211,240,204,230,164,234],
+  [146,239,152,227,170,240,163,250,150,248]
+];
+function movingCrystals(energy,drop){
+  if(drop===0){energySprite(energy);return;}
+  ctx.save();
+  ctx.beginPath();ctx.rect(-.31,-.31,.62,.62);ctx.clip();
+  ctx.scale(1/320,1/320);
+  energyShards.forEach((points,i)=>{
+    const depth=Math.min(1,Math.max(0,(drop-.23*transportNoise(83+i))/.77));
+    if(depth===1)return;
+    ctx.save();
+    ctx.translate(0,depth*66);
+    ctx.rotate((transportNoise(29+i)-.5)*.42*depth);
+    ctx.scale(1-.58*depth,1-.58*depth);
+    ctx.beginPath();
+    for(let j=0;j<points.length;j+=2)ctx.lineTo(points[j]-160,points[j+1]-160);
+    ctx.closePath();ctx.clip();
+    ctx.globalAlpha*=1-depth**3;
+    energySprite(energy,320);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+function energyCart(cart,pose,scale,doors,drop){
+  ctx.save();
+  ctx.translate(boardX(pose.x)+tile*.5,boardY(pose.y)+tile*.5);
+  ctx.scale(tile*scale,tile*scale);
+  const energy=cart.energy??0;
+  if(doors===null){
+    energySprite(cart.empty?6:energy);
+  }else{
+    energySprite(6);
+    // The Blender frames contain the whole cart. Move only the cargo cutout,
+    // leaving the chassis, sockets and LED rail anchored to the cart.
+    ctx.save();
+    ctx.scale(1.14,1.14);
+    drawCartDoors(doors);
+    ctx.restore();
+    if(!cart.empty&&drop<1){
+      movingCrystals(energy,drop);
+      ctx.save();
+      ctx.beginPath();ctx.rect(.345,-.29,.12,.58);ctx.clip();
+      energySprite(Math.round(energy*(1-drop)));
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function energyStations(room,time){
+  for(const station of [room,...(room.extraChargers??[])]){
+    const plate=station.receiver;
+    if(!plate)continue;
+    const base=station===room?room.charger:station;
+    if(!energyImage.naturalWidth){
+      drawChargingPlatform(base,station.charges);
+      drawStation(plate,1,'#abdc41');
+      continue;
+    }
+    const dx=plate.x-base.x,dy=plate.y-base.y;
+    const last=reserves.get(station);
+    if(last&&last.count<station.charges&&!reduceMotion.matches)lastPulse=time;
+    const start=last&&last.count<station.charges?time:last?.start??-Infinity;
+    if(!last||last.count!==station.charges)reserves.set(station,{count:station.charges,start});
+    const t=reduceMotion.matches?1:Math.min(1,(time-start)/270);
+    ctx.save();
+    ctx.translate(boardX(base.x)+tile/2,boardY(base.y)+tile/2);
+    ctx.scale(tile,tile);
+    ctx.rotate(Math.atan2(dy,dx));
+    energySprite(8+station.charges);
+    ctx.translate(1,0);energySprite(7);
+    ctx.restore();
+    if(t<1){
+      // Travel along the connection to the LED that just received a charge.
+      ctx.save();
+      ctx.translate(boardX(base.x)+tile/2,boardY(base.y)+tile/2);
+      ctx.scale(tile,tile);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.translate(.63-.2*t,(3-station.charges)*.08*t);
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=Math.sin(Math.PI*t);
+      const glow=ctx.createRadialGradient(0,0,0,0,0,.22);
+      glow.addColorStop(0,'#f9ffd9');glow.addColorStop(.25,'#bafa42');glow.addColorStop(1,'#82ff0000');
+      ctx.fillStyle=glow;ctx.fillRect(-.22,-.22,.44,.44);
+      ctx.restore();
+    }
+  }
+}
 function frame(time) {
+  // Closing a Studio test can collapse the iframe before its pause message arrives.
+  if(!canvas.width||!canvas.height) return;
   for(const [id,pickup] of pickups){
     if(time-pickup.started<PICKUP.end)continue;
     pickups.delete(id);
@@ -2070,7 +2214,7 @@ function frame(time) {
   const robotTransit = updateTransition(time);
   if(!ready)return;
   updateGamepad(time);
-  const audible=!document.hidden&&ready&&!state.over&&!transition&&!mineArrival;
+  const audible=!document.hidden&&ready&&!state.over&&!state.completed&&!transition;
   const reserve=audible&&!energyTransfer&&!canCharge(state)&&batteryLevel(state.moves).remaining<=22;
   reservePulseStarted=reserve?(reservePulseStarted??time):null;
   const reservePulse=reserve ? reserveAlertPulse(time-reservePulseStarted):null;
@@ -2097,8 +2241,12 @@ function frame(time) {
       openWorkshop();
     }
   }else{
-    visual.x += (state.x - visual.x) * ease;
-    visual.y += (state.y - visual.y) * ease;
+    // Let the drill clear the opening before the robot rolls over it.
+    const pad=current(state).collector;
+    const hit=sameCell(pad,state)&&fractures.get(pad);
+    const approach=hit?ease*liftEase(time-hit.started,390,170):ease;
+    visual.x += (state.x - visual.x) * approach;
+    visual.y += (state.y - visual.y) * approach;
     if(Math.abs(state.x-visual.x)<.001)visual.x=state.x;
     if(Math.abs(state.y-visual.y)<.001)visual.y=state.y;
   }
@@ -2115,11 +2263,19 @@ function frame(time) {
   }
   if (floorDirty) buildFloor();
   ctx.drawImage(floorSurface,sceneX,sceneY,sceneWidth,sceneHeight);
-  const nature = currentNature();
-  drawEnvironment(time, nature && mossRock.naturalWidth
-    ? p => nature.rocks.some(q => sameCell(p,q)) ? mossRock : rockImage
-    : undefined);
+  drawEnvironment(time, current(state).theme === 'vegetation' && mossRock.naturalWidth ? () => mossRock : undefined);
+  const room=current(state);
+  if(mineralImage.naturalWidth)for(const deposit of room.gravel??[])mineralPiece(deposit,true);
+  energyStations(room,time);
+  const pipes=room.pipes;
+  if(pipes)drawPipes(ctx,pipeStraight,pipeElbow,tile,time,pipes,pipe=>{
+    if(pipe.power==='off')return false;
+    if(pipe.power!=='pulse')return true;
+    const hazard=room.hazards.find(p=>p.pipe&&sameCell(p,pipe));
+    return poweredHazard(hazard);
+  });
   drawWreck(time);
+  for(const wreck of current(state).extraWrecks??[])drawWreck(time,wreck);
   const groundEntries=current(state).tools??[];
   for(const entry of groundVisuals.keys())if(!groundEntries.includes(entry))groundVisuals.delete(entry);
   for(const entry of groundEntries){
@@ -2151,7 +2307,7 @@ function frame(time) {
   const shop=current(state).shop;
   const garageDistance=shop?Math.hypot(visual.x-shop.x,visual.y-shop.y):Infinity;
   const garageAlpha=Math.max(0,Math.min(1,garageDistance/.8));
-  if (ready&&garageAlpha>0) {
+  if (ready&&!state.completed&&garageAlpha>0) {
     if (!robotTransit&&garageAlpha>.65) drawRobotShadow();
     drawTransportEnergy(robotTransit,time);
     ctx.save();
@@ -2170,26 +2326,26 @@ function frame(time) {
     drawTransportEnergy(robotTransit,time,true);
   }
   if(current(state).shop)drawWorkshopRoof(current(state).shop,time);
+  drawPlants(ctx,current(state),true);
   drawRobotShock(time);
   drawDarkness();
   if (robotTransit?.fade > 0) {
     ctx.fillStyle=`rgba(12,14,12,${robotTransit.fade})`;
     ctx.fillRect(sceneX,sceneY,sceneWidth,sceneHeight);
   }
-  drawMineArrival(time);
 }
 const renderClock=new RenderClock();
 let frameRequest=null,gamepadConnected=false;
 function activeAnimation(time){
   const level=current(state);
   if(level.internalPortals?.length)return true;
-  return !ready||gamepadConnected||transition!==null||workshopArrival!==null||
-    mineArrival!==null||energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
+  return level.pipes?.some(piece=>piece.power==='pulse')||!ready||gamepadConnected||transition!==null||workshopArrival!==null||
+    energyTransfer!==null||(!state.over&&state.moves>0&&canCharge(state))||
     reservePulseStarted!==null||
     cargoTransits.length>0||deliveries.length>0||pickups.size>0||
     magneticReleases.length>0||Array.from(magneticContacts.values()).some(start=>time-start<470)||contactDust!==null||time-shockStarted<440||
     time-hatchOpenedAt<900||
-    time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
+    time-lastPulse<300||time<fractureUntil||time<chargeTransferUntil||time-drillStarted<432||Math.abs(tracks.heading-tracks.angle)>.001||Math.abs(state.turns-visual.turns)>.001||
     Math.hypot(state.x-visual.x,state.y-visual.y)>.001||
     level.crates.some(crate=>{
       const pose=crateVisuals.get(crate.id);
@@ -2198,7 +2354,8 @@ function activeAnimation(time){
 }
 function renderLoop(time){
   frameRequest=null;
-  if(document.hidden)return;
+  if(document.hidden||authoringPaused)return;
+  updateTimedSystems();
   const phone=phonePortrait();
   if(ready&&!orientationBlocked&&renderClock.shouldRender(time,phone,phone&&activeAnimation(time)))frame(time);
   startRenderLoop();
@@ -2207,6 +2364,7 @@ function startRenderLoop(){
   if(frameRequest===null&&!document.hidden)frameRequest=requestAnimationFrame(renderLoop);
 }
 function stopRenderLoop(){
+  updateTimedSystems();
   if(frameRequest!==null)cancelAnimationFrame(frameRequest);
   frameRequest=null;
   renderClock.invalidate();
@@ -2291,6 +2449,10 @@ stage.addEventListener('pointerup', event => {
   } else {
     if(start.dragged)return;
     const cell={x:Math.floor(end.x / cellWidth),y:Math.floor(end.y / cellHeight)};
+    if(classic&&homeTarget(state,cell)!==null){
+      resetClassic(true,HOME_PADS.findIndex(p=>sameCell(cell,p)));
+      return;
+    }
     if(start.touch){
       if(atWorkshop(state)&&sameCell(cell,current(state).shop)){openWorkshop();return;}
       const rect=stage.getBoundingClientRect();
@@ -2304,8 +2466,8 @@ stage.addEventListener('pointerup', event => {
     }
     const tapped=current(state).crates.find(c=>c.x===cell.x&&c.y===cell.y);
     if(tapped){describeCrate(tapped);return;}
-    const wreck = current(state).wreck;
-    if (wreck && wreck.x === cell.x && wreck.y === cell.y) {
+    const wreck = wreckAt(current(state),cell);
+    if (wreck) {
       playSound('inspect');
       status.textContent = wreck.charge > 0
         ? `Reserva de ${wreck.charge} LEDs. Encoste no robô avariado para conectar o cabo.`
@@ -2314,12 +2476,6 @@ stage.addEventListener('pointerup', event => {
     }
     const rx = boardX(visual.x) + .5 * tile, ry = boardY(visual.y) + .5 * tile;
     if (Math.abs(start.x - rx) <= tile / 2 && Math.abs(start.y - ry) <= tile / 2 && Math.abs(end.x - rx) <= tile / 2 && Math.abs(end.y - ry) <= tile / 2) rotate();
-    else if(checkpointAt(state,cell)){
-      const target=checkpointTarget(state,cell);
-      status.textContent=target===null?'Volte pelo H de uma fase para ativar este retorno.':
-        target===0?'Entre no H para voltar ou empurre uma caixa para a Base.':
-        'Retorno à fase '+String(target+1).padStart(2,'0')+'.';
-    }
     else if (chargerReserve(current(state),cell)) {
       playSound('inspect');
       status.textContent = 'Suba na estação para recarregar enquanto houver sessões disponíveis.';
@@ -2329,17 +2485,7 @@ stage.addEventListener('pointerup', event => {
 for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
 for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
 stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
-function confirmRestart(){
- if(interactionBusy()||overDialog.open)return;
- updateLabel();
- const keepPlaying=document.querySelector('#continue');
- keepPlaying.hidden=false;
- document.querySelector('#over-title').textContent='Deseja realmente reiniciar a partida?';
- document.querySelector('#over-copy').textContent='O progresso atual será substituído por uma nova partida na Base.';
- overDialog.showModal();
- keepPlaying.focus({preventScroll:true});
-}
-document.querySelector('#reset').addEventListener('click',confirmRestart);
+document.querySelector('#reset').addEventListener('click',()=>{if(interactionBusy())return;updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='REINICIAR OPERAÇÃO?';document.querySelector('#over-copy').textContent='A campanha volta ao início da Mina 1.';if(!overDialog.open)overDialog.showModal();});
 const soundButton = document.querySelector('#sound');
 function updateSoundButton() {
   const enabled=!soundMuted();
@@ -2353,53 +2499,6 @@ soundButton.addEventListener('click', () => {
 });
 updateSoundButton();
 
-const floatingMenu=document.querySelector('.floating-menu');
-const floatingToggle=document.querySelector('#floating-menu-toggle');
-const floatingActions=floatingMenu.querySelectorAll('.floating-menu-actions');
-const exitButton=document.querySelector('#floating-exit');
-const exitDialog=document.querySelector('#exit-dialog');
-let inventoryFromMenu=false,menuIdleTimer;
-function resetFloatingMenuTimer(){
- clearTimeout(menuIdleTimer);
- if(floatingToggle.getAttribute('aria-expanded')!=='true'||!panel.hidden||document.querySelector('dialog[open]'))return;
- menuIdleTimer=setTimeout(()=>{
-  if(!panel.hidden||document.querySelector('dialog[open]'))return;
-  if(floatingMenu.contains(document.activeElement))floatingToggle.focus({preventScroll:true});
-  setFloatingMenu(false);
- },5000);
-}
-function setFloatingMenu(open){
- floatingToggle.setAttribute('aria-expanded',String(open));
- const label=open?'Fechar menu de ações':'Abrir menu de ações';
- floatingToggle.setAttribute('aria-label',label);
- floatingToggle.title=label;
- floatingToggle.firstElementChild.textContent=open?'×':'+';
- for(const group of floatingActions)group.hidden=!open;
- resetFloatingMenuTimer();
-}
-floatingToggle.addEventListener('click',()=>{
- setFloatingMenu(floatingToggle.getAttribute('aria-expanded')!=='true');
-});
-floatingMenu.addEventListener('keydown',event=>{
- if(event.key!=='Escape'||floatingToggle.getAttribute('aria-expanded')!=='true')return;
- event.preventDefault();
- setFloatingMenu(false);
- floatingToggle.focus({preventScroll:true});
-});
-document.querySelector('#floating-restart').addEventListener('click',confirmRestart);
-exitButton.addEventListener('click',()=>{
- if(exitDialog.open)return;
- exitDialog.returnValue='';
- exitDialog.showModal();
- resetFloatingMenuTimer();
-});
-exitDialog.addEventListener('close',()=>{
- if(exitDialog.returnValue==='exit')location.assign(exitButton.dataset.missionsUrl);
-});
-for(const event of ['pointerdown','keydown','focusin'])document.addEventListener(event,resetFloatingMenuTimer);
-floatingMenu.addEventListener('pointermove',resetFloatingMenuTimer);
-document.addEventListener('close',resetFloatingMenuTimer,true);
-
 const panel = document.querySelector('#technical-panel');
 const panelButton = document.querySelector('#toggle-panel');
 const techPinDialog=document.querySelector('#technical-pin-dialog');
@@ -2410,7 +2509,6 @@ const techPinError=document.querySelector('#technical-pin-error');
 function setPanelOpen(open) {
   panel.hidden = !open;
   panelButton.setAttribute('aria-expanded', String(open));
-  resetFloatingMenuTimer();
 }
 panelButton.addEventListener('click',()=>{
   if(!panel.hidden){setPanelOpen(false);return;}
@@ -2469,18 +2567,28 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':exitDialog.open?'exit':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':(training?.reading()||state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
-  if(input.move||input.turn||input.confirm||input.cancel||input.inventory||input.restart||input.dock||input.tool!==null)resetFloatingMenuTimer();
+  if(context==='completed'){
+    if(training)return training.navigate(input);
+    if(input.cancel)completionMenu.click();
+    else if(input.restart)restart();
+    else if(input.confirm)(document.activeElement===completionMenu?completionMenu:completionRestart).click();
+    else if(input.move)(document.activeElement===completionMenu?completionRestart:completionMenu).focus({preventScroll:true});
+    return;
+  }
   if(context==='over'){
     if(input.confirm||input.restart)restart();
     return;
   }
   if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
-  if(context==='restart'||context==='exit'||context==='phases'){
-    const modal=context==='phases'?phaseDialog:context==='restart'?overDialog:exitDialog;
-    if(input.cancel){playSound('uiBack');modal.close();if(context!=='restart'&&context!=='exit')canvas.focus({preventScroll:true});return;}
+  if(context==='restart'||context==='phases'){
+    const modal=context==='phases'?phaseDialog:overDialog;
+    if(input.cancel){
+      if(context==='restart'&&state.completed)return;
+      playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;
+    }
     const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)')).filter(button=>!button.hidden);
     if(input.move&&buttons.length){
       const index=buttons.indexOf(document.activeElement),delta=input.move[0]||input.move[1]*(context==='phases'?5:1);
@@ -2503,7 +2611,7 @@ function updateGamepad(time){
 }
 window.addEventListener('keydown', event => {
   if(orientationBlocked){event.preventDefault();return;}
-  if(techPinDialog.open||exitDialog.open||event.defaultPrevented)return;
+  if(techPinDialog.open)return;
   if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
     event.preventDefault();
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
@@ -2533,12 +2641,9 @@ window.addEventListener('keydown', event => {
 const ensureScene=sceneLoader({
   robot:image, loading:document.querySelector('#loading'), getState:()=>state,
   terrain(destination){
-    prepareFloorArt(destination);
     if(destination.mine===1&&destination.floor===0)return loadArt(baseFloorImage);
-    const nature=destination.mine===1&&natureFloors[destination.floor+1];
-    if(nature?.bareFloor)return loadArt(floorImage);
-    if(nature)return loadArt(mossFloor).then(ok=>ok||loadArt(floorImage));
-    return paintSlate.prepare(destination.floor);
+    if(current(destination).theme==='vegetation')return loadArt(mossFloor).then(ok=>ok||loadArt(floorImage));
+    return paintSlate.prepare(authoredChallenge.options.slateFloor ?? destination.floor);
   },
   sprites(destination){
     const level=current(destination);
@@ -2548,11 +2653,9 @@ const ensureScene=sceneLoader({
     if(level.charger||level.extraChargers?.length)art.push(chargerAtlas);
     if(level.internalPortals?.length)art.push(internalImage);
     if(level.shop)art.push(workshopImage);
-    if(destination.mine===1&&destination.floor===0)art.push(pipeStraight,pipeElbow,checkpointImage,checkpointStencil);
-    else if(destination.mine===1&&natureFloors[destination.floor+1])art.push(mossRock,cavePlants);
+    if(destination.mine===1&&destination.floor===0)art.push(pipeStraight,pipeElbow,homeArt,homeStencil);
+    else if(level.theme==='vegetation')art.push(mossRock,cavePlants);
     else if(level.walls.length)art.push(outcrops);
-    if(destination.mine===1&&destination.floor===1)art.push(crushedWreck);
-    if(destination.mine===1&&destination.floor===2)art.push(burntWreck);
     return art;
   },
   setReady(value){
@@ -2589,7 +2692,36 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSoun
 window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
 window.addEventListener('pageshow',startRenderLoop);
 window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
-resize();refresh();startRenderLoop();
+classic?.mount(resetClassic);
+training?.mount(challenge=>{
+  Object.assign(authoredChallenge,challenge);
+  state=initializeV100Game(challenge.source,challenge.options);
+  training.prepare(state);
+  Object.assign(tracks,makeDrive());
+  transition=null;
+  gameOverStarted=null;
+  gameOverOverlay.hidden=true;
+  overDialog.close();
+  pointer=null;
+  workshop.close();
+  syncVisuals();
+  invalidateFloor();
+  refresh();
+});
+resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();
 
 
 
+
+addEventListener('message',event=>{
+ if(event.source!==parent||event.origin!==location.origin||event.data?.nonce!==authoredChallenge.options.nonce)return;
+ if(event.data.kind==='minerbot-v100-pause'){
+  const next=Boolean(event.data.paused);if(next===authoringPaused)return;authoringPaused=next;setAuthoringPaused(next);
+  if(next){pauseStarted=performance.now();stopRenderLoop();releaseSound();saveAuthoringProgress();}
+  else{const elapsed=performance.now()-pauseStarted;if(energyTransfer)energyTransfer.started+=elapsed;if(transition)transition.started+=elapsed;lastTime=performance.now();startRenderLoop();}
+ }
+ if(event.data.kind==='minerbot-v100-restart'){authoringPaused=false;setAuthoringPaused(false);restart();startRenderLoop();}
+});
+notifyAuthoring(true);
+
+if(authoredChallenge.options.preview){const style=document.createElement('style');style.textContent='#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}main{width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;padding:0!important;margin:0!important}body{padding:0!important;margin:0!important}';document.head.append(style);resize();}

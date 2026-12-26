@@ -169,9 +169,16 @@ export function classicRun(storage){
    const style=document.createElement('style');
    style.textContent=`
     body>a[aria-label="Voltar às missões"],#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}
-    .view-controls #open-inventory-mobile{display:grid;touch-action:manipulation}
-    #expedition{position:fixed;top:max(5px,env(safe-area-inset-top));left:7px;display:flex;align-items:center;gap:5px;z-index:8}
-    #expedition>*{width:auto;white-space:nowrap;display:grid;place-items:center;padding:0 7px;height:36px;background:#111c20ee;color:#ffda94;border:1px solid #806341;border-radius:6px;font:600 14px system-ui;text-decoration:none}
+    .view-controls{display:none}
+    body main > .mine-stage{
+      --safe-top:max(env(safe-area-inset-top),clamp(0px,var(--installed-screen-height,0px) - 100dvh,10dvh));
+      --stage-height:calc(100dvh - var(--safe-top) - 56px - env(safe-area-inset-bottom));
+      position:fixed;top:var(--safe-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);
+      height:var(--stage-height);width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right))!important;
+      max-width:calc(var(--stage-height)*6/11)!important;margin-inline:auto;overflow:hidden
+    }
+    #expedition{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;z-index:8}
+    #expedition>*{width:auto;white-space:nowrap;display:grid;place-items:center;padding:0 7px;min-width:44px;height:44px;background:#111c20ee;color:#ffda94;border:1px solid #806341;border-radius:6px;font:600 14px system-ui;text-decoration:none}
     #expedition button:last-child{color:#8fe6f3;border-color:#397887}
     @media(max-width:360px){#expedition>*{font-size:12px;padding:0 5px}}
     #expedition[hidden],#expedition [hidden]{display:none}
@@ -179,18 +186,20 @@ export function classicRun(storage){
    document.head.append(style);
    const nav=document.createElement('nav');
    nav.id='expedition';
-   nav.innerHTML='<a href="./" aria-label="Voltar às missões">←</a><span></span><button title="Reiniciar somente esta fase">Reiniciar fase</button><button hidden></button>';
+   nav.innerHTML='<a href="./" aria-label="Voltar às missões">←</a><span role="status" hidden>Sem salvamento</span><button title="Reiniciar somente esta fase">Reiniciar fase</button><button hidden></button>';
    nav.firstChild.href=document.body.dataset.home||'./';
    nav.children[2].onclick=()=>reset(false);
    nav.lastChild.onclick=()=>reset(true);
+   const homeButton=nav.lastChild;
+   nav.append(document.querySelector('#open-inventory-mobile'));
+   nav.setAttribute('aria-label','Controles da missão clássica');
    document.body.append(nav);
    this.update=s=>{
     const room=s.floors[s.floor],opt=settings(s.floor);
     nav.hidden=s.completed||s.over;
-    nav.children[1].textContent=failed?'Sem salvamento':s.floor===51?'51 · Fim da etapa':s.floor===0?'Base 00':s.floor===1?'A1 / 50':String(s.floor).padStart(2,'0')+' / 50';
-    nav.lastChild.hidden=!s.floor||!room.dock;
-    nav.lastChild.textContent='H → 00';
-    nav.children[1].title=room.name;
+    nav.children[1].hidden=!failed;
+    homeButton.hidden=!s.floor||!room.dock;
+    homeButton.textContent='H → 00';
     const hint=opt.send?'Empurre a caixa pelo portal antes de entrar.':
      opt.pull?'Oficina · '+TOOLS[opt.pull].name+'. Encaixe, puxe e gire para soltar.':
      opt.reactor?'Deixe a caixa radioativa na placa até transferir as cinco cargas.':

@@ -6,7 +6,7 @@ export function isIndustrialBase({mine,floor}) {
 export function boardLayout(state,width,height,columns,rows) {
   const sceneTile=Math.min(width/columns,height/rows);
   const framed=isIndustrialBase(state);
-  return {sceneTile,framed,tile:framed ? sceneTile*.78 : sceneTile};
+  return {sceneTile,framed,tile:sceneTile};
 }
 
 export function drawBaseArchitecture(ground,level,tile,homePads,pipeStraight,pipeElbow) {

@@ -35,13 +35,13 @@ function emptyRoom(name,x,y){
  const entry={x,y,turns:0};
  return {name,up:entry,entry,crates:[],walls:[],fragile:[],looseOre:[],hazards:[],required:[],charges:0,tools:[],portals:[]};
 }
-// The Studio schema keeps its original Base + 49 limit. Insert A1 and the
+// The Studio schema keeps its original Base + 49 limit. Insert 01 and the
 // epilogue only in the compiled, private copy used by this campaign.
 function prepareRooms(s){
  const base=s.floors[0];
  Object.assign(base,{name:'00 · Base',required:[],crates:[],dock:HOME_PADS[0],
   extraChargers:[{x:2,y:8},{x:2,y:9},{x:1,y:9}].map(p=>({...p,charges:4}))});
- const first=emptyRoom('A1 · Primeiro acesso',2,9);
+ const first=emptyRoom('01 · Primeiro acesso',2,9);
  first.down={x:3,y:1};
  first.portals=[{...first.down,target:2,required:[]}];
  for(const room of s.floors.slice(1)){
@@ -170,11 +170,6 @@ export function classicRun(storage){
    style.textContent=`
     body>a[aria-label="Voltar às missões"],#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}
     .view-controls{display:none}
-    #expedition{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;z-index:8}
-    #expedition>*{width:auto;white-space:nowrap;display:grid;place-items:center;padding:0 7px;min-width:44px;height:44px;background:#111c20ee;color:#ffda94;border:1px solid #806341;border-radius:6px;font:600 14px system-ui;text-decoration:none}
-    #expedition button:last-child{color:#8fe6f3;border-color:#397887}
-    @media(max-width:360px){#expedition>*{font-size:12px;padding:0 5px}}
-    #expedition[hidden],#expedition [hidden]{display:none}
    `;
    document.head.append(style);
    const nav=document.createElement('nav');
@@ -189,7 +184,7 @@ export function classicRun(storage){
    document.body.append(nav);
    this.update=s=>{
     const room=s.floors[s.floor],opt=settings(s.floor);
-    nav.hidden=s.completed||s.over;
+    nav.closest('.mission-actions-bar').hidden=s.completed||s.over;
     nav.children[1].hidden=!failed;
     homeButton.hidden=!s.floor||!room.dock;
     homeButton.textContent='H → 00';
@@ -200,7 +195,7 @@ export function classicRun(storage){
      opt.pitCover||opt.exitCover?'Use a broca para revelar '+(opt.pitCover&&opt.exitCover?'o coletor e a saída.':opt.pitCover?'o coletor.':'a saída.'):
      opt.drill?'Equipe a broca da oficina e perfure o minério.':opt.dark?'Instale e acione a lanterna.':
      s.floor===51?'Base antiga · Você concluiu as 50 fases!':
-     s.floor===0?(s.homeLinks?.length?'Use os portais H para retornar à mina.':'Entre no portal A1.'):
+     s.floor===0?(s.homeLinks?.length?'Use os portais H para retornar à mina.':'Entre no portal 01.'):
      s.floor===1?'Siga até o portal 02.':s.floor===2?'Empurre a caixa até o coletor.':s.floor===3?'Passe a caixa sobre o minério. Pare na placa para recarregar.':'';
     if(this.last!==s.floor){this.last=s.floor;return hint||room.name;}
    };

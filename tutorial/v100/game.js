@@ -846,7 +846,7 @@ function openRobotInventory(){
 const inventoryButton=document.querySelector('#open-inventory-mobile');
 inventoryButton.addEventListener('click',openRobotInventory);
 // A tap immediately after a swipe can lack a synthetic click on mobile.
-if(training||classic)inventoryButton.addEventListener('pointerup',event=>{
+inventoryButton.addEventListener('pointerup',event=>{
  if(event.isPrimary&&event.pointerType==='touch')openRobotInventory();
 });
 function openWorkshop(brokenTool,inventoryOnly=false){
@@ -1596,7 +1596,7 @@ function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
   const isExit=destination==='EXIT';
   if(!isExit&&(!Number.isInteger(destination)||destination<(classic?0:1)||destination>99))return;
-  const label=classic&&destination===1?'A1':isExit?destination:String(destination).padStart(2,'0');
+  const label=isExit?destination:String(destination).padStart(2,'0');
   if(!portalLabelArt.has(label)){
     const surface=document.createElement('canvas');
     surface.width=surface.height=128;
@@ -2712,14 +2712,33 @@ training?.mount(challenge=>{
 });
 if(!authoredChallenge.options.preview){
   mainView.classList.add('mission-viewport');
-  if(!classic){
-    const bar=document.createElement('div');
-    bar.className='mission-actions-bar';
-    mainView.append(bar);
-    for(const selector of ['#lesson-nav','#community-home','.view-controls']){
-      const control=document.querySelector(selector);
-      if(control && !(training && selector==='#community-home'))bar.append(control);
-    }
+  const bar=document.createElement('nav');
+  bar.className='mission-actions-bar';
+  bar.setAttribute('aria-label','Ações do jogo');
+  bar.innerHTML='<button type="button" id="floating-menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="mission-menu-items">+</button><div class="mission-menu-items" id="mission-menu-items" hidden></div>';
+  const toggle=bar.firstElementChild,items=bar.lastElementChild;
+  const setMenu=open=>{
+    items.hidden=!open;
+    toggle.textContent=open?'×':'+';
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+  };
+  toggle.onclick=()=>setMenu(items.hidden);
+  bar.onkeydown=event=>{
+    if(event.key==='Escape'&&!items.hidden){setMenu(false);toggle.focus();}
+  };
+  mainView.append(bar);
+  const selectors=classic?['#expedition']:training?['#lesson-nav','.view-controls']:['#community-home','.view-controls'];
+  if(studioTest){
+    const editorMenu=document.createElement('button');
+    editorMenu.className='studio-test-options';
+    editorMenu.textContent='Teste';
+    editorMenu.onclick=()=>parent.postMessage({kind:'minerbot-v100-test-menu',nonce:authoredChallenge.options.nonce},location.origin);
+    items.append(editorMenu);
+  }
+  for(const selector of selectors){
+    const control=document.querySelector(selector);
+    if(control)items.append(control);
   }
 }
 resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();

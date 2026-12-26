@@ -5,13 +5,6 @@ try{
  if(saved?.revision===2){
   $('classic-play').textContent=saved.floor===51?'Missão concluída →':'Continuar na fase '+String(saved.floor).padStart(2,'0')+' →';
  }
- const previous=JSON.parse(localStorage.getItem('minerbot-operation-v1')??'null');
- if(previous?.version===4&&previous.state){
-  const link=node('a','Continuar a versão anterior');
-  link.href='classico/';
-  link.style.cssText='position:relative;color:inherit;display:block;margin-top:8px';
-  $('classic-save').append(link);
- }
 }catch{}
 // Miniaturas estáticas com a arte do Studio. A API fornece tipo e posição.
 const tiles=['entry','exit','collector','crate','wall','charger','hazard','wreck','shop','dock','ore','fragile','tool','pipe','elbow','tee','cross','rupture','fern','sprout','ivy','moss'];

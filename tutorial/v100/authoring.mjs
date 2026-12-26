@@ -1,7 +1,7 @@
 import {pipeTypes,orientations,addPipes,pipePowerModes,pipeIntervals} from './pipes.mjs';
 import {TOOLS,toolCapacity} from './runtime/equipment.mjs';
 import {CRATE_SOCKETS} from './runtime/battery.mjs';
-import {newGame} from './runtime/world.mjs';
+import {newGame,HOME_PADS} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
 export const chargerSessionLimit=profile=>profile===V100_PROFILE?5:4;
 export const minerals=['bronze','silver','gold','radioactive'];
@@ -24,7 +24,30 @@ export const WRECK_MODELS={original:'Original',crushed:'Amassado',burnt:'Queimad
 export const V100_TOOLS=Object.keys(TOOLS);
 export const V100_TOOL_LABELS=Object.fromEntries(Object.entries(TOOLS).map(([k,v])=>[k,v.name]));
 const baseline=newGame();
-export const officialBase=()=>({...structuredClone(baseline.floors[0]),dock:{x:1,y:5}});
+export const openBaseId='studio-base-00';
+export const classicBaseId='classic-base-00';
+export const usesBaseZero=source=>[openBaseId,classicBaseId].includes(source.base?.templateId);
+export const phaseOffset=source=>source.profile===V100_PROFILE&&!usesBaseZero(source)?2:1;
+export const phaseLimit=source=>source.profile===V100_PROFILE&&!usesBaseZero(source)?49:50;
+export function officialBase(source){
+ const base={...structuredClone(baseline.floors[0]),dock:{x:1,y:5}};
+ if(source&&usesBaseZero(source))Object.assign(base,{name:'00 · Base',required:[],crates:[],dock:{...HOME_PADS[0]},
+  extraChargers:[{x:2,y:8},{x:2,y:9},{x:1,y:9}].map(p=>({...p,charges:4}))});
+ return base;
+}
+function emptyRoom(name,x,y){
+ const entry={x,y,turns:0};
+ return {name,up:entry,entry,crates:[],walls:[],fragile:[],looseOre:[],hazards:[],required:[],charges:0,tools:[],portals:[]};
+}
+export function oldBase(number=51){
+ const old=emptyRoom(String(number).padStart(2,'0')+' · Old Base',3,9);
+ Object.assign(old,{theme:'vegetation',charger:{x:1,y:2},charges:2,
+  extraChargers:[{x:2,y:2,charges:3},{x:3,y:2,charges:1},{x:4,y:2,charges:4}],
+  shop:{x:1,y:6,facing:'east'},collector:{x:1,y:4},
+  checkpoints:[4,5,6,7].map(y=>({x:4,y,module:'west'})),
+  walls:[{x:0,y:1},{x:5,y:1},{x:0,y:9},{x:1,y:9},{x:5,y:8}].map(p=>({...p,ore:'obsidian'}))});
+ return old;
+}
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const FACING=['north','east','south','west'],ORE={bronze:'B',silver:'S',gold:'G'};
@@ -35,9 +58,9 @@ export function validateV100Campaign(source){
  if(JSON.stringify(source).length>1024*1024){add('CONTENT_TOO_LARGE','','Campanha excede 1 MiB.');return {ok:false,issues};}
  if(!record(source,['schemaVersion','profile','rulesetVersion','campaignId','title','description','base','phases'],''))return {ok:false,issues};
  one(source.profile,[V100_PROFILE],'/profile');one(source.schemaVersion,['2.0.0'],'/schemaVersion');one(source.rulesetVersion,['minerbot-v100'],'/rulesetVersion');text(source.title,1,100,'/title');text(source.description,0,2000,'/description');
- if(record(source.base,['templateId'],'/base'))one(source.base.templateId,['official-base-v100'],'/base/templateId');
+ if(record(source.base,['templateId'],'/base'))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
  const ids=new Set(['official-base-v100','base-ore']),id=(v,path,extra={})=>{if(typeof v!=='string'||!ID.test(v)){add('ID_INVALID',path,'Identificador inválido.',extra);return;}if(ids.has(v))add('ID_DUPLICATE',path,'Identificador repetido ou reservado.',extra);ids.add(v);};id(source.campaignId,'/campaignId');
- if(!Array.isArray(source.phases)||source.phases.length<1||source.phases.length>49){add('ARRAY_LIMIT','/phases','Use de 1 a 49 fases além da Base oficial.');return {ok:false,issues};}
+ if(!Array.isArray(source.phases)||source.phases.length<1||source.phases.length>phaseLimit(source)){add('ARRAY_LIMIT','/phases','Use de 1 a '+phaseLimit(source)+' fases além da Base oficial.');return {ok:false,issues};}
  for(const [i,p]of source.phases.entries()){
   const path='/phases/'+i,ctx={phaseId:p?.id};if(!record(p,['id','name','grid','components','objectives'],path,['environment']))continue;id(p.id,path+'/id',ctx);text(p.name,1,80,path+'/name');if(record(p.grid,['columns','rows'],path+'/grid')){one(p.grid.columns,[6],path+'/grid/columns');one(p.grid.rows,[11],path+'/grid/rows');}
   if(p.environment!==undefined&&record(p.environment,['dark','requiresMagneticDelivery'],path+'/environment',['theme'])){
@@ -145,9 +168,9 @@ export function validateV100Campaign(source){
 export function compileV100Campaign(source){
  const validation=validateV100Campaign(source);if(!validation.ok)return validation;
  // Preserve historical state hashes for campaigns with only sequential exits.
- const routed=source.phases.some(p=>p.components.some(c=>c.type==='exit'&&(c.props.fixed||c.props.activation||c.props.cover||c.props.module)||c.type==='entry'&&c.props.module));
+ const routed=usesBaseZero(source)||source.phases.some(p=>p.components.some(c=>c.type==='exit'&&(c.props.fixed||c.props.activation||c.props.cover||c.props.module)||c.type==='entry'&&c.props.module));
  const mineralCode={...ORE,radioactive:'R'};
- const floors=[officialBase(),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+2).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...(of('shop')[0].props.facing!==undefined?{facing:of('shop')[0].props.facing}:{})}:undefined,dock:of('dock')[0]?.props.module?{...point('dock'),module:of('dock')[0].props.module}:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').filter(c=>!c.props.rock).map(c=>({...c.at,ore:mineralCode[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,...(c.props.radioactive?{radioactive:true}:{}),...(c.props.finish!==undefined?{finish:c.props.finish}:{}),ore:mineralCode[c.props.cargo?.ore??'bronze'],...(c.props.radioactive&&c.props.cargo?.ore==='radioactive'?{energy:5}:{}),value:c.props.cargo?{bronze:15,silver:25,gold:40,radioactive:0}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
+ const floors=[officialBase(source),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+phaseOffset(source)).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...(of('shop')[0].props.facing!==undefined?{facing:of('shop')[0].props.facing}:{})}:undefined,dock:of('dock')[0]?.props.module?{...point('dock'),module:of('dock')[0].props.module}:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').filter(c=>!c.props.rock).map(c=>({...c.at,ore:mineralCode[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,...(c.props.radioactive?{radioactive:true}:{}),...(c.props.finish!==undefined?{finish:c.props.finish}:{}),ore:mineralCode[c.props.cargo?.ore??'bronze'],...(c.props.radioactive&&c.props.cargo?.ore==='radioactive'?{energy:5}:{}),value:c.props.cargo?{bronze:15,silver:25,gold:40,radioactive:0}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
   for(const c of p.components.filter(c=>ROCK_TYPES.includes(c.type)&&c.props.material)){
    const same=q=>q.x===c.at.x&&q.y===c.at.y;
    f.walls.find(same).ore=c.type==='wall'?'obsidian':'gravel';
@@ -196,7 +219,16 @@ export function compileV100Campaign(source){
    if(end)f.exit={x:end.x,y:end.y};
    if(next)f.down={x:next.x,y:next.y};
   }else if(i===source.phases.length-1)f.exit=exit;else f.down=exit;return f;})];
- const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};return {ok:true,issues:[],state};
+ const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};if(usesBaseZero(source)){state.unlocked=1;state.docks=[0];}
+ if(source.base.templateId===classicBaseId){
+  state.classicEnergy=true;
+  const epilogue=floors.length;
+  for(const floor of floors.slice(1))for(const portal of floor.portals){
+   if(portal.target===null){portal.target=epilogue;floor.down=floor.exit;delete floor.exit;}
+  }
+  floors.push(oldBase(epilogue));state.phaseIds.push('old-base');
+ }
+ return {ok:true,issues:[],state};
 }
 export function upgradeToV100(input,id=input.campaignId+'-v100'){
  const s=structuredClone(input);s.campaignId=id;s.profile=V100_PROFILE;s.schemaVersion='2.0.0';s.rulesetVersion='minerbot-v100';s.base={templateId:'official-base-v100'};s.title=[...s.title].slice(0,90).join('')+' · v100';

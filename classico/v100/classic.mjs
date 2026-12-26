@@ -1,5 +1,6 @@
+import {officialBase,classicBaseId,oldBase} from './authoring.mjs';
 import {captureV100Arrival,createV100Session,mutableV100State,commandV100Session,validV100Command} from './session.mjs?v=phase-portals';
-import {campaign,settings} from './classic-maps.mjs';
+import {campaign,settings,stations,firstAccess} from './classic-maps.mjs';
 import {MAX_ENERGY} from './runtime/battery.mjs?v=5';
 import {sameCell,travel,HOME_PADS,linkedCrate,linkedGround} from './runtime/world.mjs?v=phase-portals';
 import {TOOLS} from './runtime/equipment.mjs';
@@ -7,12 +8,6 @@ import {TOOLS} from './runtime/equipment.mjs';
 const key='minerbot-classic-v2';
 // XY positions along the playable routes, away from the arrival platforms.
 // The last five rooms use their existing radioactive receiving stations.
-const stations={
- 3:26,5:27,7:38,9:18,10:35,11:24,12:26,13:25,14:34,15:44,
- 16:16,17:35,18:35,19:15,20:55,21:34,22:44,23:15,24:14,25:24,
- 26:17,27:16,28:46,29:16,30:37,31:24,32:34,33:25,34:35,35:25,
- 36:35,37:46,38:24,39:17,40:46,41:26,42:26,43:24
-};
 const energyRule='continuous-energy';
 function activate(s){
  s.classicEnergy=true;
@@ -39,21 +34,15 @@ function emptyRoom(name,x,y){
 // epilogue only in the compiled, private copy used by this campaign.
 function prepareRooms(s){
  const base=s.floors[0];
- Object.assign(base,{name:'00 · Base',required:[],crates:[],dock:HOME_PADS[0],
-  extraChargers:[{x:2,y:8},{x:2,y:9},{x:1,y:9}].map(p=>({...p,charges:4}))});
- const first=emptyRoom('01 · First access',2,9);
- first.down={x:3,y:1};
+ Object.assign(base,officialBase({base:{templateId:classicBaseId}}));
+ const first=emptyRoom('01 · '+firstAccess.name,firstAccess.entry.x,firstAccess.entry.y);
+ first.down={...firstAccess.down};
  first.portals=[{...first.down,target:2,required:[]}];
  for(const room of s.floors.slice(1)){
   for(const p of room.portals)p.target=p.target===null?51:p.target+1;
   if(room.exit){room.down=room.exit;delete room.exit;}
  }
- const old=emptyRoom('51 · Old Base',3,9);
- Object.assign(old,{theme:'vegetation',charger:{x:1,y:2},charges:2,
-  extraChargers:[{x:2,y:2,charges:3},{x:3,y:2,charges:1},{x:4,y:2,charges:4}],
-  shop:{x:1,y:6,facing:'east'},collector:{x:1,y:4},
-  checkpoints:[4,5,6,7].map(y=>({x:4,y,module:'west'})),
-  walls:[{x:0,y:1},{x:5,y:1},{x:0,y:9},{x:1,y:9},{x:5,y:8}].map(p=>({...p,ore:'obsidian'}))});
+ const old=oldBase();
  s.floors.splice(1,0,first);s.floors.push(old);
  s.phaseIds.splice(1,0,'mine-1');s.phaseIds.push('old-base');
  s.unlocked=1;s.docks=[0];

@@ -1,6 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=98759d7ac9cc';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=efa8f2370f69';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -69,9 +69,9 @@ function starterPhase(source){
  const cargo={deliveryId:allocate(source,'delivery'),ore:'bronze'};add('crate',1,8,source.profile===V100_PROFILE?{...defaultV100Props('crate'),cargo}:{mobility:'push-only',cargo});add('charger',0,9,{sessions:1});
  p.objectives.push({id:allocate(source,'goal'),type:'delivery',collectorId:collector.id,deliveryIds:[cargo.deliveryId]});connectExits(source);return p;
 }
-export function createBlankCampaign(id='campaign-local',{v100=false}={}){
+export function createBlankCampaign(id='campaign-local',{v100=false,baseTemplate=openBaseId}={}){
  if(!ID.test(id))throw new TypeError('Invalid campaign ID.');
- const source={schemaVersion:'1.0.0-draft.1',profile:'delivery-pilot-v1',rulesetVersion:'community-pilot-draft.1',campaignId:id,title:'Nova campanha',description:'',base:{templateId:'studio-base-v1'},phases:[]};if(v100)Object.assign(source,{profile:V100_PROFILE,schemaVersion:'2.0.0',rulesetVersion:'minerbot-v100',base:{templateId:'official-base-v100'}});starterPhase(source);return source;
+ const source={schemaVersion:'1.0.0-draft.1',profile:'delivery-pilot-v1',rulesetVersion:'community-pilot-draft.1',campaignId:id,title:'Nova campanha',description:'',base:{templateId:'studio-base-v1'},phases:[]};if(v100)Object.assign(source,{profile:V100_PROFILE,schemaVersion:'2.0.0',rulesetVersion:'minerbot-v100',base:{templateId:baseTemplate}});starterPhase(source);return source;
 }
 // The inspector uses the same socket and finish rules before and after placement.
 export function configureCrate(node,cmd,profile,clearDelivery){
@@ -166,7 +166,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   if(!cmd||typeof cmd.type!=='string')return fail('Comando de edição inválido.');
   let affectedId=null;
   const maxSessions=chargerSessionLimit(source.profile);
-  const maxPhases=next.profile===V100_PROFILE?49:50,p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
+  const maxPhases=phaseLimit(next),p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>!VEGETATION_TYPES.includes(c.type)&&c.id!==ignore&&c.at.x===x&&c.at.y===y);
   const canPosition=(type,ignore)=>VEGETATION_TYPES.includes(type)?isPlantPosition(cmd.x,cmd.y):free(cmd.x,cmd.y,ignore);
   if(cmd.type==='metadata'){
@@ -480,6 +480,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
  return Object.freeze({
   get source(){return clone(source);},get revision(){return rev;},get contentVersion(){return 'studio-'+rev;},get canUndo(){return past.length>0;},get canRedo(){return future.length>0;},
   validate:()=>validate(source),execute,editComponents,
+  upgradeClassicDraft(input){
+   if(source.campaignId!=='classic-master-draft'||input.campaignId!==source.campaignId||!validDraft(input,validate))return fail('Não foi possível atualizar o rascunho da Clássica.');
+   return commit(clone(input));
+  },
   importRevision(input,nextRevision){
    if(!Number.isSafeInteger(nextRevision)||nextRevision<=rev||input?.campaignId!==source.campaignId)return fail('A resolução exige uma revisão nova da mesma campanha.');
    const result=validate(input);if(!result.ok)return {ok:false,message:'Corrija a campanha antes de resolver.',issues:result.issues};

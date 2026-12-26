@@ -1,3 +1,4 @@
+import {usesBaseZero} from './authoring.mjs';
 import {gameText} from './english.mjs';
 import {sceneLoader} from '../../scene-art.mjs';
 import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
@@ -77,6 +78,7 @@ function updateBattery() {
 }
 const training=authoredChallenge.training;
 const classic=authoredChallenge.options.classic;
+const zeroBased=Boolean(classic)||usesBaseZero(authoredChallenge.source);
 let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
 training?.prepare(state);
 document.title=authoredChallenge.source.title+' · Minerbot v100';
@@ -583,7 +585,7 @@ function move(dx,dy){
       openWorkshop(brokenTool);
       refresh(message);
     }
-    beginTransition(before, state, classic?current(state).name:message, destination);
+    beginTransition(before, state, zeroBased?current(state).name:message, destination);
     return;
   }
   if(energyTransfer?.kind==='station'&&(state.x!==x||state.y!==y)){
@@ -1196,19 +1198,19 @@ function drawEnvironment(time,rockAt){
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)){
     const back=returnPortal(state);
-    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+(classic?0:1):0),level.entryModule);
+    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+(zeroBased?0:1):0),level.entryModule);
   }
   if(level.portals){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
-      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':classic?portal.target:portal.target+1);
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':zeroBased?portal.target:portal.target+1);
     }
   }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
-    drawHatch(level.down,false,progress,classic?state.floor+1:undefined);
+    drawHatch(level.down,false,progress,zeroBased?state.floor+1:undefined);
   }
   if(level.shop){
-    if(state.mine===1&&state.floor===0&&!classic)drawReserveBerths();
+    if(state.mine===1&&state.floor===0&&!zeroBased)drawReserveBerths();
     drawWorkshop(level.shop);
   }
   if(level.collector&&!level.walls.some(w=>sameCell(w,level.collector))){
@@ -1523,7 +1525,7 @@ function drawHomePads(time){
     const target=homeTarget(state,point);
     const side=base?'west':point.module??(point.x===COLS-1?'west':'east');
     drawHomePortal(ctx,homeArt,homeStencil,boardX(point.x),boardY(point.y),tile,side,target!==null,time,landscape);
-    if(target>0)drawPortalLabel({...point,x:point.x-240/390},classic?target:target+1);
+    if(target>0)drawPortalLabel({...point,x:point.x-240/390},zeroBased?target:target+1);
   }
 }
 
@@ -1533,7 +1535,7 @@ const portalLabelArt = new Map();
 function drawPortalLabel(point,destination){
   // Each mine has its own numbering; never wrap a destination into three digits.
   const isExit=destination==='EXIT';
-  if(!isExit&&(!Number.isInteger(destination)||destination<(classic?0:1)||destination>99))return;
+  if(!isExit&&(!Number.isInteger(destination)||destination<(zeroBased?0:1)||destination>99))return;
   const label=isExit?destination:String(destination).padStart(2,'0');
   if(!portalLabelArt.has(label)){
     const surface=document.createElement('canvas');

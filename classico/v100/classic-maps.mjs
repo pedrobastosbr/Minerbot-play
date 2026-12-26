@@ -89,3 +89,55 @@ export function campaign(){
  });
  return {schemaVersion:'2.0.0',profile:'v100-authoring-v1',rulesetVersion:'minerbot-v100',campaignId:'classic-2',title:'Classic',description:'',base:{templateId:'official-base-v100'},phases};
 }
+
+export const stations={
+ 3:26,5:27,7:38,9:18,10:35,11:24,12:26,13:25,14:34,15:44,
+ 16:16,17:35,18:35,19:15,20:55,21:34,22:44,23:15,24:14,25:24,
+ 26:17,27:16,28:46,29:16,30:37,31:24,32:34,33:25,34:35,35:25,
+ 36:35,37:46,38:24,39:17,40:46,41:26,42:26,43:24
+};
+
+export const firstAccess={name:'First access',entry:{x:2,y:9},down:{x:3,y:1}};
+export function classicDraft(previous){
+ const original=campaign();
+ const source=structuredClone(previous??original);
+ if(source.base.templateId==='classic-base-00')return source;
+ source.base={templateId:'classic-base-00'};
+ const used=new Set([source.campaignId]);
+ for(const phase of source.phases){
+  used.add(phase.id);
+  for(const piece of phase.components){
+   used.add(piece.id);
+   used.add(piece.props.deliveryId??piece.props.cargo?.deliveryId);
+  }
+  for(const goal of phase.objectives)used.add(goal.id);
+ }
+ const freshId=prefix=>{
+  let id=prefix,n=1;
+  while(used.has(id))id=prefix+'-'+n++;
+  used.add(id);
+  return id;
+ };
+ for(const phase of source.phases){
+  const template=original.phases.find(p=>p.id===phase.id);
+  if(!template)continue;
+  const n=Number(phase.id.slice(5));
+  for(const wall of phase.components.filter(c=>c.type==='wall'&&c.props.material==='obsidian')){
+   if(template.components.some(c=>c.id===wall.id&&c.type==='wall'&&c.props.material==='obsidian'&&c.at.x===wall.at.x&&c.at.y===wall.at.y&&c.props.rotation===wall.props.rotation)){
+    wall.type='fragile';delete wall.props.material;
+   }
+  }
+  const charger=phase.components.find(c=>c.type==='charger');
+  if(stations[n]&&!charger&&!template.components.some(c=>c.type==='charger')){
+   const xy=stations[n],at={x:Math.floor(xy/10),y:xy%10};
+   if(!phase.components.some(c=>c.at.x===at.x&&c.at.y===at.y))phase.components.push({id:freshId(phase.id+'-station'),type:'charger',at,props:{sessions:n<10||n%5===0?2:1}});
+  }
+  if(n===44&&charger&&charger.props.sessions===2)charger.props.sessions=1;
+ }
+ const id=freshId('mine-1');
+ source.phases.unshift({id,name:firstAccess.name,grid:{columns:6,rows:11},objectives:[],components:[
+  {id:freshId('first-entry'),type:'entry',at:{...firstAccess.entry},props:{facing:'north'}},
+  {id:freshId('first-exit'),type:'exit',at:{...firstAccess.down},props:{objectiveIds:[],destination:{kind:'phase',phaseId:source.phases[0].id}}}
+ ]});
+ return source;
+}

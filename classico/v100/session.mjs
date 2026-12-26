@@ -22,7 +22,7 @@ export function validV100Command(command){
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
  if(Object.hasOwn(command,'pipeOff')&&(command.type!=='step'||command.pipeOff!==true))return false;
  const a=command.args,int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max,group=x=>['carry','slots'].includes(x);
- switch(command.type){case'supply':return int(a[0],0,65);case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,49);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'continueRun':case'restartFloor':return true;default:return false;}
+ switch(command.type){case'supply':return int(a[0],0,65);case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,50);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'continueRun':case'restartFloor':return true;default:return false;}
 }
 function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
 export const isV100Runtime=runtime=>contexts.has(runtime);
@@ -111,6 +111,12 @@ export function commandV100Session(runtime,command,callbacks={}){
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
   const level=world.current(s);
+  if(c.source.base.templateId==='classic-base-00'&&['mine-25','mine-34'].includes(s.phaseIds[s.floor])){
+   const to={x:s.x+command.args[0],y:s.y+command.args[1]},target=level.portals?.find(p=>world.sameCell(p,to))?.target;
+   const next=s.floors[target];
+   if(next&&!next.crates.some(cart=>cart.transferred)&&next.required.some(id=>!s.paid.includes(id)))
+    return {ok:true,issues:[],value:'Portal bloqueado.',tick:c.commands.length};
+  }
   // Old replays retain their original explicit travel commands.
   if(!callbacks.replay&&level.dock)command={...command,home:true};
   callbacks.home=command.home===true;
@@ -190,6 +196,7 @@ export function commandV100Session(runtime,command,callbacks={}){
   const x=before.floors[before.floor].exit.x,y=before.floors[before.floor].exit.y,credits=s.credits,equipment=clone(s.equipment);Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,before,{x,y,moves:before.moves+stepCost,credits,equipment,completed:true});
  }
  c.commands.push(clone({...command,...(busy.size?{busyCrates:[...busy]}:{})}));
+ if(c.source.base.templateId==='classic-base-00'&&s.floor===s.floors.length-1)s.completed=true;
  if(c.mode==='campaign'&&previousFloor!==s.floor)captureV100Arrival(s);
  if(c.eligible&&!s.over&&s.floor>previousFloor&&!c.checkpoints.has(s.floor)){
   c.checkpoints.set(s.floor,{floor:s.floor,commandCount:c.commands.length,battery:MAX_ENERGY-s.moves});

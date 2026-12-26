@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=fe72ef0a8c60';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=f0f2eb5b8760';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,

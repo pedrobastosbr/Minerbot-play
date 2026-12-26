@@ -2,31 +2,31 @@ import {storage as localStorage} from './../preview-storage.mjs';
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=fe72ef0a8c60';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=f0f2eb5b8760';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=fe72ef0a8c60';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=fe72ef0a8c60';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=f0f2eb5b8760';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=f0f2eb5b8760';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=fe72ef0a8c60';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=f0f2eb5b8760';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=fe72ef0a8c60';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=fe72ef0a8c60';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=fe72ef0a8c60';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=fe72ef0a8c60';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=f0f2eb5b8760';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=f0f2eb5b8760';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=f0f2eb5b8760';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=f0f2eb5b8760';
 import {defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=fe72ef0a8c60';
+import {createV100Embed} from './v100-embed.mjs?build=f0f2eb5b8760';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=fe72ef0a8c60';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=fe72ef0a8c60';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=fe72ef0a8c60';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=fe72ef0a8c60';
-import {createServicePreviewController} from './service-preview.mjs?build=fe72ef0a8c60';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=fe72ef0a8c60';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=fe72ef0a8c60';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=fe72ef0a8c60';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=fe72ef0a8c60';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=fe72ef0a8c60';
+import {verifyWithLocalService} from './service-client.mjs?build=f0f2eb5b8760';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=f0f2eb5b8760';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=f0f2eb5b8760';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=f0f2eb5b8760';
+import {createServicePreviewController} from './service-preview.mjs?build=f0f2eb5b8760';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=f0f2eb5b8760';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=f0f2eb5b8760';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=f0f2eb5b8760';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=f0f2eb5b8760';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=f0f2eb5b8760';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -77,6 +77,33 @@ let testPresentation=null,testPresentationRuntime=null,v100Test=null,v100BasePre
 
 function syncTestMotion(){if(!testSession)return;const state=testSession.state,busy=testPresentation?.busy??false,charge=chargeControl(state);$('test-wait').textContent=charge.label;$('test-wait').title=charge.hint;for(const button of document.querySelectorAll('[data-move],#test-left,#test-right,#test-wait'))button.disabled=busy||testSession.paused||state.completed;$('test-restart').disabled=busy||testSession.paused||state.completed;$('test-new').disabled=busy;}
 let phaseClipboard=null;
+const groupSelection=new Set();
+
+function selectionKind({type,props}){
+ switch(type){
+  case 'ore': return [type,props.ore,Boolean(props.rock)].join(':');
+  case 'tool': return type+':'+props.tool;
+  case 'wreck': return type+':'+props.model;
+  case 'crate': return [type,Boolean(props.radioactive),props.finish??0].join(':');
+  default: return type;
+ }
+}
+function toggleComponentSelection(p,node){
+ const ids=new Set(groupSelection);
+ if(selectedId)ids.add(selectedId);
+ const first=p.components.find(c=>ids.has(c.id));
+ if(first&&selectionKind(node)!==selectionKind(first)){
+  announce('Use Shift com peças do mesmo tipo e variante.',true);
+  return;
+ }
+ if(ids.has(node.id))ids.delete(node.id);
+ else ids.add(node.id);
+ groupSelection.clear();
+ selectedId=null;selectedCell=null;tool='select';pairFirst=null;
+ if(ids.size===1)selectedId=ids.values().next().value;
+ else for(const id of ids)groupSelection.add(id);
+ render();
+}
 const documents=new Map();let doc,phaseId,selectedId=null,selectedCell=null,tool='select',testSession=null,testConfig=null,proofGeneration=0,managerGeneration=0,managerCards=[],managerServiceAbort=null,managerServiceLoading=false,recordGeneration=0;
 function element(tag,attrs={},text){const node=document.createElement(tag);for(const [key,value]of Object.entries(attrs)){if(key==='class')node.className=value;else node.setAttribute(key,value);}if(text!==undefined)node.textContent=text;return node;}
 function button(text,fn,attrs={}){const b=element('button',attrs,text);b.onclick=fn;return b;}
@@ -177,11 +204,11 @@ function focusEditor(){const target=tool==='select'||tool==='move'?selectedCell?
 function selectDocument(next){
  if(isTrashed(next.source.campaignId)){announce('Restaure este desafio pela lixeira antes de abrir.',true);showCampaigns();return;}
  trashMode=false;rememberEditor();hideManager();
- if(next!==doc){pairFirst=null;doc=next;const context=editorContexts.get(doc);try{phaseId=context?.phaseId??readEditorView(localStorage,doc);}catch{phaseId=doc.source.phases[0].id;}if(phaseId!==BASE_SELECTION&&!doc.source.phases.some(p=>p.id===phaseId))phaseId=doc.source.phases[0].id;selectedId=context?.selectedId??null;selectedCell=context?.selectedCell??null;tool=context?.tool??'select';document.querySelector('.phase-panel').classList.toggle('expanded',context?.expanded??false);$('toggle-phases').setAttribute('aria-expanded',String(context?.expanded??false));clearTest();}
+ if(next!==doc){groupSelection.clear();pairFirst=null;doc=next;const context=editorContexts.get(doc);try{phaseId=context?.phaseId??readEditorView(localStorage,doc);}catch{phaseId=doc.source.phases[0].id;}if(phaseId!==BASE_SELECTION&&!doc.source.phases.some(p=>p.id===phaseId))phaseId=doc.source.phases[0].id;selectedId=context?.selectedId??null;selectedCell=context?.selectedCell??null;tool=context?.tool??'select';document.querySelector('.phase-panel').classList.toggle('expanded',context?.expanded??false);$('toggle-phases').setAttribute('aria-expanded',String(context?.expanded??false));clearTest();}
  render();persist();document.querySelector('.workspace').scrollTop=editorContexts.get(doc)?.scroll??0;focusEditor();
 }
 function edit(command){const result=doc.execute(command);applyEdit(result);return result;}
-function applyEdit(result){if(!result.ok){announce(result.message,true);render();return;}if(result.changed){documents.set(doc.source.campaignId,doc);clearTest();if(!doc.source.phases.some(p=>p.id===phaseId)&&phaseId!==BASE_SELECTION)phaseId=doc.source.phases.at(-1).id;persist(true);if(!$('manager-view').hidden)refreshManager();}render();}
+function applyEdit(result){if(!result.ok){announce(result.message,true);render();return;}if(result.changed){groupSelection.clear();documents.set(doc.source.campaignId,doc);clearTest();if(!doc.source.phases.some(p=>p.id===phaseId)&&phaseId!==BASE_SELECTION)phaseId=doc.source.phases.at(-1).id;persist(true);if(!$('manager-view').hidden)refreshManager();}render();}
 function phase(){return doc.source.phases.find(p=>p.id===phaseId);}
 const componentPreviews=new Map();
 const pipeImages=['pipe-straight-v1.png','pipe-elbow-v1.png'].map(name=>{
@@ -295,6 +322,7 @@ function render(){$('test-phase').disabled=phaseId===BASE_SELECTION;
  const context=originNavigation.get(doc);$('origin-return').hidden=!context;$('origin-return').title=context?'Retomar: '+context.label:'';
  const source=doc.source,p=phase(),vegetation=p?.environment?.theme==='vegetation';
  if(!vegetation&&(plantPlacement()||VEGETATION_TYPES.includes(browsingGroup()?.icon)))tool='select';
+ if(tool!=='select'||selectedId||!p)groupSelection.clear();
  if(p&&selectedId&&!p.components.some(c=>c.id===selectedId))selectedId=null;
  $('plant-snap-label').hidden=!vegetation||!(plantPlacement()||isPlant(p.components.find(c=>c.id===selectedId)));
  $('campaign-title').textContent=source.title;$('revision').textContent='revisão '+doc.revision;$('undo').disabled=!doc.canUndo;$('redo').disabled=!doc.canRedo;$('phase-count').textContent=source.phases.length+' / '+(isV100(source)?49:50);
@@ -337,7 +365,7 @@ function render(){$('test-phase').disabled=phaseId===BASE_SELECTION;
  }}document.querySelector('.library .panel-heading .muted').textContent=Array.from($('library').children).filter(b=>!b.hidden).length+' opções';$('migrate-v100').hidden=isV100(source);$('phase-add').disabled=source.phases.length>=(isV100(source)?49:50);
  drawEditor(validation);renderProperties();renderIssues(validation);updateWorkflowStatus();pruneComponentPreviews();
 }
-function selectPhase(id,{keepPanel=false}={}){pairFirst=null;phaseId=id;try{saveEditorView(localStorage,doc,id);}catch{}selectedId=null;selectedCell=null;tool='select';if(!keepPanel){document.querySelector('.phase-panel').classList.remove('expanded');$('toggle-phases').setAttribute('aria-expanded','false');}render();}
+function selectPhase(id,{keepPanel=false}={}){groupSelection.clear();pairFirst=null;phaseId=id;try{saveEditorView(localStorage,doc,id);}catch{}selectedId=null;selectedCell=null;tool='select';if(!keepPanel){document.querySelector('.phase-panel').classList.remove('expanded');$('toggle-phases').setAttribute('aria-expanded','false');}render();}
 let pairFirst=null;
 // Transient settings belong to the open document and phase, never to a save.
 const placementSettings=new WeakMap();
@@ -459,7 +487,7 @@ function drawEditor(validation){
   if(station){
    previewComponent(cell,'charger',{receiver:station.props.receiver,plate:true});
    cell.setAttribute('aria-label',coordinate+' · Receptor da estação'+(component?' · '+componentLabel(component):''));
-   if(!component&&tool==='select')cell.onclick=()=>cellClick(station.at.x,station.at.y,{detail:0});
+   if(!component&&tool==='select')cell.onclick=event=>cellClick(station.at.x,station.at.y,event);
   }
   if(tool==='internal'&&pairFirst?.x===x&&pairFirst.y===y){
    previewComponent(cell,'internal',{letter:freeLetter(p)});
@@ -473,7 +501,7 @@ function drawEditor(validation){
    putArt(cell,component.type,component.type==='crate'?component.props.cargo:undefined,{...props,mossy:vegetation,inactive:!vegetation});
   }else if(!p){for(const type of ['entry','exit','charger'])if(base[type]?.x===x&&base[type]?.y===y)putArt(cell,type);}
   if(!p&&isV100(doc.source)){const at=q=>q?.x===x&&q?.y===y,type=x===1&&y>=3&&y<=6?'dock':['charger','collector','shop','down'].find(k=>at(base[k]));if(type)cell.setAttribute('aria-label',coordinate+' · '+({down:'Portal 02',shop:'Oficina',dock:'Portal H · Base',charger:'Recarga',collector:'Coletor'}[type]));if(base.crates.some(at))cell.setAttribute('aria-label',coordinate+' · Carrinho de bronze');}
-  cell.classList.toggle('selected',component?.id===selectedId||(!selectedId&&selectedCell?.x===x&&selectedCell?.y===y));cell.classList.toggle('error',errorCells.has(x+','+y));cell.disabled=!p;if(component)cell.dataset.component=component.id;board.append(cell);
+  cell.classList.toggle('selected',component?.id===selectedId||groupSelection.has(component?.id)||(!selectedId&&selectedCell?.x===x&&selectedCell?.y===y));cell.setAttribute('aria-selected',String(cell.classList.contains('selected')));cell.classList.toggle('error',errorCells.has(x+','+y));cell.disabled=!p;if(component)cell.dataset.component=component.id;board.append(cell);
  }
  for(const plant of p?.components.filter(isPlant)??[]){
   const cell=button('',event=>cellClick(Math.floor(plant.at.x+.5),Math.floor(plant.at.y+.5),event,plant),{
@@ -481,7 +509,8 @@ function drawEditor(validation){
   });
   cell.style.left=(plant.at.x+.5)/6*100+'%';
   cell.style.top=(plant.at.y+.5)/11*100+'%';
-  cell.classList.toggle('selected',plant.id===selectedId);
+  cell.classList.toggle('selected',plant.id===selectedId||groupSelection.has(plant.id));
+  cell.setAttribute('aria-pressed',String(cell.classList.contains('selected')));
   const art=element('span',{class:'plant-art'+(plant.props.layer==='above'?' above':''),'aria-hidden':'true'});
   art.style.left=cell.style.left;
   art.style.top=cell.style.top;
@@ -493,7 +522,7 @@ function drawEditor(validation){
  for(const [axis,index] of [['column-labels',node?.at.x],['row-labels',node?.at.y]]){
   Array.from($(axis).children).forEach((label,i)=>label.classList.toggle('coordinate-active',i===index));
  }
- $('selection-label').textContent=node?componentLabel(node)+(isPlant(node)?'':' · '+String.fromCharCode(65+node.at.x)+(node.at.y+1)):selectedCell?'Célula '+String.fromCharCode(65+selectedCell.x)+(selectedCell.y+1):p?'Nenhum componente selecionado':'Base · somente leitura';
+ $('selection-label').textContent=groupSelection.size?groupSelection.size+' objetos selecionados':node?componentLabel(node)+(isPlant(node)?'':' · '+String.fromCharCode(65+node.at.x)+(node.at.y+1)):selectedCell?'Célula '+String.fromCharCode(65+selectedCell.x)+(selectedCell.y+1):p?'Nenhum componente selecionado':'Base · somente leitura';
  const svg=$('connection');svg.replaceChildren();const deliveryId=node?.type==='ore'?node.props.deliveryId:node?.props.cargo?.deliveryId;if(deliveryId){const objective=p.objectives.find(o=>o.deliveryIds.includes(deliveryId)),collector=(node.props.ore??node.props.cargo?.ore)==='radioactive'?(objective&&p.components.find(c=>c.props.receiver)):p.components.find(c=>c.id===objective?.collectorId);if(collector){const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',`M${(node.at.x+.5)*100} ${(node.at.y+.5)*100}H${(collector.at.x+.5)*100}V${(collector.at.y+.5)*100}`);path.setAttribute('fill','none');path.setAttribute('stroke','#f2be5c');path.setAttribute('stroke-width','3');path.setAttribute('stroke-dasharray','8 8');svg.append(path);}}
 }
 function plantPoint(clientX,clientY){
@@ -505,6 +534,11 @@ function plantPoint(clientX,clientY){
 function cellClick(x,y,event,plant){
  const p=phase();if(!p)return;
  const node=plant??p.components.find(c=>!isPlant(c)&&c.at.x===x&&c.at.y===y);
+ if(event.shiftKey){
+  if(node)toggleComponentSelection(p,node);
+  return;
+ }
+ groupSelection.clear();
  if(tool==='internal'&&!node){
   if(!freeLetter(p))return announce('Todos os quatro pares já estão em uso.',true);
   if(p.components.some(c=>{const r=receiverAt(c);return r&&r.x===x&&r.y===y;}))return announce('Escolha uma casa livre.',true);
@@ -875,6 +909,12 @@ function renderProperties(){
  const container=$('properties'),actions=$('component-actions');
  container.replaceChildren();actions.replaceChildren();actions.hidden=true;
  const p=phase(),choice=placementChoice(tool),group=placementGroup();
+ if(groupSelection.size){
+  $('inspector-kicker').textContent='SELEÇÃO MÚLTIPLA';
+  $('inspector-title').textContent=groupSelection.size+' objetos selecionados';
+  container.append(element('p',{class:'help-card'},'Use Shift + clique para adicionar ou retirar uma peça. Clique sem Shift para selecionar uma só.'));
+  return;
+ }
  const placing=p&&(choice||group);
  const node=placing?placementNode(p):p?.components.find(c=>c.id===selectedId);
  $('inspector-kicker').textContent=placing?'COLOCAR COMPONENTE':node?'COMPONENTE SELECIONADO':'PROPRIEDADES';
@@ -1054,7 +1094,7 @@ function renderIssues(validation){
   panel.append(button(scope+issueMessage(issue)+cell,()=>{panel.hidePopover();focusIssue(issue);}));
  }
 }
-function focusIssue(issue){
+function focusIssue(issue){groupSelection.clear();
  if(['/title','/description'].includes(issue.path)){$('campaign-settings').click();$(issue.path==='/title'?'metadata-title':'metadata-description').focus();announce(issueMessage(issue),true);return;}
  const p=issuePhase(issue);if(p)phaseId=p.id;
  const current=phase(),match=issue.path.match(/\/components\/(\d+)/);selectedId=issue.componentId??(match?current?.components[Number(match[1])]?.id:null);
@@ -1118,7 +1158,7 @@ function hideManager(){
  $('campaigns').removeAttribute('aria-current');
  if(location.hash==='#campaigns')history.replaceState(null,'',location.pathname+location.search);
 }
-function showCampaigns({initial=false}={}){
+function showCampaigns({initial=false}={}){groupSelection.clear();
  if(editorOpened){
   rememberEditor();
   $('manager-current-title').textContent=doc.source.title;
@@ -1643,7 +1683,7 @@ function navigateOriginDifference(path){
  const next=originComparisonDocument,presented=presentCampaignDifference(comparison.differences.rows.find(row=>row.path===path),comparison.localSource,comparison.originSource);originNavigation.remember(next,{path,label:presented.label});closeOriginComparison();openDifferenceEditor(next,target);
 }
 function openDifferenceEditor(next,target){
- hideManager();if(doc!==next){clearTest();doc=next;}phaseId=target.kind==='base'?BASE_SELECTION:target.phaseId??(doc.source.phases.some(p=>p.id===phaseId)?phaseId:doc.source.phases[0].id);selectedId=target.componentId??null;selectedCell=target.cell??null;tool='select';render();announce(target.message);
+ groupSelection.clear();hideManager();if(doc!==next){clearTest();doc=next;}phaseId=target.kind==='base'?BASE_SELECTION:target.phaseId??(doc.source.phases.some(p=>p.id===phaseId)?phaseId:doc.source.phases[0].id);selectedId=target.componentId??null;selectedCell=target.cell??null;tool='select';render();announce(target.message);
  if(target.kind==='campaign'){$('campaign-settings').click();if(target.field)$(target.field==='title'?'metadata-title':'metadata-description').focus();}
  else if(target.kind==='sequence'){document.querySelector('.phase-panel').classList.add('expanded');$('toggle-phases').setAttribute('aria-expanded','true');$('phase-list').querySelector('button')?.focus();}
  else if(target.kind==='phase')$('properties').querySelector('input')?.focus();
@@ -1904,7 +1944,7 @@ function dropCell(event){
 function dropPoint(cell){const c=cell?.dataset.cell;return c?{x:c.charCodeAt(0)-65,y:Number(c.slice(1))-1}:null;}
 function clearPieceDrag(){const d=pieceDrag;pieceDrag=null;if(!d)return;d.ghost?.remove();document.body.classList.remove('dragging-piece');dragBoard.querySelectorAll('.drop-target,.drop-denied,.drag-origin').forEach(c=>c.classList.remove('drop-target','drop-denied','drag-origin'));if(dragBoard.hasPointerCapture(d.pointerId))dragBoard.releasePointerCapture(d.pointerId);}
 dragBoard.addEventListener('pointerdown',event=>{
- const cell=event.target.closest('[data-component]'),p=phase();if(pieceDrag||event.button!==0||!event.isPrimary||tool==='move'||plantPlacement()||!p||!cell||!dragBoard.contains(cell))return;
+ const cell=event.target.closest('[data-component]'),p=phase();if(event.shiftKey||pieceDrag||event.button!==0||!event.isPrimary||tool==='move'||plantPlacement()||!p||!cell||!dragBoard.contains(cell))return;
  const node=p.components.find(c=>c.id===cell.dataset.component);if(!node)return;tool='select';
  pieceDrag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,cell,plant:isPlant(node),componentId:node.id,phaseId,document:doc,revision:doc.revision,started:false};
 });
@@ -1912,7 +1952,7 @@ window.addEventListener('pointermove',event=>{
  const d=pieceDrag;if(!d||event.pointerId!==d.pointerId)return;
  if(!d.started&&Math.hypot(event.clientX-d.startX,event.clientY-d.startY)<6)return;
  if(!d.started){
-  d.started=true;dragBoard.setPointerCapture(event.pointerId);selectedId=d.componentId;selectedCell=dropPoint(d.cell);
+  groupSelection.clear();d.started=true;dragBoard.setPointerCapture(event.pointerId);selectedId=d.componentId;selectedCell=dropPoint(d.cell);
   const box=d.cell.getBoundingClientRect();d.offsetX=d.startX-box.x;d.offsetY=d.startY-box.y;d.ghost=d.cell.cloneNode(true);d.ghost.className='drag-preview'+(d.cell.classList.contains('placed-tool')?' placed-tool':'');d.ghost.setAttribute('aria-hidden','true');d.ghost.removeAttribute('data-cell');d.ghost.removeAttribute('data-component');d.ghost.style.width=box.width+'px';d.ghost.style.height=box.height+'px';
   if(d.plant)d.ghost.append(d.cell.nextElementSibling.firstElementChild.cloneNode(true));
   const originals=d.cell.querySelectorAll('canvas');d.ghost.querySelectorAll('canvas').forEach((canvas,i)=>{canvas.width=originals[i].width;canvas.height=originals[i].height;canvas.getContext('2d').drawImage(originals[i],0,0);});document.body.append(d.ghost);d.cell.classList.add('drag-origin');document.body.classList.add('dragging-piece');

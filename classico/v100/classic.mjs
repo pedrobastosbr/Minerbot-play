@@ -165,28 +165,14 @@ export function classicRun(storage){
    if(s.floor!==destination){Object.assign(s,{x,y,docks});return false;}
    proof.push(floor?'H':slot);arrive(s);save(s);return true;
   },
-  mount(reset){
-   const style=document.createElement('style');
-   style.textContent=`
-    body>a[aria-label="Voltar às missões"],#technical-panel,#toggle-panel,.robot-status-strip{display:none!important}
-    .view-controls{display:none}
-   `;
-   document.head.append(style);
-   const nav=document.createElement('nav');
-   nav.id='expedition';
-   nav.innerHTML='<a href="./" aria-label="Voltar às missões">←</a><span role="status" hidden>Sem salvamento</span><button id="retry" aria-label="Reiniciar fase"></button><button id="return-to-base" hidden></button>';
-   nav.firstChild.href=document.body.dataset.home||'./';
-   nav.children[2].onclick=()=>reset(false);
-   nav.lastChild.onclick=()=>reset(true);
-   const homeButton=nav.lastChild;
-   nav.append(document.querySelector('#open-inventory-mobile'));
-   nav.setAttribute('aria-label','Controles da missão clássica');
-   document.body.append(nav);
+  mount(bar,items){
+   const status=document.createElement('span');
+   status.setAttribute('role','status');
+   status.textContent='Sem salvamento';
+   items.append(status);
    this.update=s=>{
-    const room=s.floors[s.floor];
-    nav.closest('.mission-actions-bar').hidden=s.completed||s.over;
-    nav.children[1].hidden=!failed;
-    homeButton.hidden=!s.floor||!room.dock;
+    bar.hidden=s.completed||s.over;
+    status.hidden=!failed;
    };
   }
  };

@@ -42,21 +42,19 @@ body main.mission-viewport[data-phone-bleed] > .mine-stage {
   width:100%!important;height:min(calc(100vw * 11 / 6),100%);
   justify-self:center;align-self:start;
 }
-.mission-actions-bar {max-width:calc(100% - 8px);padding:4px;gap:4px;border:1px solid #59624c;border-radius:28px;background:#171c1c}
-#floating-menu-toggle {flex:none;border-radius:50%;width:44px;height:44px;color:#ffda94;font:600 24px system-ui}
+.mission-actions-bar {max-width:calc(100% - 8px);padding:4px;gap:4px}
 .mission-menu-items {display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto}
 .mission-menu-items[hidden],.mission-actions-bar[hidden]{display:none}
-.mission-actions-bar #expedition {display:flex;align-items:center;gap:4px}
-.mission-actions-bar #expedition [hidden]{display:none}
-.mission-actions-bar #expedition a,.mission-actions-bar #expedition button {flex:none;width:auto;min-width:38px;min-height:38px;white-space:nowrap;font:600 14px system-ui;display:grid;place-items:center;color:#ffda94}
-
-.mission-actions-bar #open-inventory-mobile{display:grid}
-.studio-test-options{display:none}
-@media(pointer:coarse){.studio-test-options{display:block;width:auto;font-size:14px}}
-
-.mission-actions-bar .mission-menu-items :is(button,a) {
-  box-sizing:border-box;width:44px!important;height:44px;min-width:44px;
-  padding:0!important;flex:none;align-items:center;justify-content:center;text-align:center;
+.mission-actions-bar :is(button,a) {
+  display:grid;place-items:center;box-sizing:border-box;flex:none;width:44px;height:44px;
+  margin:0;padding:0;border:1px solid currentColor;border-radius:50%;background:transparent;
+  color:#ffda94;text-decoration:none;filter:drop-shadow(0 1px 2px #101413);
+}
+#floating-menu-toggle {font:600 24px system-ui}
+#floating-menu-toggle[aria-expanded=true] {color:#ff7168}
+@media(prefers-reduced-motion:no-preference){
+  .mission-menu-items:not([hidden]) > :is(button,a){animation:mission-open .15s ease-out}
+  @keyframes mission-open {from{opacity:0;transform:translateX(-4px)}}
 }
 
 main[data-phone-bleed] .mission-actions-bar {bottom:var(--menu-bottom);padding:0}

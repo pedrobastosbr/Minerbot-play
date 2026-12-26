@@ -14,7 +14,7 @@ import {updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuth
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,newGame,restartFloor,inspectFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
+import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,restartFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -838,7 +838,7 @@ function renderWorkshop(focusGroup,focusIndex){
  blueprint.restore();
 }
 function openRobotInventory(){
- if(!ready||interactionBusy()||phaseDialog.open||overDialog.open||workshop.open)return;
+ if(!ready||interactionBusy()||overDialog.open||workshop.open)return;
  openWorkshop(null,true);
 }
 const inventoryButton=document.querySelector('#open-inventory-mobile');
@@ -848,7 +848,7 @@ inventoryButton.addEventListener('pointerup',event=>{
  if(event.isPrimary&&event.pointerType==='touch')openRobotInventory();
 });
 function openWorkshop(brokenTool,inventoryOnly=false){
- if(phaseDialog.open||overDialog.open)return;
+ if(overDialog.open)return;
  if(!brokenTool&&(workshop.open||interactionBusy()||(!inventoryOnly&&!atWorkshop(state))))return;
  robotInventoryOpen=inventoryOnly&&!brokenTool;
  workshop.toggleAttribute('data-portable',robotInventoryOpen);
@@ -964,7 +964,7 @@ function controlWorkshop(input){
 }
 
 function activateTool(slot){
- if(!ready||interactionBusy()||workshop.open||phaseDialog.open||overDialog.open)return;
+ if(!ready||interactionBusy()||workshop.open||overDialog.open)return;
  const level=current(state);
  const wasDownOpen=downHatchOpen(state);
  const carts=level.crates.map(cart=>({cart,energy:cart.energy,empty:cart.empty,bonds:Object.values(cart.bonds??{}),origin:{...(crateVisuals.get(cart.id)??cart)}}));
@@ -998,85 +998,6 @@ function activateTool(slot){
 }
 
 const overDialog=document.querySelector('#restart-dialog');
-const phaseDialog=document.querySelector('#phase-dialog');
-const phaseButtons=document.querySelector('#phase-buttons');
-const campaignGuide=document.querySelector('#campaign-guide');
-
-function renderCampaignGuide(){
-  const {floors}=newGame();
-  const number=index=>String(index+1).padStart(2,'0');
-  const phases=matches=>floors.flatMap((level,index)=>matches(level,index)?[number(index)]:[]).join(', ');
-  const sections=[
-    ['Oficinas', floors.flatMap((level,index)=>level.shop?[
-      `${level.name} — coluna ${level.shop.x+1}, linha ${level.shop.y+1}${index===0?' (na Base)':' (próxima ao portal H)'}.`
-    ]:[])],
-    ['Ferramentas à venda nas oficinas', Object.entries({
-      bar:'Acopla e puxa caixas com encaixe quadrado.',
-      ball:'Acopla e puxa caixas com encaixe redondo.',
-      spike:'Acopla e puxa caixas com encaixe triangular.',
-      light:'Ilumina uma fase escura.',
-      magnet:'Acopla automaticamente a caixas e ferramentas. Não quebra. Cada passo com a carga custa 5 LEDs da bateria. Gire para soltar.',
-      drill:'Avance contra uma rocha frágil com a broca apontada para ela.',
-    }).map(([type,description])=>`${TOOLS[type].name} · ${TOOLS[type].price} CR. ${description}`)],
-    ['Mudanças de regra e de desafio', [
-      `Fases ${phases(level=>level.wreck)} — recupere LEDs da bateria ao passar ao lado de um destroço.`,
-      `Fases ${phases(level=>!level.charger)} — sem estação de recarga.`,
-      'As luzes de cada estação indicam as recargas disponíveis nesta fase.',
-      `Fases ${phases(level=>level.looseOre?.length)} — passe uma caixa vazia sobre o minério solto antes de entregar a carga.`,
-      `Fases ${DOCK_FLOORS.filter(Boolean).map(number).join(', ')} — entre no H para voltar à Base. Os quatro retornos guardam os últimos destinos. A viagem custa até 10 LEDs.`,
-      `Fases ${phases(level=>level.requiresMagneticDelivery)} — junte as faces com LEDs vermelhos. Os dois LEDs ficam verdes quando as caixas se unem para a entrega. Use o encaixe quadrado para mover o par.`,
-      'Use o encaixe quadrado para puxar uma caixa presa na borda.',
-      `Fases ${phases(level=>level.dark)} — iluminação reduzida. Uma lanterna instalada pode iluminar a fase.`,
-      `Fases ${phases(level=>level.hazards.length)} — entrar em pisos eletrificados custa pelo menos 2 LEDs.`,
-      `Fases ${phases(level=>level.required.length>1)} — duas entregas por fase.`,
-      `Fases ${phases(level=>level.fragile?.length)} — rochas frágeis removíveis com o perfurador.`,
-      `Fase ${phases(level=>level.exit)} — o portal EXIT conclui o desafio.`,
-    ]],
-  ];
-  const content=document.querySelector('#campaign-guide-content');
-  for(const [title,entries] of sections){
-    const heading=document.createElement('h3');heading.textContent=title;
-    const list=document.createElement('ul');
-    for(const entry of entries.filter(text=>!text.startsWith('Fases  —'))){
-      const item=document.createElement('li');item.textContent=entry;list.append(item);
-    }
-    content.append(heading,list);
-  }
-}
-renderCampaignGuide();
-
-function openPhaseDialog(showGuide){
-  if(interactionBusy()&&!state.over)return;
-  overDialog.close();
-  const floors=state.mine===1?state.floors:newGame().floors;
-  const fragment=document.createDocumentFragment();
-  for(const [index,level]of floors.entries()){
-    const button=document.createElement('button');button.type='button';button.dataset.phase=index;
-    button.setAttribute('aria-label',`Fase ${level.name.replace(' · ',' — ')}`);
-    if(state.mine===1&&state.floor===index)button.setAttribute('aria-current','true');
-    const number=document.createElement('strong');number.textContent=String(index+1).padStart(2,'0');
-    const name=document.createElement('span');name.textContent=level.name.replace(/^\d+\s*·\s*/,'');
-    button.append(number,name);fragment.append(button);
-  }
-  campaignGuide.open=showGuide;
-  phaseButtons.replaceChildren(fragment);phaseDialog.showModal();playSound('uiOpen');
-  const focusTarget=showGuide?campaignGuide.querySelector('summary'):phaseButtons.querySelector('[aria-current="true"]');
-  focusTarget?.focus({preventScroll:true});
-  phaseDialog.scrollTop=0;
-}
-document.querySelector('#open-phases').addEventListener('click',()=>openPhaseDialog(false));
-document.querySelector('#open-progression').addEventListener('click',()=>openPhaseDialog(true));
-document.querySelector('#close-phases').addEventListener('click',()=>{phaseDialog.close();playSound('uiBack');});
-phaseButtons.addEventListener('click',event=>{
-  const button=event.target.closest('button[data-phase]');if(!button)return;
-  let brokenTool;
-  const message=inspectFloor(state,Number(button.dataset.phase),{onToolBreak:tool=>{brokenTool=tool;}});
-  if(!state.inspection){document.querySelector('#phase-note').textContent=message;return;}
-  transition=null;gameOverStarted=null;gameOverOverlay.hidden=true;
-  Object.assign(tracks,makeDrive());syncVisuals();invalidateFloor();refresh(message);
-  phaseDialog.close();canvas.focus({preventScroll:true});playSound('liftReady');
-  if(brokenTool)openWorkshop(brokenTool);
-});
 const gameOverOverlay=document.querySelector('#game-over');
 const completionRestart=document.querySelector('#completion-restart');
 const completionMenu=document.querySelector('#completion-menu');
@@ -1100,13 +1021,12 @@ function resetCurrentPhase(){
   let brokenTool;
   const message=restartFloor(state,{onToolBreak:tool=>{brokenTool=tool;}});
   gameOverStarted=null;gameOverOverlay.hidden=true;
-  phaseDialog.close();overDialog.close();
+  overDialog.close();
   Object.assign(tracks,makeDrive());
   syncVisuals();hatchOpenedAt=-Infinity;invalidateFloor();refresh(message);
   canvas.focus({preventScroll:true});playSound('liftReady');
   if(brokenTool)openWorkshop(brokenTool);
 }
-document.querySelector('#reset-phase').addEventListener('click',resetCurrentPhase);
 overDialog.addEventListener('cancel',e=>e.preventDefault());
 function showChallengeCompletion(){
   if(!gameOverOverlay.hidden&&gameOverOverlay.dataset.result==='completed')return;
@@ -1156,7 +1076,7 @@ function resetClassic(home,slot){
   }
   if(!state.over)return resetCurrentPhase();
   state=restartAuthoringOperation();
-  overDialog.close();phaseDialog.close();Object.assign(tracks,makeDrive());
+  overDialog.close();Object.assign(tracks,makeDrive());
   syncVisuals();invalidateFloor();refresh();canvas.focus({preventScroll:true});playSound('liftReady');
 }
 function restart(){
@@ -2499,44 +2419,6 @@ soundButton.addEventListener('click', () => {
 });
 updateSoundButton();
 
-const panel = document.querySelector('#technical-panel');
-const panelButton = document.querySelector('#toggle-panel');
-const techPinDialog=document.querySelector('#technical-pin-dialog');
-const techPinForm=document.querySelector('#technical-pin-form');
-const techPinInput=document.querySelector('#technical-pin');
-const techPinError=document.querySelector('#technical-pin-error');
-
-function setPanelOpen(open) {
-  panel.hidden = !open;
-  panelButton.setAttribute('aria-expanded', String(open));
-}
-panelButton.addEventListener('click',()=>{
-  if(!panel.hidden){setPanelOpen(false);return;}
-  if(orientationBlocked||techPinDialog.open||workshop.open||phaseDialog.open||overDialog.open)return;
-  techPinInput.value='';
-  techPinError.textContent='';
-  techPinDialog.showModal();
-  techPinInput.focus();
-});
-techPinForm.addEventListener('submit',event=>{
-  event.preventDefault();
-  // This intentionally is a local UI gate, not server-side authentication.
-  if(techPinInput.value!=='4321'){
-    techPinError.textContent='Senha incorreta.';
-    techPinInput.select();
-    return;
-  }
-  techPinInput.value='';
-  techPinDialog.close();
-  setPanelOpen(true);
-});
-document.querySelector('#technical-pin-cancel').addEventListener('click',()=>techPinDialog.close());
-techPinDialog.addEventListener('close',()=>{techPinInput.value='';techPinError.textContent='';if(panel.hidden)panelButton.focus({preventScroll:true});});
-document.addEventListener('pointerdown', event => {
-  if (!panel.hidden && !panel.contains(event.target) && !panelButton.contains(event.target)) {
-    setPanelOpen(false);
-  }
-});
 const gamepadInput=new GamepadInput();
 const gamepadStatus=document.querySelector('#gamepad-status');
 let gamepadStatusKey='';
@@ -2567,7 +2449,7 @@ function updateGamepad(time){
   }
   gamepadConnected=true;
   setGamepadStatus('connected','🎮 CONTROLE ATIVO','Direcional / analógico: mover · L2 / R2: girar à esquerda / direita · X: confirmar · ○: voltar · □: oficina / ferramenta · L1, △, R1: ferramentas · Share/Create: inventário · Options: reiniciar');
-  const context=orientationBlocked||techPinDialog.open||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':phaseDialog.open?'phases':overDialog.open?'restart':(state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
+  const context=orientationBlocked||document.hidden||!document.hasFocus()?'inactive':workshop.open?'workshop':overDialog.open?'restart':(state.completed&&(!gameOverOverlay.hidden||training?.finished()))?'completed':state.over?'over':interactionBusy()||!ready?'busy':'play';
   const input=gamepadInput.sample(pad,time,context,0);
   if(context==='inactive'||context==='busy')return;
   if(context==='completed'){
@@ -2583,15 +2465,15 @@ function updateGamepad(time){
     return;
   }
   if(context==='workshop'){if(input.inventory&&robotInventoryOpen)workshop.close();else controlWorkshop(input);return;}
-  if(context==='restart'||context==='phases'){
-    const modal=context==='phases'?phaseDialog:overDialog;
+  if(context==='restart'){
+    const modal=overDialog;
     if(input.cancel){
       if(context==='restart'&&state.completed)return;
       playSound('uiBack');modal.close();canvas.focus({preventScroll:true});return;
     }
     const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)')).filter(button=>!button.hidden);
     if(input.move&&buttons.length){
-      const index=buttons.indexOf(document.activeElement),delta=input.move[0]||input.move[1]*(context==='phases'?5:1);
+      const index=buttons.indexOf(document.activeElement),delta=input.move[0]||input.move[1];
       buttons[index<0?(delta>0?0:buttons.length-1):(index+delta+buttons.length)%buttons.length].focus({preventScroll:true});
       playSound('uiMove');
     }
@@ -2611,19 +2493,12 @@ function updateGamepad(time){
 }
 window.addEventListener('keydown', event => {
   if(orientationBlocked){event.preventDefault();return;}
-  if(techPinDialog.open)return;
   if(event.code==='KeyI'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
     event.preventDefault();
     if(!event.repeat){if(workshop.open&&robotInventoryOpen)workshop.close();else openRobotInventory();}
     return;
   }
-  if(interactionBusy()||overDialog.open||phaseDialog.open||workshop.open)return;
-  if(event.key==='Escape'&&!panel.hidden){
-    setPanelOpen(false);
-    panelButton.focus({preventScroll:true});
-    return;
-  }
-  if(panel.contains(event.target))return;
+  if(interactionBusy()||overDialog.open||workshop.open)return;
   const turnLeft=event.code==='KeyA'||(event.shiftKey&&event.key==='ArrowLeft');
   const turnRight=event.code==='KeyD'||(event.shiftKey&&event.key==='ArrowRight');
   if(turnLeft||turnRight){
@@ -2693,7 +2568,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSoun
 window.addEventListener('pagehide',()=>{stopRenderLoop();releaseSound();});
 window.addEventListener('pageshow',startRenderLoop);
 window.addEventListener('gamepadconnected',()=>renderClock.invalidate());
-classic?.mount(resetClassic);
 training?.mount(challenge=>{
   Object.assign(authoredChallenge,challenge);
   state=initializeV100Game(challenge.source,challenge.options);
@@ -2727,31 +2601,39 @@ if(!authoredChallenge.options.preview){
     if(event.key==='Escape'&&!items.hidden){setMenu(false);toggle.focus();}
   };
   mainView.append(bar);
-  const selectors=classic?['#expedition']:training?['#lesson-nav','.view-controls']:['#community-home','.view-controls'];
-  if(studioTest){
-    const editorMenu=document.createElement('button');
-    editorMenu.className='studio-test-options';
-    editorMenu.onclick=()=>parent.postMessage({kind:'minerbot-v100-test-menu',nonce:authoredChallenge.options.nonce},location.origin);
-    items.append(editorMenu);
+  const back=studioTest?document.createElement('button'):
+    document.querySelector('#lesson-nav a')??document.querySelector('#community-home');
+  if(studioTest)back.onclick=()=>{
+    saveAuthoringProgress(true);
+    parent.postMessage({kind:'minerbot-v100-test-back',nonce:authoredChallenge.options.nonce},location.origin);
+  };
+  else if(back){
+    back.removeAttribute('style');
+    if(document.body.dataset.home)back.href=document.body.dataset.home;
   }
-  for(const selector of selectors){
-    const control=document.querySelector(selector);
-    if(control)items.append(control);
-  }
-  // Keep each action's original handler and state when presenting it in the shared bar.
+  const retry=document.createElement('button');
+  retry.id='retry';
+  retry.onclick=()=>{
+    setMenu(false);
+    if(training)training.retry();
+    else if(classic)resetClassic(false);
+    else resetCurrentPhase();
+  };
   const actions=[
-    ['#expedition a,#community-home,#lesson-nav a','Voltar às missões','M19 12H5m7-7-7 7 7 7'],
-    ['#retry','Reiniciar fase','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
-    ['#return-to-base','Voltar à Base 00','m3 10 9-7 9 7M5 9v12h14V9M10 21v-7h4v7'],
-    ['.studio-test-options','Opções de teste','M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6'],
+    [back,studioTest?'Voltar ao Studio':'Voltar às missões','M19 12H5m7-7-7 7 7 7'],
+    [retry,'Reiniciar fase','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
   ];
-  for(const [selector,label,path] of actions){
-    const action=items.querySelector(selector);
+  for(const [action,label,path] of actions){
     if(!action)continue;
+    items.append(action);
     action.setAttribute('aria-label',label);
     action.title=label;
     action.innerHTML='<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   }
+  items.append(document.querySelector('#open-inventory-mobile'));
+  document.querySelector('.view-controls').remove();
+  document.querySelector('#lesson-nav')?.remove();
+  classic?.mount(bar,items);
 }
 resize();refresh(state.completed?'Desafio concluído!':undefined);startRenderLoop();
 

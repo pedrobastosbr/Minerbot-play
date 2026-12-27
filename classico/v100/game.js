@@ -2612,11 +2612,10 @@ if(!authoredChallenge.options.preview){
   const bar=document.createElement('nav');
   bar.className='mission-actions-bar';
   bar.setAttribute('aria-label','Game actions');
-  bar.innerHTML='<button type="button" id="floating-menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mission-menu-items">+</button><div class="mission-menu-items" id="mission-menu-items" hidden></div>';
+  bar.innerHTML='<button type="button" id="floating-menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mission-menu-items"></button><div class="mission-menu-items" id="mission-menu-items" hidden></div>';
   const toggle=bar.firstElementChild,items=bar.lastElementChild;
   const setMenu=open=>{
     items.hidden=!open;
-    toggle.textContent=open?'×':'+';
     toggle.setAttribute('aria-expanded',String(open));
     toggle.setAttribute('aria-label',open?'Close menu':'Open menu');
   };

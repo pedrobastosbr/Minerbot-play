@@ -1,31 +1,31 @@
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=b099fc5fdc26';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=6f3bc056b464';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=b099fc5fdc26';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=b099fc5fdc26';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=6f3bc056b464';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=6f3bc056b464';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=b099fc5fdc26';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=6f3bc056b464';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=b099fc5fdc26';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=b099fc5fdc26';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=b099fc5fdc26';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=b099fc5fdc26';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=6f3bc056b464';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=6f3bc056b464';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=6f3bc056b464';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=6f3bc056b464';
 import {baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=b099fc5fdc26';
+import {createV100Embed} from './v100-embed.mjs?build=6f3bc056b464';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=b099fc5fdc26';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=b099fc5fdc26';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=b099fc5fdc26';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=b099fc5fdc26';
-import {createServicePreviewController} from './service-preview.mjs?build=b099fc5fdc26';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=b099fc5fdc26';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=b099fc5fdc26';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=b099fc5fdc26';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=b099fc5fdc26';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=b099fc5fdc26';
+import {verifyWithLocalService} from './service-client.mjs?build=6f3bc056b464';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=6f3bc056b464';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=6f3bc056b464';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=6f3bc056b464';
+import {createServicePreviewController} from './service-preview.mjs?build=6f3bc056b464';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=6f3bc056b464';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=6f3bc056b464';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=6f3bc056b464';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=6f3bc056b464';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=6f3bc056b464';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -935,24 +935,24 @@ function collectorPanel(container,p,node){
   },{class:'primary apply-collector'}));
  }
 }
-let selectedOffer='bar';
 function shopPanel(container,shop,componentId){
- const type=selectedOffer,offer=workshopOffer(shop,type);
- const change=(key,value)=>edit({type:'shop-offer',phaseId,componentId,tool:type,key,value});
- field(container,'Item da oficina',select(type,V100_TOOLS.map(t=>[t,toolPaletteLabels[t]]),value=>{
-  selectedOffer=value;renderProperties();
- }));
- const mode=offer.stock===null?'unlimited':offer.stock===0?'off':'limited';
- field(container,'Venda',select(mode,[['off','Fora de venda'],['limited','Estoque limitado'],['unlimited','Estoque ilimitado']],value=>{
-  change('stock',value==='off'?0:value==='unlimited'?null:1);
- }));
- function amount(label,key){
-  const control=input(offer[key],()=>{if(control.reportValidity())change(key,control.valueAsNumber);},{type:'number',min:'0',max:'99999',step:'1',required:'',inputmode:'numeric'});
-  field(container,label,control);
+ container.append(element('p',{class:'help-card'},'Na quantidade, use 0 para tirar o item de venda ou deixe em branco para estoque ilimitado.'));
+ for(const type of V100_TOOLS){
+  const offer=workshopOffer(shop,type);
+  const row=element('fieldset',{class:'shop-offer'});
+  row.append(element('legend',{},toolPaletteLabels[type]));
+  function amount(label,key){
+   const stock=key==='stock';
+   const control=input(offer[key]??'',()=>{
+    if(control.reportValidity())edit({type:'shop-offer',phaseId,componentId,tool:type,key,value:control.value===''?null:control.valueAsNumber});
+   },{type:'number',min:'0',max:'99999',step:'1',inputmode:'numeric',...(stock?{placeholder:'Ilimitado'}:{required:''})});
+   field(row,label,control);
+  }
+  amount('Quantidade','stock');
+  amount('Venda (CR)','price');
+  if(type!=='magnet')amount('Reparo completo (CR)','repairCost');
+  container.append(row);
  }
- if(mode==='limited')amount('Quantidade disponível','stock');
- if(mode!=='off')amount('Preço de venda (CR)','price');
- if(type!=='magnet')amount('Reparo completo (CR)','repairCost');
 }
 function renderProperties(){
  const container=$('properties'),actions=$('component-actions');

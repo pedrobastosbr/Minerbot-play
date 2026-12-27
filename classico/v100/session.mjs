@@ -26,12 +26,13 @@ export function validV100Command(command){
 }
 function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
 export const isV100Runtime=runtime=>contexts.has(runtime);
-export function createV100Session(source,{contentVersion='draft-1',mode='campaign',classic}={}){
+export function createV100Session(source,{contentVersion='draft-1',mode='campaign',classic,isolatedPortal}={}){
  if(typeof contentVersion!=='string'||!contentVersion.length||contentVersion.length>128||!['campaign','phase-sequence'].includes(mode))return fail('REVISION_INVALID','Revisão ou modo inválido.');
+ if(isolatedPortal!==undefined&&(mode!=='phase-sequence'||source?.phases?.length!==1||!Number.isInteger(isolatedPortal)||isolatedPortal<1||isolatedPortal>51))return fail('REVISION_INVALID','Destino de teste inválido.');
  const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;
  // Only the standalone Classic entry supplies the two extra rooms.
  classic?.prepare(compiled.state);
- const c={source:clone(source),contentVersion,mode,classic,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
+ const c={source:clone(source),contentVersion,mode,isolatedPortal,classic,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
  // The isolated mode uses the same machines; its completion cannot be shared.
  if(mode==='phase-sequence'){c.state.floor=1;Object.assign(c.state,c.state.floors[1].entry);c.state.unlocked=1;}
  if(mode==='campaign')captureV100Arrival(c.state);
@@ -160,6 +161,7 @@ export function commandV100Session(runtime,command,callbacks={}){
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
  // Both drill commands remove the fragile wall in the native engine. Only
  // authored mineral walls leave a deposit, including during command replay.
+ callbacks.walkClosedExit=c.isolatedPortal!==undefined&&s.floor===1&&!world.mineExitOpen(s);
  const level=world.current(s),originX=s.x,originY=s.y,actions=level.actions??0;
  const rocks=(command.type==='step'||command.type==='useTool')?level.fragile:null;
  const previousFloor=s.floor,value=method(s,...args);
@@ -205,9 +207,10 @@ export function commandV100Session(runtime,command,callbacks={}){
  return {ok:true,issues:[],message:typeof value==='string'?value:command.type==='charge'?`Recarga: ${value} LED(s).`:'',value,tick:c.commands.length};
 }
 export function pauseV100Session(runtime,paused){if(typeof paused!=='boolean')return fail('PAUSE_INVALID','Pausa inválida.');context(runtime).paused=paused;return {ok:true,issues:[]};}
-export function serializeV100Session(runtime){const c=context(runtime),text=JSON.stringify({kind:'minerbot-v100-session',version:1,source:c.source,contentVersion:c.contentVersion,mode:c.mode,paused:c.paused,commands:c.commands});return new TextEncoder().encode(text).length<=4*1024*1024?{ok:true,issues:[],text}:fail('SAVE_TOO_LARGE','Partida excede o limite.');}
+export function serializeV100Session(runtime){const c=context(runtime),text=JSON.stringify({kind:'minerbot-v100-session',version:1,source:c.source,contentVersion:c.contentVersion,mode:c.mode,isolatedPortal:c.isolatedPortal,paused:c.paused,commands:c.commands});return new TextEncoder().encode(text).length<=4*1024*1024?{ok:true,issues:[],text}:fail('SAVE_TOO_LARGE','Partida excede o limite.');}
 export function restoreV100Session(text,expected={}){
- try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||d.version!==1||Object.keys(d).sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
+ try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||d.version!==1||Object.keys(d).filter(k=>k!=='isolatedPortal').sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
+ if(expected.isolatedPortal!==undefined&&expected.isolatedPortal!==d.isolatedPortal)return fail('SAVE_CONTENT_MISMATCH','Teste de outra saída.');
  if(expected.source&&canonical(expected.source)!==canonical(d.source)||expected.contentVersion&&expected.contentVersion!==d.contentVersion||expected.mode&&expected.mode!==d.mode)return fail('SAVE_CONTENT_MISMATCH','Partida de outro conteúdo preservada.');
  const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}
  // A completed replay must keep the historical final state used to verify its proof.

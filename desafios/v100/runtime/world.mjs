@@ -489,7 +489,7 @@ function disconnectCrate(level,cart){
 }
 
 export const LOADED_CRATE_ORE_BLOCK='Minério no caminho: somente uma caixa vazia pode coletá-lo.';
-function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo){
+function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo,walkClosedExit){
  const level=current(s);
  for(const cart of cargo){
   const busy=crateBusy?.(cart);
@@ -498,7 +498,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo
   if(target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
     ||level.walls.some(point=>sameCell(point,target))||wreckAt(level,target)
     ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))||level.tools?.some(t=>sameCell(t,target))
-    ||[level.exit,level.shop].some(point=>sameCell(point,target))){
+    ||sameCell(level.shop,target)||(!walkClosedExit&&sameCell(level.exit,target))){
    return 'Sem espaço para o carrinho.';
   }
   // A revealed, powered pad can lift a loaded cart above the remaining debris.
@@ -837,7 +837,7 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false}={}){
+export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false,walkClosedExit=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
@@ -882,7 +882,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  }
  const entrance=workshopEntrance(s);
  if(sameCell(point,level.shop)&&!sameCell(s,entrance))return 'Entre na oficina pelo lado da seta.';
- const atExit=sameCell(level.exit,point)&&!level.walls.some(w=>sameCell(w,point));
+ const atExit=!walkClosedExit&&sameCell(level.exit,point)&&!level.walls.some(w=>sameCell(w,point));
  if(atExit&&!mineExitOpen(s))return 'Porta fechada.';
  const route=routeAt(s,point);
  const hit=level.crates.find(c=>sameCell(c,point));
@@ -929,7 +929,7 @@ export function step(s,dx,dy,{legacyMagnet=false,onStepCost,crateBusy,onToolBrea
  }
  let shipment=null;
  if(moving){
-  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre,legacyCargo);
+  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre,legacyCargo,walkClosedExit);
   if(failure){
    // An ore-blocked attempt is not recorded in the replay, so undo any automatic attachment.
    if(failure===LOADED_CRATE_ORE_BLOCK&&typeof undoMagnet==='function')undoMagnet();

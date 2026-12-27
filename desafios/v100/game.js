@@ -1205,7 +1205,7 @@ function drawEnvironment(time,rockAt){
   if(level.portals){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
-      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?'EXIT':zeroBased?portal.target:portal.target+1);
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?(authoredChallenge.options.isolatedPortal??'EXIT'):zeroBased?portal.target:portal.target+1);
     }
   }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
@@ -1233,7 +1233,7 @@ function drawEnvironment(time,rockAt){
   }
   if(level.charger&&!level.receiver)drawChargingPlatform(level.charger,level.charges);
   for(const pad of level.extraChargers??[])if(!pad.receiver)drawChargingPlatform(pad,pad.charges);
-  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,training?.destination??'EXIT');
+  if (!level.portals&&level.exit) drawHatch(level.exit,false,mineExitOpen(state)?1:0,training?.destination??authoredChallenge.options.isolatedPortal??'EXIT');
   const hasPipeArt=level.pipes && pipeStraight.naturalWidth && pipeElbow.naturalWidth;
   for (const p of level.hazards) if(!p.pipe || !hasPipeArt)drawHazard(p, time);
   for(const p of level.walls){

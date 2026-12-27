@@ -1,31 +1,31 @@
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=6f3bc056b464';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=8847e990f8c5';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=6f3bc056b464';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=6f3bc056b464';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=8847e990f8c5';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=8847e990f8c5';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=6f3bc056b464';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=8847e990f8c5';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=6f3bc056b464';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=6f3bc056b464';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=6f3bc056b464';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=6f3bc056b464';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=8847e990f8c5';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=8847e990f8c5';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=8847e990f8c5';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=8847e990f8c5';
 import {baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=6f3bc056b464';
+import {createV100Embed} from './v100-embed.mjs?build=8847e990f8c5';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=6f3bc056b464';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=6f3bc056b464';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=6f3bc056b464';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=6f3bc056b464';
-import {createServicePreviewController} from './service-preview.mjs?build=6f3bc056b464';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=6f3bc056b464';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=6f3bc056b464';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=6f3bc056b464';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=6f3bc056b464';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=6f3bc056b464';
+import {verifyWithLocalService} from './service-client.mjs?build=8847e990f8c5';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=8847e990f8c5';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=8847e990f8c5';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=8847e990f8c5';
+import {createServicePreviewController} from './service-preview.mjs?build=8847e990f8c5';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=8847e990f8c5';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=8847e990f8c5';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=8847e990f8c5';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=8847e990f8c5';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=8847e990f8c5';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -1457,7 +1457,15 @@ async function showSavedRecord(document){const token=++recordGeneration;$('recor
 // Test snapshots belong to this authoring revision. A change discards the live
 // test/candidate; progress saved for old revisions stays in its own namespace.
 function testSource(mode){const source=doc.source;if(mode==='campaign')return source;const p=phase()??source.phases[0];if(isV100(source)&&p.components.some(c=>c.type==='exit'&&c.props.fixed))return source;source.phases=[p];if(source.base.templateId===classicBaseId)source.base.templateId=openBaseId;for(const c of p.components.filter(c=>c.type==='exit'))c.props.destination={kind:'complete'};return source;}
-function startTest(){const mode=$('test-mode').value;const source=testSource(mode),contentVersion=doc.contentVersion+(mode==='phase'?'-'+phaseId:'');const options={mode:mode==='campaign'?'campaign':'phase-sequence',contentVersion};const result=createCommunitySession(source,options);if(!result.ok){announce(result.issues[0].message,true);render();return false;}testSession=result.runtime;testConfig={source,options,selectedPhase:phaseId,revision:doc.revision};proofGeneration++;$('test-proof').value='';$('test-proof-status').textContent='Concluir desde a base permite gerar um registro local. Publicação bloqueada.';$('test-save').textContent='Seu progresso será salvo automaticamente.';renderTest('Jogue seu desafio. Use as setas; A e D giram o robô.');return true;}
+function isolatedPortalNumber(source){
+ if(!isV100(source)||source.phases.length!==1)return;
+ const campaign=doc.source,index=campaign.phases.findIndex(p=>p.id===source.phases[0].id);
+ const exit=campaign.phases[index]?.components.find(c=>c.type==='exit');
+ if(!exit||exit.props.fixed)return;
+ if(index+1<campaign.phases.length||campaign.base.templateId===classicBaseId)return index+1+phaseOffset(campaign);
+}
+function startTest(){const mode=$('test-mode').value;const source=testSource(mode),contentVersion=doc.contentVersion+(mode==='phase'?'-'+phaseId:'');const options={mode:mode==='campaign'?'campaign':'phase-sequence',contentVersion};if(mode==='phase')options.isolatedPortal=isolatedPortalNumber(source);
+ const result=createCommunitySession(source,options);if(!result.ok){announce(result.issues[0].message,true);render();return false;}testSession=result.runtime;testConfig={source,options,selectedPhase:phaseId,revision:doc.revision};proofGeneration++;$('test-proof').value='';$('test-proof-status').textContent='Concluir desde a base permite gerar um registro local. Publicação bloqueada.';$('test-save').textContent='Seu progresso será salvo automaticamente.';renderTest('Jogue seu desafio. Use as setas; A e D giram o robô.');return true;}
 function openTest(){
  $('test-mode').querySelector('[value=phase]').disabled=phaseId===BASE_SELECTION;if(phaseId===BASE_SELECTION)$('test-mode').value='campaign';const mode=$('test-mode').value,isolatedId=(phase()??doc.source.phases[0]).id;
  const validation=mode==='phase'?validate(testSource(mode)):doc.validate();if(!validation.ok){const message='Antes de testar: '+issueMessage(validation.issues[0]);focusIssue(validation.issues[0]);announce(message,true);if($('test-dialog').open){$('test-mode').value=testConfig?.options.mode==='phase-sequence'?'phase':'campaign';$('test-mode-help').textContent=message;}return;}
@@ -1484,6 +1492,7 @@ function renderV100Test(message){
   const captured=doc,config=testConfig;
   v100Test=createV100Embed($('v100-test-stage'),{
    source:config.source,contentVersion:config.options.contentVersion,mode:config.options.mode,
+   isolatedPortal:config.options.isolatedPortal,
    startFloor:config.source.phases.findIndex(p=>p.id===config.selectedPhase)+1,
    slateFloor:config.options.mode==='phase-sequence' && config.source.phases.length===1 ? captured.source.phases.findIndex(p=>p.id===config.selectedPhase)+1 : undefined,
    onTestBack:()=>{if(doc===captured&&testConfig===config&&$('test-dialog').open)closeTest();},

@@ -1,6 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=efa8f2370f69';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=b099fc5fdc26';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -169,7 +169,19 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   const maxPhases=phaseLimit(next),p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>!VEGETATION_TYPES.includes(c.type)&&c.id!==ignore&&c.at.x===x&&c.at.y===y);
   const canPosition=(type,ignore)=>VEGETATION_TYPES.includes(type)?isPlantPosition(cmd.x,cmd.y):free(cmd.x,cmd.y,ignore);
-  if(cmd.type==='metadata'){
+  if(cmd.type==='shop-offer'){
+   const target=cmd.phaseId==='@base'?next.base:node?.type==='shop'?node.props:null;
+   if(next.profile!==V100_PROFILE||!target||!V100_TOOLS.includes(cmd.tool)||!['price','repairCost','stock'].includes(cmd.key))return fail('Oferta inválida.');
+   if(!(cmd.key==='stock'&&cmd.value===null)&&(!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>99999))return fail('Use um inteiro entre 0 e 99999.');
+   const offer=workshopOffer(target,cmd.tool);
+   target.offers??={};
+   target.offers[cmd.tool]={...offer,[cmd.key]:cmd.value};
+  }else if(cmd.type==='base-charger'){
+   if(next.profile!==V100_PROFILE||!Number.isInteger(cmd.index)||cmd.index<0||cmd.index>3||!Number.isInteger(cmd.sessions)||cmd.sessions<0||cmd.sessions>5)return fail('Recarga inválida.');
+   const base=officialBase(next);
+   next.base.chargerSessions??=baseStations(base).map(p=>p.charges);
+   next.base.chargerSessions[cmd.index]=cmd.sessions;
+  }else if(cmd.type==='metadata'){
    if(typeof cmd.title!=='string'||[...cmd.title].length<1||[...cmd.title].length>100||typeof cmd.description!=='string'||[...cmd.description].length>2000)return fail('Revise título e descrição.');
    next.title=cmd.title;next.description=cmd.description;
   }else if(cmd.type==='add-phase'){if(next.phases.length>=maxPhases)return fail('O desafio aceita até 50 fases.');starterPhase(next);

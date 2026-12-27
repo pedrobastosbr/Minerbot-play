@@ -16,9 +16,9 @@ import {continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAu
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,restartFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
+import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,restartFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopOffer,workshopRepairPrice,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
-import {TOOLS,toolCapacity,repairPrice} from './runtime/equipment.mjs?v=8';
+import {TOOLS,toolCapacity} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
 import {RenderClock,renderPixelRatio} from './runtime/render-clock.mjs?v=1';
 
@@ -805,7 +805,8 @@ function renderWorkshop(focusGroup,focusIndex){
   if(group===focusGroup)buttons[focusIndex]?.focus({preventScroll:true});
  }
  if(!breakNotice&&!robotInventoryOpen){
-  const offers=Object.entries(TOOLS).map(([type,{name,price}])=>{
+  const offers=Object.entries(TOOLS).filter(([type])=>workshopOffer(current(state).shop,type).stock!==0).map(([type,{name}])=>{
+   const {price,stock}=workshopOffer(current(state).shop,type);
    const issue=toolPurchaseIssue(state,type);
    const button=makeEquipmentButton('',()=>purchaseWorkshopTool(type),Boolean(issue));
    const label=`Buy ${gameText(name)} for ${price} CR${issue?`. ${gameText(issue)}`:''}`;
@@ -813,7 +814,7 @@ function renderWorkshop(focusGroup,focusIndex){
    button.title=label;
    const details=document.createElement('span');
    const cost=document.createElement('small');
-   cost.textContent=`${price} CR`;
+   cost.textContent=`${price} CR`+(stock===null?'':' · ×'+stock);
    details.append(gameText(name),cost);
    button.append(makeWorkshopIcon(type),details);
    return button;
@@ -822,12 +823,13 @@ function renderWorkshop(focusGroup,focusIndex){
  }
  const tool=selectedTool&&(selectedTool.group==='slots'?slots:selectedTool.group==='carry'?carry:inventory)[selectedTool.index];
  const pending=selectedTool?.group==='slots'&&selectedTool.index===lastToolSlot;
- const cost=tool&&!pending?repairPrice(tool):0;
+ const cost=tool&&!pending?workshopRepairPrice(tool,current(state).shop):0;
  const condition=tool?.type==='magnet'?' · 5 LEDs per loaded step':pending?' · Still attached':tool&&!tool.uses?' · Broken':'';
  workshopSelection.textContent=tool?`${gameText(TOOLS[tool.type].name)}${condition}`:'Select a tool, then choose a slot to move it to.';
- workshopRepair.textContent=cost?`Repair · ${cost} CR`:'Repair';
+ const damaged=tool&&!pending&&tool.uses<toolCapacity(tool.type);
+ workshopRepair.textContent=damaged?`Repair · ${cost} CR`:'Repair';
  workshopRepair.hidden=tool?.type==='magnet'||Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
- workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!cost||cost>state.credits;
+ workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!damaged||cost>state.credits;
  document.querySelector('#drop-controls').hidden=!robotInventoryOpen||!tool;
 
  const blueprint=workshopBlueprint.getContext('2d');

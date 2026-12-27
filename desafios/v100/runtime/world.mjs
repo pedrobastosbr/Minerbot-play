@@ -253,10 +253,24 @@ export function workshopInventory(s){
  return atWorkshop(s)?s.equipment.carry:null;
 }
 
+export function workshopOffer(shop,type){
+ const defaults=TOOLS[type];
+ return {price:defaults.price,repairCost:defaults.repairCost,stock:null,...shop?.offers?.[type]};
+}
+
+export function workshopRepairPrice(tool,shop){
+ const offer=shop?.offers?.[tool.type];
+ if(!offer)return repairPrice(tool);
+ const capacity=toolCapacity(tool.type);
+ return Math.ceil(offer.repairCost*Math.max(0,capacity-tool.uses)/capacity);
+}
+
 export function toolPurchaseIssue(s,type){
  if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
  if(!Object.hasOwn(TOOLS,type))return 'Ferramenta indisponível.';
- if(s.credits<TOOLS[type].price)return 'Créditos insuficientes.';
+ const offer=workshopOffer(current(s).shop,type);
+ if(offer.stock===0)return 'Ferramenta indisponível.';
+ if(s.credits<offer.price)return 'Créditos insuficientes.';
  if(!s.equipment.carry.includes(null)&&!s.equipment.slots.includes(null))return 'Inventário do robô cheio.';
  return '';
 }
@@ -266,7 +280,9 @@ export function buyTool(s,type){
  if(issue)return issue;
  const inventory=s.equipment.carry.includes(null)?s.equipment.carry:s.equipment.slots;
  inventory[inventory.indexOf(null)]={type,uses:toolCapacity(type)};
- s.credits-=TOOLS[type].price;
+ const shop=current(s).shop,offer=workshopOffer(shop,type);
+ s.credits-=offer.price;
+ if(offer.stock!==null)shop.offers[type].stock--;
  return '';
 }
 
@@ -296,8 +312,8 @@ export function repairTool(s,group,index){
  const tool=equipmentGroup(s,group,index)?.[index];
  if(!tool)return 'Selecione uma ferramenta.';
  if(group==='slots'&&(linkedCrate(s)?.lastToolSlot===index||linkedGround(s)?.magnetSlot===index))return 'Solte a carga antes de reparar a ferramenta.';
- const cost=repairPrice(tool);
- if(!cost)return 'Os LEDs já estão completos.';
+ const cost=workshopRepairPrice(tool,current(s).shop);
+ if(tool.uses>=toolCapacity(tool.type))return 'Os LEDs já estão completos.';
  if(s.credits<cost)return 'Créditos insuficientes.';
  s.credits-=cost;
  tool.uses=toolCapacity(tool.type);

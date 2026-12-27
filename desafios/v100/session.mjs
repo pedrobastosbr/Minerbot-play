@@ -182,6 +182,7 @@ export function commandV100Session(runtime,command,callbacks={}){
  // The blocked attempt leaves the state unchanged and stays out of old and new proof formats.
  if(value===world.LOADED_CRATE_ORE_BLOCK)return {ok:true,issues:[],message:value,value,tick:c.commands.length};
  if(restart&&world.current(s)!==restart.level){
+  if(restart.level.shop?.offers)world.current(s).shop.offers=clone(restart.level.shop.offers);
   // Authored loose deposits can be collected by any empty cart. Reconcile the
   // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.
   const authored=c.source.phases.find(phase=>phase.id===s.phaseIds[restart.floor]);

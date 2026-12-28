@@ -1,17 +1,4 @@
-<!doctype html><html lang="en"><head><script>// Runs before the game, Studio, account sync and transfer on every entry page.
-(() => {
-  const marker = 'minerbot:studio-classic-beta-reset';
-  try {
-    if (localStorage.getItem(marker)) return;
-    for (const key of Object.keys(localStorage)) {
-      if (/^minerbot[:-]/i.test(key)) localStorage.removeItem(key);
-    }
-    localStorage.setItem(marker, '1');
-  } catch {
-    // Browsers with storage disabled can still open the game.
-  }
-})();
-</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Minerbot · Missions</title><meta name="theme-color" content="#171c1c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/minerbot-icon.png?v=mb01"><link rel="apple-touch-icon" href="assets/minerbot-icon.png?v=mb01"><link rel="stylesheet" href="home.css?v=featured-9"></head><body><main class="home"><header><a class="brand" href="./"><img src="assets/minerbot-icon.png?v=mb01" alt=""><span>MINERBOT<small>CHOOSE YOUR NEXT MISSION</small></span></a></header><section class="featured" aria-label="Explore Minerbot"><article class="classic"><div><p class="eyebrow">THE ORIGINAL EXPEDITION</p><h1>One mine.<br>Many discoveries.</h1><p>Equip your robot and find your way through the Classic mine.</p><a id="classic-play" class="button primary" href="classico/v100/">Play Classic Mission →</a><p id="classic-save" class="muted">Your progress is saved in this browser.</p></div><img src="assets/missao-classica-compact.png?v=mb01-3" alt="MB-01 climbing an ore pile" width="960" height="540" fetchpriority="high"></article>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Minerbot · Missions</title><meta name="theme-color" content="#171c1c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/minerbot-icon.png?v=mb01"><link rel="apple-touch-icon" href="assets/minerbot-icon.png?v=mb01"><link rel="stylesheet" href="home.css?v=featured-9"></head><body><main class="home"><header><a class="brand" href="./"><img src="assets/minerbot-icon.png?v=mb01" alt=""><span>MINERBOT<small>CHOOSE YOUR NEXT MISSION</small></span></a></header><section class="featured" aria-label="Explore Minerbot"><article class="classic"><div><p class="eyebrow">THE ORIGINAL EXPEDITION</p><h1>One mine.<br>Many discoveries.</h1><p>Equip your robot and find your way through the Classic mine.</p><a id="classic-play" class="button primary" href="classico/v100/">Play Classic Mission →</a><p id="classic-save" class="muted">Your progress is saved in this browser.</p></div><img src="assets/missao-classica-compact.png?v=mb01-3" alt="MB-01 climbing an ore pile" width="960" height="540" fetchpriority="high"></article>
 <div class="featured-side">
   <a href="tutorial/v100/" class="feature-card tutorial-card" aria-labelledby="tutorial-title">
     <img src="assets/minerbot-tutorial-compact.png?v=mb01-2" alt="" width="960" height="540">
@@ -54,7 +41,7 @@
   <p class="demo-note">Sample leaderboard</p>
 </aside>
 </div>
-<footer><span>Version 28</span> · Your progress and drafts are saved in this browser. <a href="studio/" data-creator-entry>Open Studio</a> <button type="button" data-refresh-app>Update app</button></footer></main><dialog id="creator-dialog" aria-labelledby="creator-title">
+<footer><span>Version 30</span> · Your progress and drafts are saved in this browser. <a href="studio/" data-creator-entry>Open Studio</a> <button type="button" data-refresh-app>Update app</button></footer></main><dialog id="creator-dialog" aria-labelledby="creator-title">
   <form id="creator-form" method="dialog">
     <h2 id="creator-title">Create mission</h2>
     <p>Want to create missions? Get in touch.</p>

@@ -1,18 +1,5 @@
 <!doctype html>
-<html lang="en"><head><script>// Runs before the game, Studio, account sync and transfer on every entry page.
-(() => {
-  const marker = 'minerbot:studio-classic-beta-reset';
-  try {
-    if (localStorage.getItem(marker)) return;
-    for (const key of Object.keys(localStorage)) {
-      if (/^minerbot[:-]/i.test(key)) localStorage.removeItem(key);
-    }
-    localStorage.setItem(marker, '1');
-  } catch {
-    // Browsers with storage disabled can still open the game.
-  }
-})();
-</script><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Minerbot · Transfer progress</title>

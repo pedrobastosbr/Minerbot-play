@@ -1,19 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'"><style>#share-publish,#share-publish-help,#install-studio{display:none!important}</style><script>// Runs before the game, Studio, account sync and transfer on every entry page.
-(() => {
-  const marker = 'minerbot:studio-classic-beta-reset';
-  try {
-    if (localStorage.getItem(marker)) return;
-    for (const key of Object.keys(localStorage)) {
-      if (/^minerbot[:-]/i.test(key)) localStorage.removeItem(key);
-    }
-    localStorage.setItem(marker, '1');
-  } catch {
-    // Browsers with storage disabled can still open the game.
-  }
-})();
-</script>
+<head><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; base-uri 'self'"><style>#share-publish,#share-publish-help,#install-studio{display:none!important}</style>
   <base href="../../">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -21,10 +8,10 @@
   <meta name="theme-color" content="#171c1c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>HOMOLOGAÇÃO · 0b83401d · Minerbot · Tutorial</title>
+  <title>HOMOLOGAÇÃO · 8e72f48f · Minerbot · Lab</title>
   <link rel="icon" type="image/png" sizes="180x180" href="assets/minerbot-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/minerbot-icon.png">
-  <link rel="stylesheet" href="tutorial/v100/style.css?v=37">
+  <link rel="stylesheet" href="desafios/v100/style.css?v=37">
   <link rel="stylesheet" href="inventory-dialog.css">
   <style>#workshop-dialog [hidden]{display:none!important}#drop-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#drop-controls button{width:32px;min-height:32px;padding:4px}#workshop-open-robot{margin-top:8px}</style>
   <style>
@@ -151,7 +138,7 @@
     </footer>
   </dialog>
   <div id="portrait-notice" role="status"><span>Turn your phone upright</span><small>Your game will resume where you left off.</small></div>
-  <script type="module" src="tutorial/v100/game.js?v=base-studio-1"></script>
+  <script type="module" src="desafios/v100/game.js?v=base-studio-1"></script>
 <a href="./" aria-label="Back to missions" style="position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:50;background:#232b2a;color:#eee3ca;padding:10px 14px;border:1px solid #59624c;border-radius:8px;font:14px system-ui;text-decoration:none" id="community-home">← Missions</a><script>if(parent!==window)document.getElementById("community-home").remove();</script></body>
 </html>
 

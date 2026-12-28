@@ -230,8 +230,9 @@ function resize() {
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
   const menu=mainView.querySelector('.mission-actions-bar');
   if(touchMission&&menu){
-    const bottom=parseFloat(getComputedStyle(menu).bottom);
-    mainView.toggleAttribute('data-side-menu',view.bottom-board.bottom < 44+bottom);
+    const footerHeight=Math.max(0,view.bottom-board.bottom);
+    mainView.style.setProperty('--footer-height',footerHeight+'px');
+    mainView.toggleAttribute('data-side-menu',footerHeight < inventoryButton.offsetHeight);
   }else mainView.removeAttribute('data-side-menu');
   const fullScreen=!touchMission&&(phone||mainView.classList.contains('mission-viewport'));
   sceneWidth=fullScreen?view.width:sceneTile*COLS;
@@ -2436,7 +2437,15 @@ stage.addEventListener('pointerup', event => {
 for (const type of ['pointercancel', 'lostpointercapture']) stage.addEventListener(type, event => { if(pointer?.id===event.pointerId)pointer=null; });
 for(const event of ['gesturestart','gesturechange','gestureend','contextmenu'])stage.addEventListener(event,e=>e.preventDefault(),{passive:false});
 stage.addEventListener('touchstart',event=>{if(event.touches.length>1){pointer=null;event.preventDefault();}},{passive:false});
-document.querySelector('#reset').addEventListener('click',()=>{if(missionWithHearts||interactionBusy())return;updateLabel();document.querySelector('#continue').hidden=state.over;document.querySelector('#over-title').textContent='RESTART MISSION?';document.querySelector('#over-copy').textContent='Return to the start of Mine 1.';if(!overDialog.open)overDialog.showModal();});
+function confirmMissionRestart(){
+  if(!state.over&&!state.completed&&interactionBusy())return;
+  updateLabel();
+  document.querySelector('#continue').hidden=false;
+  document.querySelector('#over-title').textContent='RESTART MISSION?';
+  document.querySelector('#over-copy').textContent='Return to the start of the mission.';
+  if(!overDialog.open)overDialog.showModal();
+}
+document.querySelector('#reset').addEventListener('click',confirmMissionRestart);
 const soundButton = document.querySelector('#sound');
 function updateSoundButton() {
   const enabled=!soundMuted();
@@ -2621,17 +2630,9 @@ if(!authoredChallenge.options.preview){
   const bar=document.createElement('nav');
   bar.className='mission-actions-bar';
   bar.setAttribute('aria-label','Game actions');
-  bar.innerHTML='<button type="button" id="floating-menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mission-menu-items"></button><div class="mission-menu-items" id="mission-menu-items" hidden></div>';
-  const toggle=bar.firstElementChild,items=bar.lastElementChild;
-  const setMenu=open=>{
-    items.hidden=!open;
-    toggle.setAttribute('aria-expanded',String(open));
-    toggle.setAttribute('aria-label',open?'Close menu':'Open menu');
-  };
-  toggle.onclick=()=>setMenu(items.hidden);
-  bar.onkeydown=event=>{
-    if(event.key==='Escape'&&!items.hidden){setMenu(false);toggle.focus();}
-  };
+  const items=document.createElement('div');
+  items.className='mission-menu-items';
+  bar.append(items);
   mainView.append(bar);
   const back=studioTest?document.createElement('button'):
     document.querySelector('#lesson-nav a')??document.querySelector('#community-home');
@@ -2646,14 +2647,14 @@ if(!authoredChallenge.options.preview){
   const retry=document.createElement('button');
   retry.id='retry';
   retry.onclick=()=>{
-    setMenu(false);
+    if(missionWithHearts){confirmMissionRestart();return;}
     if(training)training.retry();
     else if(classic)resetClassic(false);
     else resetCurrentPhase();
   };
   const actions=[
     [back,studioTest?'Back to Studio':'Back to missions','M19 12H5m7-7-7 7 7 7'],
-    [missionWithHearts?null:retry,'Restart level','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
+    [retry,missionWithHearts?'Restart mission':'Restart level','M3 5v6h6M3 11a9 9 0 1 1 2 7'],
   ];
   for(const [action,label,path] of actions){
     if(!action)continue;

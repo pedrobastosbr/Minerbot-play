@@ -495,3 +495,18 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 .shop-offer legend{padding:0 4px;font-weight:700}
 .shop-offer label{min-width:0}
 .shop-offer input{width:100%;min-width:0;box-sizing:border-box}
+
+#phase-overview{
+ width:100vw;height:100dvh;max-width:none;max-height:none;
+ margin:0;padding:0;border:0;border-radius:0;background:var(--bg);overflow:hidden
+}
+#phase-overview::backdrop{background:var(--bg)}
+#close-phase-grid{position:absolute;right:14px;top:6px;z-index:1}
+#phase-grid{
+ display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-content:start;
+ gap:24px clamp(8px,1.2vw,24px);padding:6px 2vw 28px;margin:54px 0 0;
+ height:calc(100% - 54px);overflow-y:auto;overscroll-behavior:contain;
+ list-style:none;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;
+ user-select:none
+}
+#phase-grid .cover-board{width:100%;margin-bottom:8px;pointer-events:none}

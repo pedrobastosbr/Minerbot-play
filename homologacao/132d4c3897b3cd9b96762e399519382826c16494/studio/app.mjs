@@ -2,31 +2,31 @@ import {storage as localStorage} from './../preview-storage.mjs';
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=f46d67c118b2';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=5f12d234c1c2';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=f46d67c118b2';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=f46d67c118b2';
+import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=5f12d234c1c2';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=5f12d234c1c2';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=f46d67c118b2';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=5f12d234c1c2';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=f46d67c118b2';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=f46d67c118b2';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=f46d67c118b2';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=f46d67c118b2';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=5f12d234c1c2';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=5f12d234c1c2';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=5f12d234c1c2';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=5f12d234c1c2';
 import {baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=f46d67c118b2';
+import {createV100Embed} from './v100-embed.mjs?build=5f12d234c1c2';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=f46d67c118b2';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=f46d67c118b2';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=f46d67c118b2';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=f46d67c118b2';
-import {createServicePreviewController} from './service-preview.mjs?build=f46d67c118b2';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=f46d67c118b2';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=f46d67c118b2';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=f46d67c118b2';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=f46d67c118b2';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=f46d67c118b2';
+import {verifyWithLocalService} from './service-client.mjs?build=5f12d234c1c2';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=5f12d234c1c2';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=5f12d234c1c2';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=5f12d234c1c2';
+import {createServicePreviewController} from './service-preview.mjs?build=5f12d234c1c2';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=5f12d234c1c2';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=5f12d234c1c2';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=5f12d234c1c2';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=5f12d234c1c2';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=5f12d234c1c2';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -1290,6 +1290,49 @@ function drawCover(host,source,index){
   }
  }
 }
+function observePhaseBoards(root,source){
+ // Restrict the number of active canvas renderers on large campaigns.
+ return new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(!target.isConnected)continue;
+   if(!isIntersecting)target.replaceChildren();
+   else if(!target.childElementCount)drawCover(target,source,Number(target.dataset.index));
+  }
+  pruneComponentPreviews();
+ },{root,rootMargin:'60px'});
+}
+
+const overview=$('phase-overview'),phaseGrid=$('phase-grid');
+const desktopGrid=matchMedia('(min-width:701px) and (pointer:fine) and (hover:hover)');
+function updateGridAccess(){
+ $('show-phase-grid').hidden=!desktopGrid.matches;
+ if(!desktopGrid.matches&&overview.open)overview.close();
+}
+desktopGrid.addEventListener('change',updateGridAccess);
+updateGridAccess();
+$('show-phase-grid').onclick=()=>{
+ if(!desktopGrid.matches||overview.open)return;
+ const source=doc.source;
+ const observer=observePhaseBoards(phaseGrid,source);
+ source.phases.forEach((phase,index)=>{
+  const item=element('li',{title:phase.name});
+  const board=element('span',{class:'cover-board','data-index':index});
+  item.append(board,phaseLabel(index,source));
+  phaseGrid.append(item);
+  observer.observe(board);
+ });
+ overview.addEventListener('close',()=>{
+  observer.disconnect();
+  phaseGrid.replaceChildren();
+  pruneComponentPreviews();
+ },{once:true});
+ overview.showModal();
+ phaseGrid.scrollTop=0;
+};
+$('close-phase-grid').onclick=()=>overview.close();
+// Keep editor shortcuts from changing the selected phase behind the grid.
+overview.addEventListener('keydown',event=>event.stopPropagation());
+
 const picker=$('cover-dialog'),choices=$('cover-grid');
 let coverObserver;
 function clearCoverPicker(){
@@ -1310,15 +1353,7 @@ function chooseCover(source,index,render){
   selected=i;
   choices.children[i].setAttribute('aria-pressed','true');
  };
- // Restrict the number of active canvas renderers on large campaigns.
- coverObserver=new IntersectionObserver(entries=>{
-  for(const {target,isIntersecting} of entries){
-   if(!target.isConnected)continue;
-   if(!isIntersecting)target.replaceChildren();
-   else if(!target.childElementCount)drawCover(target,source,Number(target.dataset.index));
-  }
-  pruneComponentPreviews();
- },{root:choices,rootMargin:'60px'});
+ coverObserver=observePhaseBoards(choices,source);
  source.phases.forEach((p,i)=>{
   const option=button('',()=>select(i),{'aria-pressed':String(i===index),title:p.name});
   const board=element('span',{class:'cover-board','data-index':i});

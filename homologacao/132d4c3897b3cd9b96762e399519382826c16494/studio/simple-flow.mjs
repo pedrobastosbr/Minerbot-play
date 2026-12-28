@@ -1,6 +1,6 @@
-import {restoreStudioDocument,createStudioDocument} from './model.mjs?build=f46d67c118b2';
-import {duplicateCampaignDocument,readVerifiedRecord,saveVerifiedRecord,completedTestFor} from './catalog.mjs?build=f46d67c118b2';
-import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=f46d67c118b2';
+import {restoreStudioDocument,createStudioDocument} from './model.mjs?build=5f12d234c1c2';
+import {duplicateCampaignDocument,readVerifiedRecord,saveVerifiedRecord,completedTestFor} from './catalog.mjs?build=5f12d234c1c2';
+import {createCampaignPackage,importCampaignPackage} from './campaign-package.mjs?build=5f12d234c1c2';
 const fail=message=>({ok:false,state:'error',message});
 
 // Only an exact revision that has been completed can produce a sharing file.

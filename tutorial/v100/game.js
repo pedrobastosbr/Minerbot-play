@@ -211,9 +211,10 @@ function resize() {
   // Restore the missing bottom safe-area only in portrait installed mode.
   const fullHeight=standalone?Math.max(screen.height,screen.width):0;
   mainView.style.setProperty('--installed-screen-height',`${fullHeight}px`);
-  mainView.toggleAttribute('data-phone-bleed',phone);
+  const touchMission=mainView.classList.contains('mission-viewport')&&matchMedia('(pointer: coarse)').matches;
+  mainView.toggleAttribute('data-phone-bleed',phone||touchMission);
   const {width: stageWidth, height: stageHeight} = stage.getBoundingClientRect();
-  landscape = !phone&&stageWidth > stageHeight;
+  landscape = !phone&&!touchMission&&stageWidth > stageHeight;
   const columns = landscape ? ROWS : COLS;
   const rows = landscape ? COLS : ROWS;
   // Turn the view in landscape while keeping the mine and its square cells intact.
@@ -227,7 +228,12 @@ function resize() {
   arena.style.height = `${tile * rows}px`;
   // Keep input relative to the grid while the canvas extends past its edges.
   const board=arena.getBoundingClientRect(),view=mainView.getBoundingClientRect();
-  const fullScreen=phone||mainView.classList.contains('mission-viewport');
+  const menu=mainView.querySelector('.mission-actions-bar');
+  if(touchMission&&menu){
+    const bottom=parseFloat(getComputedStyle(menu).bottom);
+    mainView.toggleAttribute('data-side-menu',view.bottom-board.bottom < 44+bottom);
+  }else mainView.removeAttribute('data-side-menu');
+  const fullScreen=!touchMission&&(phone||mainView.classList.contains('mission-viewport'));
   sceneWidth=fullScreen?view.width:sceneTile*COLS;
   sceneHeight=fullScreen?view.height:sceneTile*ROWS;
   sceneX=fullScreen?view.left-board.left:(width-sceneWidth)/2;

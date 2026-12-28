@@ -17,7 +17,8 @@ body main.mission-viewport[data-phone-bleed] {
   --cell:calc(100vw / 6);
   --menu-bottom:max(4px,calc(var(--safe-bottom) - 18px));
   --menu-height:46px;
-  padding-bottom:calc(var(--menu-bottom) + var(--menu-height) + 10px);
+  padding-bottom:0;
+  background:#000;
   --safe-top:max(env(safe-area-inset-top),var(--embed-safe-top, 0px), clamp(0px, var(--installed-screen-height, 0px) - 100dvh, 10dvh));
 }
 body main.mission-viewport > .mine-stage {
@@ -67,3 +68,14 @@ body main.mission-viewport[data-phone-bleed] > .mine-stage {
 
 main[data-phone-bleed] .mission-actions-bar {bottom:var(--menu-bottom);padding:0}
 main[data-phone-bleed] #floating-menu-toggle {font-size:21px}
+
+/* The eleven rows get first use of the viewport. Only spare height becomes a footer. */
+body main.mission-viewport[data-phone-bleed] > .mine-stage::after {
+  content:"";position:absolute;top:100%;left:0;right:0;height:100vh;pointer-events:none;
+  border-top:1px solid #615647;
+  background:repeating-linear-gradient(0deg,#292a26 0 2px,#262724 2px 3px);
+}
+main[data-phone-bleed][data-side-menu] .mission-actions-bar {
+  left:auto;right:max(4px,env(safe-area-inset-right));transform:none;
+  border-radius:24px;background:#1d211eed;
+}

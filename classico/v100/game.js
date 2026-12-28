@@ -12,7 +12,7 @@ import {bindInventoryClose} from '../../inventory-dialog.mjs';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=slate-1';
-import {continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,missionDuration} from './world-adapter.mjs?v=phase-portals';
+import {continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,confirmOfficialCompletion,missionDuration} from './world-adapter.mjs?v=phase-portals';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
@@ -1068,6 +1068,7 @@ function showChallengeCompletion(){
   gameOverOverlay.setAttribute('aria-labelledby','completion-title');
   gameOverOverlay.hidden=false;
   status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Level complete. ':'Mission complete. ')+time+'.';
+  confirmOfficialCompletion()?.catch(()=>showBoardHint('Return to missions and reopen this version to verify completion.'));
   completionRestart.focus({preventScroll:true});
 }
 function showGameOver(){

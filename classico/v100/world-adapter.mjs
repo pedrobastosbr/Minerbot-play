@@ -14,6 +14,10 @@ function loadTiming(){
   if(Number.isFinite(saved?.start)&&(saved.end===null||Number.isFinite(saved.end)))timing=saved;
  }catch{}
 }
+export function confirmOfficialCompletion(){
+ if(options.confirmCompletion&&runtime.state.completed)
+  return options.confirmCompletion(JSON.parse(serializeV100Session(runtime).text).commands);
+}
 export function missionDuration(){
  return Number.isFinite(timing?.end)?Math.max(0,timing.end-timing.start):null;
 }

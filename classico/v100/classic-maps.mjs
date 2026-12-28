@@ -141,3 +141,10 @@ export function classicDraft(previous){
  ]});
  return source;
 }
+
+export function initialClassicMission(){
+ const source=classicDraft();
+ source.campaignId='classic-master-draft';
+ source.title='Classic Mission';
+ return source;
+}

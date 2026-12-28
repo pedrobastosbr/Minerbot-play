@@ -1,6 +1,19 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>// Runs before the game, Studio, account sync and transfer on every entry page.
+(() => {
+  const marker = 'minerbot:studio-classic-beta-reset';
+  try {
+    if (localStorage.getItem(marker)) return;
+    for (const key of Object.keys(localStorage)) {
+      if (/^minerbot[:-]/i.test(key)) localStorage.removeItem(key);
+    }
+    localStorage.setItem(marker, '1');
+  } catch {
+    // Browsers with storage disabled can still open the game.
+  }
+})();
+</script>
   <base href="../../">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">

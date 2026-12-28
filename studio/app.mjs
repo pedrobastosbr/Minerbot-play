@@ -1,31 +1,31 @@
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=554ad66f7ca3';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=bd382af9bc48';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=554ad66f7ca3';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=554ad66f7ca3';
+import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=bd382af9bc48';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=bd382af9bc48';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=554ad66f7ca3';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=bd382af9bc48';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=554ad66f7ca3';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=554ad66f7ca3';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=554ad66f7ca3';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=554ad66f7ca3';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=bd382af9bc48';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=bd382af9bc48';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=bd382af9bc48';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=bd382af9bc48';
 import {baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=554ad66f7ca3';
+import {createV100Embed} from './v100-embed.mjs?build=bd382af9bc48';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=554ad66f7ca3';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=554ad66f7ca3';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=554ad66f7ca3';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=554ad66f7ca3';
-import {createServicePreviewController} from './service-preview.mjs?build=554ad66f7ca3';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=554ad66f7ca3';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=554ad66f7ca3';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=554ad66f7ca3';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=554ad66f7ca3';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=554ad66f7ca3';
+import {verifyWithLocalService} from './service-client.mjs?build=bd382af9bc48';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=bd382af9bc48';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=bd382af9bc48';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=bd382af9bc48';
+import {createServicePreviewController} from './service-preview.mjs?build=bd382af9bc48';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=bd382af9bc48';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=bd382af9bc48';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=bd382af9bc48';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=bd382af9bc48';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=bd382af9bc48';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -131,17 +131,16 @@ if(window.minerbotStudio?.account?.master){
  openClassic.onclick=async()=>{
   openClassic.disabled=true;
   try{
-   const {classicDraft}=await import('../classico/v100/classic-maps.mjs');
-   const source=classicDraft();
-   source.campaignId='classic-master-draft';
-   source.title='Clássica · rascunho';
-   let target=documents.get(source.campaignId);
-   if(target&&isTrashed(source.campaignId)){
-    const restored=restoreTrashedStudioDocument(managerStorage(),source.campaignId,validate);
+   const campaignId='classic-master-draft';
+   let target=documents.get(campaignId);
+   if(target&&isTrashed(campaignId)){
+    const restored=restoreTrashedStudioDocument(managerStorage(),campaignId,validate);
     if(!restored.ok){announce(restored.message,true);return;}
-    target=restored.document;documents.set(source.campaignId,target);
+    target=restored.document;documents.set(campaignId,target);
    }
    if(!target){
+    const {initialClassicMission}=await import('../classico/v100/classic-maps.mjs');
+    const source=await publishedClassic()??initialClassicMission();
     target=createStudioDocument(source,{validate});
     documents.set(source.campaignId,target);
    }
@@ -1781,11 +1780,14 @@ async function checkAutomaticCompletion(){
  if(result.ok){readyShares.set(captured,{snapshot,result});updateWorkflowStatus();$('test-proof').value=result.proofText;$('test-proof-status').textContent=result.message;$('test-share').disabled=false;}
  $('test-completion-status').textContent=result.message??'A edição mudou. Teste a versão atual.';if(!result.ok)$('test-share').disabled=false;updateWorkflowStatus();
 }
+function officialDraft(document){
+ return window.minerbotStudio?.account?.master&&document.source.campaignId==='classic-master-draft';
+}
 async function openShare(){
  const backup=$('share-backup');
  backup.hidden=true;
  backup.onclick=null;
- v100Test?.pause(true);const captured=doc,snapshot=captured.serialize(),token=++shareGeneration;shareResult=null;$('share-publish').textContent='Publicar na comunidade';$('share-publish').hidden=$('share-author-label').hidden=$('share-publish-help').hidden=$('share-withdraw').hidden=true;$('share-publish').disabled=false;$('share-public-status').textContent='';$('share-author').value=readAuthor();$('share-campaign').textContent=captured.source.title;$('share-status').textContent='Preparando seu desafio…';$('share-download').disabled=true;$('share-download').hidden=true;$('share-copy').hidden=$('share-link-label').hidden=true;$('share-link').value='';$('share-channel').hidden=true;$('share-help').textContent='';$('share-fix').hidden=$('share-test').hidden=$('share-retry').hidden=true;showFlowDialog('share-dialog');
+ v100Test?.pause(true);const captured=doc,snapshot=captured.serialize(),token=++shareGeneration;shareResult=null;$('share-publish').textContent=officialDraft(captured)?'Publicar Clássica oficial':'Publicar na comunidade';$('share-publish').hidden=$('share-author-label').hidden=$('share-publish-help').hidden=$('share-withdraw').hidden=true;$('share-publish').disabled=false;$('share-public-status').textContent='';$('share-author').value=readAuthor();$('share-campaign').textContent=captured.source.title;$('share-status').textContent='Preparando seu desafio…';$('share-download').disabled=true;$('share-download').hidden=true;$('share-copy').hidden=$('share-link-label').hidden=true;$('share-link').value='';$('share-channel').hidden=true;$('share-help').textContent='';$('share-fix').hidden=$('share-test').hidden=$('share-retry').hidden=true;showFlowDialog('share-dialog');
  const cache=readyShares.get(captured),result=cache?.snapshot===snapshot?cache.result:await prepareChallengeShare(captured,{...shareOptions(),runtime:captured===doc&&testConfig?.revision===captured.revision?testSession:undefined,stillCurrent:()=>token===shareGeneration&&captured===doc&&$('share-dialog').open});
  if(token!==shareGeneration||captured!==doc||!$('share-dialog').open)return;$('share-status').textContent=result.message??'A edição mudou. Abra Compartilhar novamente.';$('share-help').textContent=result.ok?'Baixe o desafio e envie o arquivo para outra pessoa. Para abrir, ela escolhe Abrir desafio no Studio.':result.state==='test'?'Jogue até o final. O Studio confere a solução e prepara o arquivo.':result.state==='fixes'?'Volte ao editor para ajustar os itens indicados.':'Sua edição foi mantida. Tente preparar o arquivo novamente.';
  if(!result.ok&&isV100(captured.source)){
@@ -1799,7 +1801,7 @@ async function openShare(){
    $('share-help').textContent='O teste concluído foi preservado. A cópia contém esta campanha e os movimentos gravados para análise.';
   }
  }
- if(result.ok){const link=await encodeChallengeLink(result.pkg.text,isV100(captured.source)?{baseURL:'https://pedrobastosbr.github.io/Minerbot-play/desafios/v100/'}:{});if(token!==shareGeneration||captured!==doc||snapshot!==doc.serialize()||!$('share-dialog').open)return;shareResult={...result,document:captured,snapshot,link:link.ok?link.url:null};if(isV100(captured.source)){$('share-publish').hidden=$('share-author-label').hidden=$('share-publish-help').hidden=false;void ownPublications().then(list=>{if(token!==shareGeneration||captured!==doc||!$('share-dialog').open)return;const publication=list.items.find(m=>m.campaignId===captured.source.campaignId);if(publication){shareResult.publication=publication;$('share-withdraw').hidden=publication.status!=='published';$('share-public-status').textContent=publication.status==='published'?'Esta missão já está na comunidade. Publicar esta edição preserva as versões anteriores.':'Esta missão foi retirada do catálogo. Você pode publicar novamente.';}}).catch(()=>{});}readyShares.set(captured,{snapshot,result});updateWorkflowStatus();$('share-download').disabled=false;$('share-download').hidden=false;$('share-channel').hidden=false;$('share-copy').hidden=$('share-link-label').hidden=!link.ok;$('share-link').value=link.ok?link.url:'';$('share-help').textContent=link.ok?'Copie o link e envie. A outra pessoa abre para jogar, sem instalar o Studio.':link.message;$('share-channel').textContent=link.ok?'O link leva à versão testada. As próximas edições não mudam esse desafio.':'Você também pode enviar o arquivo e abri-lo pelo Studio.';$('share-download').classList.toggle('primary',!link.ok);}else{$('share-fix').hidden=result.state!=='fixes';$('share-test').hidden=result.state!=='test';$('share-retry').hidden=result.state!=='error';}
+ if(result.ok){const link=await encodeChallengeLink(result.pkg.text,isV100(captured.source)?{baseURL:'https://pedrobastosbr.github.io/Minerbot-play/desafios/v100/'}:{});if(token!==shareGeneration||captured!==doc||snapshot!==doc.serialize()||!$('share-dialog').open)return;shareResult={...result,document:captured,snapshot,link:link.ok?link.url:null};if(isV100(captured.source)){$('share-publish').hidden=$('share-author-label').hidden=$('share-publish-help').hidden=false;if(officialDraft(captured))$('share-public-status').textContent='Publicar atualiza o card principal na Hostinger e no Pages.';else void ownPublications().then(list=>{if(token!==shareGeneration||captured!==doc||!$('share-dialog').open)return;const publication=list.items.find(m=>m.campaignId===captured.source.campaignId);if(publication){shareResult.publication=publication;$('share-withdraw').hidden=publication.status!=='published';$('share-public-status').textContent=publication.status==='published'?'Esta missão já está na comunidade. Publicar esta edição preserva as versões anteriores.':'Esta missão foi retirada do catálogo. Você pode publicar novamente.';}}).catch(()=>{});}readyShares.set(captured,{snapshot,result});updateWorkflowStatus();$('share-download').disabled=false;$('share-download').hidden=false;$('share-channel').hidden=false;$('share-copy').hidden=$('share-link-label').hidden=!link.ok;$('share-link').value=link.ok?link.url:'';$('share-help').textContent=link.ok?'Copie o link e envie. A outra pessoa abre para jogar, sem instalar o Studio.':link.message;$('share-channel').textContent=link.ok?'O link leva à versão testada. As próximas edições não mudam esse desafio.':'Você também pode enviar o arquivo e abri-lo pelo Studio.';$('share-download').classList.toggle('primary',!link.ok);}else{$('share-fix').hidden=result.state!=='fixes';$('share-test').hidden=result.state!=='test';$('share-retry').hidden=result.state!=='error';}
 }
 function closeShare({restoreFocus=true}={}){if($('test-dialog').open)v100Test?.pause(false);shareGeneration++;shareResult=null;if(!restoreFocus)dialogFocus.delete($('share-dialog'));$('share-dialog').close();}
 $('share').onclick=openShare;$('share-close').onclick=closeShare;$('share-dialog').addEventListener('cancel',event=>{event.preventDefault();closeShare();});$('share-retry').onclick=()=>{closeShare({restoreFocus:false});openShare();};
@@ -1808,7 +1810,7 @@ $('share-publish').onclick=async()=>{
  const result=shareResult;if(!result||result.document!==doc||result.snapshot!==doc.serialize()){closeShare();announce('Sua edição mudou. Compartilhe a versão atual.',true);return;}
  const author=$('share-author').value.trim();if(!author){$('share-public-status').textContent='Informe seu nome para publicar.';$('share-author').focus();return;}
  const token=shareGeneration;$('share-publish').disabled=true;$('share-public-status').textContent='Conferindo e publicando sua missão…';
- try{const mission=await publishCommunity(result.pkg,author);if(token!==shareGeneration||shareResult!==result)return;markShared(result);result.publication=mission;$('share-withdraw').hidden=false;$('share-public-status').textContent='Publicada! Sua missão já aparece na entrada do Minerbot.';$('share-publish').textContent='Publicar esta versão novamente';}
+ try{const mission=await publishCommunity(result.pkg,author,officialDraft(doc));if(token!==shareGeneration||shareResult!==result)return;markShared(result);result.publication=mission;$('share-withdraw').hidden=officialDraft(doc);$('share-public-status').textContent=officialDraft(doc)?'Clássica publicada no card principal.':'Publicada! Sua missão já aparece na entrada do Minerbot.';$('share-publish').textContent='Publicar esta versão novamente';}
  catch(error){if(token===shareGeneration)$('share-public-status').textContent=error.message??'Não foi possível publicar. Sua criação foi preservada.';}
  finally{if(token===shareGeneration)$('share-publish').disabled=false;}
 };

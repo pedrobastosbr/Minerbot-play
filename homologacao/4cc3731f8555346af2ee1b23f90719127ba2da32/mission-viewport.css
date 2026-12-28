@@ -19,7 +19,9 @@ body main.mission-viewport[data-phone-bleed] {
   --menu-height:46px;
   padding-bottom:0;
   background:#000;
-  --safe-top:max(env(safe-area-inset-top),var(--embed-safe-top, 0px), clamp(0px, var(--installed-screen-height, 0px) - 100dvh, 10dvh));
+  /* Studio measures how much of the notch actually overlaps the iframe.
+     Zero is a valid measurement when iOS already reserved the status bar. */
+  --safe-top:var(--embed-safe-top, max(env(safe-area-inset-top, 0px), clamp(0px, var(--installed-screen-height, 0px) - 100dvh, 10dvh)));
 }
 body main.mission-viewport > .mine-stage {
   width:100%!important;

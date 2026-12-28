@@ -510,3 +510,17 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
  user-select:none
 }
 #phase-grid .cover-board{width:100%;margin-bottom:8px;pointer-events:none}
+#phase-grid button{
+ display:block;position:relative;width:100%;padding:0;border:0;background:transparent;
+ color:inherit;font:inherit;cursor:grab
+}
+#phase-grid button:hover,#phase-grid button:focus-visible{color:var(--gold)}
+#phase-grid button:is(:hover,:focus-visible,[data-drop]) .cover-board{
+ outline:2px solid var(--gold);outline-offset:2px
+}
+#phase-grid button.dragging{opacity:.55;cursor:grabbing}
+#phase-grid button[data-drop]::after{
+ content:"";position:absolute;top:0;bottom:0;width:3px;border-radius:3px;background:var(--gold)
+}
+#phase-grid button[data-drop=before]::after{left:calc(clamp(8px,1.2vw,24px) / -2 - 1px)}
+#phase-grid button[data-drop=after]::after{right:calc(clamp(8px,1.2vw,24px) / -2 - 1px)}

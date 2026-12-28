@@ -1,31 +1,31 @@
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=5f12d234c1c2';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=f9c88ebec11b';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=5f12d234c1c2';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=5f12d234c1c2';
+import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=f9c88ebec11b';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=f9c88ebec11b';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=5f12d234c1c2';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=f9c88ebec11b';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=5f12d234c1c2';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=5f12d234c1c2';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=5f12d234c1c2';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=5f12d234c1c2';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=f9c88ebec11b';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=f9c88ebec11b';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=f9c88ebec11b';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=f9c88ebec11b';
 import {baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=5f12d234c1c2';
+import {createV100Embed} from './v100-embed.mjs?build=f9c88ebec11b';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=5f12d234c1c2';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=5f12d234c1c2';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=5f12d234c1c2';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=5f12d234c1c2';
-import {createServicePreviewController} from './service-preview.mjs?build=5f12d234c1c2';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=5f12d234c1c2';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=5f12d234c1c2';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=5f12d234c1c2';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=5f12d234c1c2';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=5f12d234c1c2';
+import {verifyWithLocalService} from './service-client.mjs?build=f9c88ebec11b';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=f9c88ebec11b';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=f9c88ebec11b';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=f9c88ebec11b';
+import {createServicePreviewController} from './service-preview.mjs?build=f9c88ebec11b';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=f9c88ebec11b';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=f9c88ebec11b';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=f9c88ebec11b';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=f9c88ebec11b';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=f9c88ebec11b';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -1309,23 +1309,78 @@ function updateGridAccess(){
 }
 desktopGrid.addEventListener('change',updateGridAccess);
 updateGridAccess();
+let gridObserver,draggedPhase;
+function clearGridDrag(){
+ draggedPhase?.classList.remove('dragging');
+ draggedPhase=null;
+ phaseGrid.querySelector('[data-drop]')?.removeAttribute('data-drop');
+}
+function clearPhaseGrid(){
+ clearGridDrag();
+ gridObserver?.disconnect();
+ phaseGrid.replaceChildren();
+ pruneComponentPreviews();
+}
+function renderPhaseGrid(){
+ const scrollTop=phaseGrid.scrollTop;
+ clearPhaseGrid();
+ const source=doc.source;
+ gridObserver=observePhaseBoards(phaseGrid,source);
+ source.phases.forEach((phase,index)=>{
+  const item=element('li');
+  const board=element('span',{class:'cover-board','data-index':index});
+  const tile=button('',()=>{
+   overview.close();
+   selectPhase(phase.id);
+   $('phase-title').focus({preventScroll:true});
+  },{title:phase.name,draggable:'true','data-phase-id':phase.id,'data-index':index});
+  tile.append(board,phaseLabel(index,source));
+  item.append(tile);
+  phaseGrid.append(item);
+  gridObserver.observe(board);
+ });
+ phaseGrid.scrollTop=scrollTop;
+}
+phaseGrid.addEventListener('dragstart',event=>{
+ const tile=event.target.closest('button');
+ if(!tile)return;
+ draggedPhase=tile;
+ event.dataTransfer.effectAllowed='move';
+ event.dataTransfer.setData('text/plain',tile.textContent);
+ tile.classList.add('dragging');
+});
+phaseGrid.addEventListener('dragover',event=>{
+ if(!draggedPhase)return;
+ const tile=event.target.closest('button');
+ const previous=phaseGrid.querySelector('[data-drop]');
+ if(previous!==tile)previous?.removeAttribute('data-drop');
+ if(!tile||tile===draggedPhase)return;
+ event.preventDefault();
+ event.dataTransfer.dropEffect='move';
+ const from=Number(draggedPhase.dataset.index);
+ const to=Number(tile.dataset.index);
+ tile.dataset.drop=from<to?'after':'before';
+});
+phaseGrid.addEventListener('dragleave',event=>{
+ const tile=event.target.closest('button');
+ if(tile&&!tile.contains(event.relatedTarget))tile.removeAttribute('data-drop');
+});
+phaseGrid.addEventListener('drop',event=>{
+ if(!draggedPhase)return;
+ event.preventDefault();
+ const tile=event.target.closest('button');
+ const id=draggedPhase.dataset.phaseId;
+ clearGridDrag();
+ if(!tile||tile.dataset.phaseId===id)return;
+ const index=Number(tile.dataset.index);
+ if(edit({type:'reorder-phase',phaseId:id,index}).ok)renderPhaseGrid();
+});
+phaseGrid.addEventListener('dragend',clearGridDrag);
+overview.addEventListener('close',()=>{if(!overview.open)clearPhaseGrid();});
 $('show-phase-grid').onclick=()=>{
  if(!desktopGrid.matches||overview.open)return;
- const source=doc.source;
- const observer=observePhaseBoards(phaseGrid,source);
- source.phases.forEach((phase,index)=>{
-  const item=element('li',{title:phase.name});
-  const board=element('span',{class:'cover-board','data-index':index});
-  item.append(board,phaseLabel(index,source));
-  phaseGrid.append(item);
-  observer.observe(board);
- });
- overview.addEventListener('close',()=>{
-  observer.disconnect();
-  phaseGrid.replaceChildren();
-  pruneComponentPreviews();
- },{once:true});
  overview.showModal();
+ renderPhaseGrid();
  phaseGrid.scrollTop=0;
 };
 $('close-phase-grid').onclick=()=>overview.close();

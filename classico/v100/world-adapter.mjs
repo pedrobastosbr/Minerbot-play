@@ -1,6 +1,6 @@
 import {compileV100Campaign} from './authoring.mjs';
 import * as original from './runtime/world.mjs?v=phase-portals';
-import {lastV100Command,stationClock,createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=phase-portals';
+import {canUndoPhase,undoPhase,lastV100Command,stationClock,createV100Session,mutableV100State,commandV100Session,saveV100Progress,loadV100Progress,pauseV100Session,restoreV100Session,serializeV100Session} from './session.mjs?v=phase-portals';
 export * from './runtime/world.mjs?v=phase-portals';
 let runtime=null,source=null,options=null,nonce='',lastNotice=0;
 let timing=null,timingKey=null;
@@ -28,6 +28,19 @@ function startPhaseTest(){
 export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;startPhaseTest();loadTiming();options.classic?.initialize(mutableV100State(runtime),runtime);pauseV100Session(runtime,false);return mutableV100State(runtime);}
 export function newGame(){const result=compileV100Campaign(source);if(!result.ok)throw Error('Desafio inválido.');return result.state;}
 export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;options.classic?.newOperation(mutableV100State(runtime));startPhaseTest();timing=null;saveTiming();if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
+export function canUndoTest(){
+ return canUndoPhase(runtime);
+}
+export function undoTest(){
+ const restored=undoPhase(runtime);
+ if(!restored.ok)return null;
+ runtime=restored.runtime;
+ if(!runtime.commandCount)timing=null;
+ else if(timing)timing.end=null;
+ saveTiming();
+ saveAuthoringProgress(true);
+ return mutableV100State(runtime);
+}
 export function saveAuthoringProgress(force=false){if(runtime&&!options.preview&&!options.practice){saveV100Progress(localStorage,runtime);notifyAuthoring(force);}}
 export function notifyAuthoring(force=false){
  if(options?.classic||parent===window||!runtime||options?.preview)return;

@@ -164,7 +164,16 @@ export function commandV100Session(runtime,command,callbacks={}){
  callbacks.walkClosedExit=c.mode==='phase-sequence'&&!world.mineExitOpen(s);
  const level=world.current(s),originX=s.x,originY=s.y,actions=level.actions??0;
  const rocks=(command.type==='step'||command.type==='useTool')?level.fragile:null;
+ const previousTurns=s.turns;
  const previousFloor=s.floor,value=method(s,...args);
+ // Keep automatic effects with the action that caused them. A blocked move
+ // and the initial jump to a selected floor are not player actions.
+ if(c.mode==='phase-sequence'){
+  const moved=s.floor!==previousFloor||s.x!==originX||s.y!==originY||level.actions>actions;
+  if(command.type==='restartFloor'||command.type==='inspectFloor')delete c.undoIndex;
+  else if(command.type!=='charge'&&(command.type!=='step'||moved)&&
+          (command.type!=='rotate'||s.turns!==previousTurns))c.undoIndex=c.commands.length;
+ }
  // Old recordings charged on actions. Mark new actions even when no LED moves.
  if(world.current(s)===level&&level.actions>actions&&['step','rotate','useTool'].includes(command.type)&&(level.receiver||level.extraChargers?.some(station=>station.receiver))){
   if(!callbacks.replay)command={...command,timedSupply:true};
@@ -212,13 +221,24 @@ export function restoreV100Session(text,expected={}){
  try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||d.version!==1||Object.keys(d).filter(k=>k!=='isolatedPortal').sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
  if(expected.isolatedPortal!==undefined&&expected.isolatedPortal!==d.isolatedPortal)return fail('SAVE_CONTENT_MISMATCH','Teste de outra saída.');
  if(expected.source&&canonical(expected.source)!==canonical(d.source)||expected.contentVersion&&expected.contentVersion!==d.contentVersion||expected.mode&&expected.mode!==d.mode)return fail('SAVE_CONTENT_MISMATCH','Partida de outro conteúdo preservada.');
+ return replaySession(d);
+ }catch{return fail('SAVE_INVALID','Não foi possível reconstruir esta partida.');}
+}
+function replaySession(d){
  const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}
  // A completed replay must keep the historical final state used to verify its proof.
  const state=mutableV100State(result.runtime);
  if(!state.completed)world.restoreMagnets(state);
  pauseV100Session(result.runtime,d.paused);
  return result;
- }catch{return fail('SAVE_INVALID','Não foi possível reconstruir esta partida.');}
+}
+export function canUndoPhase(runtime){
+ return context(runtime).undoIndex!==undefined;
+}
+export function undoPhase(runtime){
+ const c=context(runtime);
+ if(!canUndoPhase(runtime))return fail('UNDO_UNAVAILABLE','Nenhuma ação para desfazer.');
+ return replaySession({...c,commands:c.commands.slice(0,c.undoIndex)});
 }
 export function listV100Checkpoints(runtime){
  return [...context(runtime).checkpoints.values()].reverse().map(checkpoint=>({...checkpoint}));

@@ -76,7 +76,8 @@ main[data-phone-bleed][data-side-menu] .mission-actions-bar{
 }
 main[data-side-menu] .mission-menu-items{flex-direction:column;gap:4px}
 
-.mission-menu-items #reset-phase-test{font:700 10px/1 monospace;letter-spacing:0}
+.mission-menu-items #undo-phase-test:disabled{opacity:.45;cursor:default}
+.mission-menu-items :is(#reset-phase-test,#undo-phase-test){font:700 10px/1 monospace;letter-spacing:0}
 main[data-phone-bleed] .mission-menu-items :is(button,a){
   position:relative;width:var(--key-size);height:var(--key-size);
 }
@@ -86,3 +87,6 @@ main[data-phone-bleed] .mission-menu-items :is(button,a)::after{
   content:"";position:absolute;inset:-4px;border-radius:50%;
 }
 main[data-phone-bleed][data-side-menu] .mission-menu-items{gap:6px}
+main:not([data-side-menu]) .mission-menu-items:has(#undo-phase-test){
+  width:100%;justify-content:center;gap:clamp(6px,calc((100% - 232px) / 4),20px);
+}

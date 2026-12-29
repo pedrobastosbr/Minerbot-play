@@ -12,7 +12,7 @@ import {bindInventoryClose} from '../../inventory-dialog.mjs';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=slate-1';
-import {continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,confirmOfficialCompletion,missionDuration} from './world-adapter.mjs?v=phase-portals';
+import {canUndoTest,undoTest,continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,confirmOfficialCompletion,missionDuration} from './world-adapter.mjs?v=phase-portals';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
@@ -79,6 +79,7 @@ function updateBattery() {
 const training=authoredChallenge.training;
 const classic=authoredChallenge.options.classic;
 const zeroBased=Boolean(classic)||usesBaseZero(authoredChallenge.source);
+let undoButton;
 let state=initializeV100Game(authoredChallenge.source,authoredChallenge.options);
 training?.prepare(state);
 document.title=authoredChallenge.source.title+' · Minerbot v100';
@@ -426,6 +427,7 @@ function showBoardHint(message){
   boardHintTimer=setTimeout(()=>{hint.hidden=true;},4200);
 }
 function refresh(message){
+  if(undoButton)undoButton.disabled=!canUndoTest();
   classic?.update?.(state);
   if(message){
     status.textContent=gameText(message);
@@ -2665,6 +2667,26 @@ if(!authoredChallenge.options.preview){
   }
   items.append(document.querySelector('#open-inventory-mobile'));
   if(studioTest&&authoredChallenge.options.mode==='phase-sequence'){
+    undoButton=document.createElement('button');
+    undoButton.id='undo-phase-test';
+    undoButton.textContent='UNDO';
+    undoButton.title='Undo last action';
+    undoButton.onclick=()=>{
+      const previous=undoTest();
+      if(!previous)return;
+      state=previous;
+      transition=null;
+      pointer=null;
+      gameOverStarted=null;
+      gameOverOverlay.hidden=true;
+      Object.assign(tracks,makeDrive());
+      syncVisuals();
+      hatchOpenedAt=-Infinity;
+      invalidateFloor();
+      refresh('Action undone.');
+      canvas.focus({preventScroll:true});
+    };
+    items.append(undoButton);
     const resetTest=document.createElement('button');
     resetTest.id='reset-phase-test';
     resetTest.textContent='RESET';

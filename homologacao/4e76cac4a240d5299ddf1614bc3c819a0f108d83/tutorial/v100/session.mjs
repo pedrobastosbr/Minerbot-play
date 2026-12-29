@@ -161,7 +161,7 @@ export function commandV100Session(runtime,command,callbacks={}){
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
  // Both drill commands remove the fragile wall in the native engine. Only
  // authored mineral walls leave a deposit, including during command replay.
- callbacks.walkClosedExit=c.isolatedPortal!==undefined&&s.floor===1&&!world.mineExitOpen(s);
+ callbacks.walkClosedExit=c.mode==='phase-sequence'&&!world.mineExitOpen(s);
  const level=world.current(s),originX=s.x,originY=s.y,actions=level.actions??0;
  const rocks=(command.type==='step'||command.type==='useTool')?level.fragile:null;
  const previousFloor=s.floor,value=method(s,...args);

@@ -2664,6 +2664,17 @@ if(!authoredChallenge.options.preview){
     action.innerHTML='<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   }
   items.append(document.querySelector('#open-inventory-mobile'));
+  if(studioTest&&authoredChallenge.options.mode==='phase-sequence'){
+    const resetTest=document.createElement('button');
+    resetTest.id='reset-phase-test';
+    resetTest.textContent='RESET';
+    resetTest.title='Restart test from initial setup';
+    resetTest.onclick=()=>{
+      pointer=null;
+      restart();
+    };
+    items.append(resetTest);
+  }
   document.querySelector('.view-controls').remove();
   document.querySelector('#lesson-nav')?.remove();
   classic?.mount(bar,items);

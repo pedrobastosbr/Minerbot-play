@@ -15,7 +15,9 @@ body main.mission-viewport {
 body main.mission-viewport[data-phone-bleed] {
   position:fixed;inset:0;width:100%;height:auto;
   --cell:calc(100vw / 6);
-  --menu-bottom:clamp(0px,calc((var(--footer-height) - 44px + var(--safe-bottom)) / 2),calc(var(--footer-height) - 44px));
+  --key-size:38px;
+  --key-space:calc(var(--footer-height) - var(--key-size));
+  --menu-bottom:calc((var(--key-space) + min(var(--safe-bottom),var(--key-space) / 3)) / 2);
   --menu-height:46px;
   padding-bottom:0;
   background:#000;
@@ -73,3 +75,14 @@ main[data-phone-bleed][data-side-menu] .mission-actions-bar{
   border-radius:24px;background:#191a19;
 }
 main[data-side-menu] .mission-menu-items{flex-direction:column;gap:4px}
+
+.mission-menu-items #reset-phase-test{font:700 10px/1 monospace;letter-spacing:0}
+main[data-phone-bleed] .mission-menu-items :is(button,a){
+  position:relative;width:var(--key-size);height:var(--key-size);
+}
+main[data-phone-bleed] .mission-menu-items svg{width:20px;height:20px}
+/* Keep a finger-sized target around the smaller face. */
+main[data-phone-bleed] .mission-menu-items :is(button,a)::after{
+  content:"";position:absolute;inset:-4px;border-radius:50%;
+}
+main[data-phone-bleed][data-side-menu] .mission-menu-items{gap:6px}

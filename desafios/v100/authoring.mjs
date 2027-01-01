@@ -90,6 +90,7 @@ export function validateV100Campaign(source){
  if(record(source.base,['templateId'],'/base',['offers','chargerSessions','hub']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
  if(source.base?.hub!==undefined&&(source.base.templateId!==openBaseId||!validHub(source.base.hub,source.phases)))
   add('HUB_INVALID','/base/hub','Revise posições, cores, destinos e o portal inicial da Base.');
+ if(source.base?.hub?.initial===null)add('HUB_EMPTY','/base/hub','Coloque um portal e crie seu desafio para testar a campanha.');
  validateOffers(source.base?.offers,'/base/offers');
  const sessions=source.base?.chargerSessions;
  if(sessions!==undefined){

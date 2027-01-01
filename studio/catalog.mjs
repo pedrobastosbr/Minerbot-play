@@ -58,7 +58,7 @@ export function saveEditorView(storage,document,phaseId){
  try{storage.setItem(VIEW_PREFIX+encodeURIComponent(document.source.campaignId),JSON.stringify({version:1,revision:document.revision,phaseId}));return {ok:true};}catch{return fail('Seleção da fase apenas em memória.');}
 }
 export function readEditorView(storage,document){
- const source=document.source,fallback=source.phases[0].id;
+ const source=document.source,fallback=source.base?.hub?BASE_SELECTION:source.phases[0].id;
  try{const text=storage.getItem(VIEW_PREFIX+encodeURIComponent(source.campaignId));if(typeof text!=='string'||text.length>2048)return fallback;const value=JSON.parse(text);
   if(value?.version!==1||value.revision!==document.revision)return fallback;
   if(source.phases.some(p=>p.id===value.phaseId))return value.phaseId;

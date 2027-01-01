@@ -1217,15 +1217,8 @@ function drawEnvironment(time,rockAt){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
       if(portal.color){
-        const open=portalOpen(state,portal);
-        drawHatch(portal,false,open?1:0,null);
-        const x=boardX(portal.x)+tile*.5,y=boardY(portal.y)+tile*.5;
-        ctx.save();ctx.beginPath();ctx.arc(x,y,tile*.29,0,Math.PI*2);
-        ctx.strokeStyle='#ccc';ctx.lineWidth=tile*.09;ctx.stroke();
-        ctx.strokeStyle=portalColors[portal.color][1];ctx.lineWidth=tile*.065;ctx.stroke();
-        ctx.fillStyle='#171b1c';ctx.fill();ctx.fillStyle=open?'#fff':'#c1c7c6';
-        ctx.font='bold '+Math.round(tile*.32)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillText(open?'↑':'×',x,y);ctx.restore();
+        drawHomePortal(ctx,homeArt,homeStencil,boardX(portal.x),boardY(portal.y),tile,
+          portal.x===COLS-1?'west':'east',portalOpen(state,portal),time,landscape,portalColors[portal.color][1]);
         continue;
       }
       drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?(authoredChallenge.options.isolatedPortal??'EXIT'):zeroBased?portal.target:portal.target+1);

@@ -27,7 +27,7 @@ export function initialMainCampaign(){
 
 export function validHub(hub,phases){
  const cell=p=>p&&Number.isInteger(p.x)&&p.x>=0&&p.x<6&&Number.isInteger(p.y)&&p.y>=0&&p.y<11;
- if(!Array.isArray(phases)||!cell(hub?.spawn)||!Array.isArray(hub.portals)||hub.portals.length!==5)return false;
+ if(!Array.isArray(phases)||!cell(hub?.spawn)||!Array.isArray(hub.portals)||hub.portals.length>5)return false;
  const cells=new Set(),colors=new Set(),targets=new Set();
  for(const p of [hub.spawn,...hub.portals]){
   if(!cell(p)||cells.has(p.x+','+p.y))return false;
@@ -41,5 +41,6 @@ export function validHub(hub,phases){
    targets.add(p.phaseId);
   }
  }
+ if(!targets.size)return hub.initial===null;
  return hub.portals.some(p=>p.color===hub.initial&&p.phaseId!==null);
 }

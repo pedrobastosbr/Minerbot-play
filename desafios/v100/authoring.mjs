@@ -46,7 +46,36 @@ export function officialBase(source){
   base.charges=sessions[0];
   base.extraChargers=reservePads.map((pad,i)=>({...pad,charges:sessions[i+1]}));
  }
+ const layout=source?.base?.layout;
+ if(layout){
+  for(const key of ['shop','collector','down','dock'])Object.assign(base[key],layout[key]);
+  base.charger={...layout.chargers[0]};
+  base.extraChargers=baseStations(base).slice(1).map((pad,i)=>({...pad,...layout.chargers[i+1]}));
+  base.walls=structuredClone(layout.walls);
+  base.plants=layout.plants.map(at=>({...at,sprite:0}));
+ }
  return base;
+}
+export function baseLayout(source){
+ if(source.base.layout)return structuredClone(source.base.layout);
+ const base=officialBase(source),point=({x,y})=>({x,y});
+ return {spawn:point(baseline),shop:point(base.shop),collector:point(base.collector),
+  down:point(base.down),dock:point(base.dock),chargers:baseStations(base).map(point),walls:[],plants:[]};
+}
+export function validBaseLayout(base){
+ const layout=base.layout;
+ if(!plain(layout)||Object.keys(layout).length!==8||!Array.isArray(layout.chargers)||layout.chargers.length!==4||
+    !Array.isArray(layout.walls)||!Array.isArray(layout.plants)||layout.walls.length+layout.plants.length>66)return false;
+ const valid=p=>plain(p)&&Object.keys(p).length===2&&Number.isInteger(p.x)&&p.x>=0&&p.x<6&&Number.isInteger(p.y)&&p.y>=0&&p.y<11;
+ const key=p=>p.x+','+p.y;
+ const occupied=new Set(officialBase({base:{templateId:base.templateId}}).crates.map(key));
+ const {spawn,shop,collector,down,dock,chargers,walls,plants}=layout;
+ if(!valid(spawn))return false;
+ for(const p of [shop,collector,down,dock,...chargers,...walls,...plants]){
+  if(!valid(p)||occupied.has(key(p)))return false;
+  occupied.add(key(p));
+ }
+ return !occupied.has(key(spawn))||chargers.some(p=>key(p)===key(spawn));
 }
 function emptyRoom(name,x,y){
  const entry={x,y,turns:0};
@@ -80,7 +109,8 @@ export function validateV100Campaign(source){
    for(const key of ['price','repairCost'])integer(offer[key],0,99999,row+'/'+key);
   }
  }
- if(record(source.base,['templateId'],'/base',['offers','chargerSessions']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
+ if(record(source.base,['templateId'],'/base',['offers','chargerSessions','layout']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
+ if(source.base?.layout!==undefined&&!validBaseLayout(source.base))add('VALUE_UNSUPPORTED','/base/layout','Revise as posições da Base.');
  validateOffers(source.base?.offers,'/base/offers');
  const sessions=source.base?.chargerSessions;
  if(sessions!==undefined){
@@ -250,7 +280,7 @@ export function compileV100Campaign(source,{preserveIds=false}={}){
    if(end)f.exit={x:end.x,y:end.y};
    if(next)f.down={x:next.x,y:next.y};
   }else if(i===source.phases.length-1)f.exit=exit;else f.down=exit;return f;})];
- const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};if(usesBaseZero(source)){state.unlocked=1;state.docks=[0];}
+ const state=structuredClone(baseline);state.floors=floors;if(source.base.layout)Object.assign(state,source.base.layout.spawn);state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};if(usesBaseZero(source)){state.unlocked=1;state.docks=[0];}
  if(source.base.templateId===classicBaseId){
   state.classicEnergy=true;
   const epilogue=floors.length;

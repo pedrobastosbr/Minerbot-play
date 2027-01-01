@@ -1,6 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=65c2ac39fba3';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=46dfdb4bd337';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -210,6 +210,9 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const offer=workshopOffer(target,cmd.tool);
    target.offers??={};
    target.offers[cmd.tool]={...offer,[cmd.key]:cmd.value};
+  }else if(cmd.type==='base-layout'){
+   if(next.profile!==V100_PROFILE||!validBaseLayout({...next.base,layout:cmd.layout}))return fail('Escolha uma célula livre da Base.');
+   next.base.layout=clone(cmd.layout);
   }else if(cmd.type==='base-charger'){
    if(next.profile!==V100_PROFILE||!Number.isInteger(cmd.index)||cmd.index<0||cmd.index>3||!Number.isInteger(cmd.sessions)||cmd.sessions<0||cmd.sessions>5)return fail('Recarga inválida.');
    const base=officialBase(next);

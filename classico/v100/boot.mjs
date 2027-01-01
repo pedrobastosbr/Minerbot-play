@@ -1,3 +1,4 @@
+import {initialMainCampaign} from './main-campaign.mjs';
 import {initialClassicMission} from './classic-maps.mjs';
 import {readV100Package} from './package-reader.mjs';
 
@@ -9,6 +10,9 @@ async function readPublicClassic(path){
 export async function loadV100Challenge(){
  const url=new URL(location.href);
  const service=document.body.hasAttribute('data-official-service')?await import('../../official.mjs'):null;
+ if(url.searchParams.get('campaign')==='main')return {
+  source:initialMainCampaign(),options:{mode:'campaign',contentVersion:'main-hub-1'}
+ };
  const read=service?.readClassic??(location.hostname==='pedrobastosbr.github.io'?readPublicClassic:null);
  let version=url.searchParams.get('version');
  if(version===null)version=(read?(await read('')).mission?.version:null)??'initial-1';

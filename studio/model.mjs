@@ -1,5 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=c01e25e3337d';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=8c9ad5287e1f';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
+import {validHub} from '../desafios/v100/main-campaign.mjs';
 import {baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
@@ -169,7 +170,19 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   const maxPhases=phaseLimit(next),p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>!VEGETATION_TYPES.includes(c.type)&&c.id!==ignore&&c.at.x===x&&c.at.y===y);
   const canPosition=(type,ignore)=>VEGETATION_TYPES.includes(type)?isPlantPosition(cmd.x,cmd.y):free(cmd.x,cmd.y,ignore);
-  if(cmd.type==='shop-offer'){
+  if(['hub-position','hub-target','hub-initial'].includes(cmd.type)){
+   const hub=next.base.hub;
+   if(!hub)return fail('Esta Base não possui portais coloridos.');
+   const portal=hub.portals.find(q=>q.color===cmd.color);
+   if(cmd.type==='hub-initial')hub.initial=cmd.color;
+   else if(cmd.type==='hub-position'){
+    const piece=cmd.color===undefined?hub.spawn:portal;
+    if(!piece)return fail('Portal desconhecido.');
+    Object.assign(piece,{x:cmd.x,y:cmd.y});
+   }else if(portal)portal.phaseId=cmd.target;
+   else return fail('Portal desconhecido.');
+   if(!validHub(hub,next.phases))return fail('Escolha uma posição livre e vincule uma missão ao portal inicial.');
+  }else if(cmd.type==='shop-offer'){
    const target=cmd.phaseId==='@base'?next.base:node?.type==='shop'?node.props:null;
    if(next.profile!==V100_PROFILE||!target||!V100_TOOLS.includes(cmd.tool)||!['price','repairCost','stock'].includes(cmd.key))return fail('Oferta inválida.');
    if(!(cmd.key==='stock'&&cmd.value===null)&&(!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>99999))return fail('Use um inteiro entre 0 e 99999.');
@@ -215,7 +228,8 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    for(const o of copy.objectives){o.id=map.get(o.id);o.collectorId=map.get(o.collectorId)??o.collectorId;o.deliveryIds=o.deliveryIds.map(id=>map.get(id)??id);}
    if(!pasted)copy.name=([...original.name].slice(0,70).join('')+' · cópia');
    next.phases.splice(next.phases.indexOf(p)+1,0,copy);
-  }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');next.phases.splice(next.phases.indexOf(p),1);
+  }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');if(next.base.hub?.portals.some(q=>q.phaseId===p.id))return fail('Altere o destino do portal na Base antes de remover esta missão.');
+   next.phases.splice(next.phases.indexOf(p),1);
   }else if(cmd.type==='reorder-phase'){
    const index=next.phases.indexOf(p);
    const target=cmd.index??(index+cmd.direction);

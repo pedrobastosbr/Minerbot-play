@@ -1,6 +1,7 @@
 import {usesBaseZero} from './authoring.mjs';
 import {gameText} from './english.mjs';
 import {sceneLoader} from '../../scene-art.mjs';
+import {portalColors} from './main-campaign.mjs';
 import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
 import {slatePainter,loadArt} from '../../slate.mjs?v=2';
 import {drawPairs} from '../../internal-art.mjs';
@@ -307,7 +308,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
+  if(base&&!level.hub)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
@@ -1215,6 +1216,18 @@ function drawEnvironment(time,rockAt){
   if(level.portals){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
+      if(portal.color){
+        const open=portalOpen(state,portal);
+        drawHatch(portal,false,open?1:0,null);
+        const x=boardX(portal.x)+tile*.5,y=boardY(portal.y)+tile*.5;
+        ctx.save();ctx.beginPath();ctx.arc(x,y,tile*.29,0,Math.PI*2);
+        ctx.strokeStyle='#ccc';ctx.lineWidth=tile*.09;ctx.stroke();
+        ctx.strokeStyle=portalColors[portal.color][1];ctx.lineWidth=tile*.065;ctx.stroke();
+        ctx.fillStyle='#171b1c';ctx.fill();ctx.fillStyle=open?'#fff':'#c1c7c6';
+        ctx.font='bold '+Math.round(tile*.32)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(open?'↑':'×',x,y);ctx.restore();
+        continue;
+      }
       drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?(authoredChallenge.options.isolatedPortal??'EXIT'):zeroBased?portal.target:portal.target+1);
     }
   }else if (hasDownHatch(state)) {

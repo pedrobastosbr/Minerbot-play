@@ -61,38 +61,16 @@ export function drawPhasePortal(ctx,art,x,y,tile,up,opening,side,column,time){
   ctx.restore();
 }
 
-// Repaint only the red enamel. The metal, shadows and stencil keep their original texture.
-const homeVariants=new Map();
-function homeVariant(art,tint){
- if(!tint||tint==='#ee514b')return art;
- const key=art.src+'|'+tint;
- if(homeVariants.has(key))return homeVariants.get(key);
- const surface=document.createElement('canvas');
- surface.width=art.naturalWidth;surface.height=art.naturalHeight;
- const paint=surface.getContext('2d');
- paint.drawImage(art,0,0);
- const pixels=paint.getImageData(0,0,surface.width,surface.height),data=pixels.data;
- const rgb=[1,3,5].map(start=>parseInt(tint.slice(start,start+2),16)/255);
- for(let i=0;i<data.length;i+=4){
-  const r=data[i],g=data[i+1],b=data[i+2],neutral=Math.max(g,b);
-  if(r-neutral<12||r<neutral*1.25)continue;
-  const pigment=r-neutral;
-  for(let j=0;j<3;j++)data[i+j]=neutral+pigment*rgb[j];
- }
- paint.putImageData(pixels,0,0);homeVariants.set(key,surface);
- return surface;
-}
-
 // Home checkpoints use the same footprint as the yellow phase portal.
 // Only the housing rotates. The H stays upright even on a west-facing pad.
-export function drawHomePortal(ctx,art,stencil,x,y,tile,side,active,time,landscape=false,tint){
+export function drawHomePortal(ctx,art,stencil,x,y,tile,side,active,time,landscape=false){
   if(!art.naturalWidth)return;
   ctx.save();
   ctx.translate(x+tile/2,y+tile/2);
   ctx.save();
   ctx.rotate(angles[side]??0);
   ctx.scale(tile/390,tile/390);
-  ctx.drawImage(homeVariant(art,tint),-200,-204,512,412);
+  ctx.drawImage(art,-200,-204,512,412);
   if(active)drawPhasePortalLed(ctx,time,1);
   ctx.restore();
   if(landscape)ctx.rotate(-Math.PI/2);

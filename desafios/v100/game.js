@@ -1,7 +1,6 @@
 import {usesBaseZero} from './authoring.mjs';
 import {gameText} from './english.mjs';
 import {sceneLoader} from '../../scene-art.mjs';
-import {portalColors} from './main-campaign.mjs';
 import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
 import {slatePainter,loadArt} from '../../slate.mjs?v=2';
 import {drawPairs} from '../../internal-art.mjs';
@@ -308,7 +307,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  if(base&&!level.hub)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
+  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
@@ -1216,11 +1215,6 @@ function drawEnvironment(time,rockAt){
   if(level.portals){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
-      if(portal.color){
-        drawHomePortal(ctx,homeArt,homeStencil,boardX(portal.x),boardY(portal.y),tile,
-          portal.x===COLS-1?'west':'east',portalOpen(state,portal),time,landscape,portalColors[portal.color][1]);
-        continue;
-      }
       drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?(authoredChallenge.options.isolatedPortal??'EXIT'):zeroBased?portal.target:portal.target+1);
     }
   }else if (hasDownHatch(state)) {

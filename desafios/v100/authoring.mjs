@@ -1,4 +1,3 @@
-import {validHub} from './main-campaign.mjs';
 import {pipeTypes,orientations,addPipes,pipePowerModes,pipeIntervals} from './pipes.mjs';
 import {TOOLS,catalogTools,toolCapacity} from './runtime/equipment.mjs';
 export {squareCoupling} from './runtime/battery.mjs';
@@ -38,12 +37,6 @@ export function baseStations(base){
  return [{...base.charger,charges:base.charges},...(base.extraChargers??reservePads.map(p=>({...p,charges:0})))];
 }
 export function officialBase(source){
- const hub=source?.base?.hub;
- if(hub)return {
-  ...emptyRoom('00 · Base',hub.spawn.x,hub.spawn.y),spawn:{...hub.spawn},hub:true,
-  portals:hub.portals.map(p=>({...p,target:p.phaseId===null?null:source.phases.findIndex(f=>f.id===p.phaseId)+1,
-   locked:p.phaseId===null||p.color!==hub.initial,required:[]}))
- };
  const base={...structuredClone(baseline.floors[0]),dock:{x:1,y:5}};
  if(source&&usesBaseZero(source))Object.assign(base,{name:'00 · Base',required:[],crates:[],dock:{...HOME_PADS[0]},
   extraChargers:reservePads.map(p=>({...p,charges:4}))});
@@ -87,10 +80,7 @@ export function validateV100Campaign(source){
    for(const key of ['price','repairCost'])integer(offer[key],0,99999,row+'/'+key);
   }
  }
- if(record(source.base,['templateId'],'/base',['offers','chargerSessions','hub']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
- if(source.base?.hub!==undefined&&(source.base.templateId!==openBaseId||!validHub(source.base.hub,source.phases)))
-  add('HUB_INVALID','/base/hub','Revise posições, cores, destinos e o portal inicial da Base.');
- if(source.base?.hub?.initial===null)add('HUB_EMPTY','/base/hub','Coloque um portal e crie seu desafio para testar a campanha.');
+ if(record(source.base,['templateId'],'/base',['offers','chargerSessions']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
  validateOffers(source.base?.offers,'/base/offers');
  const sessions=source.base?.chargerSessions;
  if(sessions!==undefined){
@@ -261,7 +251,6 @@ export function compileV100Campaign(source,{preserveIds=false}={}){
    if(next)f.down={x:next.x,y:next.y};
   }else if(i===source.phases.length-1)f.exit=exit;else f.down=exit;return f;})];
  const state=structuredClone(baseline);state.floors=floors;state.phaseIds=['official-base-v100',...source.phases.map(p=>p.id)];state.completed=false;state.campaign={profile:V100_PROFILE,id:source.campaignId};if(usesBaseZero(source)){state.unlocked=1;state.docks=[0];}
- if(source.base.hub)Object.assign(state,source.base.hub.spawn);
  if(source.base.templateId===classicBaseId){
   state.classicEnergy=true;
   const epilogue=floors.length;

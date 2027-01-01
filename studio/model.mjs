@@ -1,6 +1,5 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=f6ff858db3c6';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=c01e25e3337d';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {portalColors,validHub} from '../desafios/v100/main-campaign.mjs';
 import {baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
@@ -70,14 +69,6 @@ function starterPhase(source){
  const cargo={deliveryId:allocate(source,'delivery'),ore:'bronze'};add('crate',1,8,source.profile===V100_PROFILE?{...defaultV100Props('crate'),cargo}:{mobility:'push-only',cargo});add('charger',0,9,{sessions:1});
  p.objectives.push({id:allocate(source,'goal'),type:'delivery',collectorId:collector.id,deliveryIds:[cargo.deliveryId]});connectExits(source);return p;
 }
-export function createBaseCampaign(id){
- const source=createBlankCampaign(id,{v100:true});
- source.title='Nova campanha';
- source.phases=[];
- source.base.hub={spawn:{x:2,y:6},initial:null,portals:[]};
- return source;
-}
-
 export function createBlankCampaign(id='campaign-local',{v100=false,baseTemplate=openBaseId}={}){
  if(!ID.test(id))throw new TypeError('Invalid campaign ID.');
  const source={schemaVersion:'1.0.0-draft.1',profile:'delivery-pilot-v1',rulesetVersion:'community-pilot-draft.1',campaignId:id,title:'Nova campanha',description:'',base:{templateId:'studio-base-v1'},phases:[]};if(v100)Object.assign(source,{profile:V100_PROFILE,schemaVersion:'2.0.0',rulesetVersion:'minerbot-v100',base:{templateId:baseTemplate}});starterPhase(source);return source;
@@ -153,13 +144,13 @@ function applyPreset(source,phase,node,preset){
 function validDraft(source,validate){
  // In-progress drafts may lack goals/singletons, but still need safe, bounded
  // authoring shapes. Imports use the stronger complete validator below.
- if(!source||!Array.isArray(source.phases)||(!source.base?.hub&&!source.phases.length)||source.phases.length>50)return false;
+ if(!source||!Array.isArray(source.phases)||source.phases.length<1||source.phases.length>50)return false;
  for(const p of source.phases){
   if(!Array.isArray(p?.components)||p.components.length>66||!Array.isArray(p.objectives)||p.objectives.length>66)return false;
   for(const c of p.components)if(c?.type==='exit'&&(!Array.isArray(c.props?.objectiveIds)||c.props.objectiveIds.length>66))return false;
   for(const o of p.objectives)if(!Array.isArray(o?.deliveryIds)||o.deliveryIds.length>66)return false;
  }
- const allowed=new Set(['HUB_EMPTY','ENERGY_SETUP','ARRAY_LIMIT','COMPONENT_CARDINALITY','OBJECTIVE_COLLECTOR_NOT_FOUND','OBJECTIVE_DELIVERY_NOT_FOUND','EXIT_OBJECTIVES_INVALID','PHASE_DESTINATION_INVALID']);
+ const allowed=new Set(['ENERGY_SETUP','ARRAY_LIMIT','COMPONENT_CARDINALITY','OBJECTIVE_COLLECTOR_NOT_FOUND','OBJECTIVE_DELIVERY_NOT_FOUND','EXIT_OBJECTIVES_INVALID','PHASE_DESTINATION_INVALID']);
  if(!validate(source).issues.every(i=>allowed.has(i.code)))return false;
  const ids=new Set(['studio-base-v1','official-base-v100','base-ore']);
  for(const p of source.phases)for(const id of [p.id,...p.components.map(c=>c.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.objectives.map(o=>o.id)]){if(ids.has(id))return false;ids.add(id);}
@@ -178,37 +169,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   const maxPhases=phaseLimit(next),p=next.phases.find(p=>p.id===cmd.phaseId),node=p?.components.find(c=>c.id===cmd.componentId);
   const free=(x,y,ignore)=>Number.isInteger(x)&&x>=0&&x<6&&Number.isInteger(y)&&y>=0&&y<11&&!p.components.some(c=>!VEGETATION_TYPES.includes(c.type)&&c.id!==ignore&&c.at.x===x&&c.at.y===y);
   const canPosition=(type,ignore)=>VEGETATION_TYPES.includes(type)?isPlantPosition(cmd.x,cmd.y):free(cmd.x,cmd.y,ignore);
-  if(['hub-position','hub-target','hub-initial','hub-place','hub-remove','hub-create'].includes(cmd.type)){
-   const hub=next.base.hub;
-   if(!hub)return fail('Esta Base não possui portais coloridos.');
-   const portal=hub.portals.find(q=>q.color===cmd.color);
-   if(cmd.type==='hub-place'){
-    if(portal||!Object.hasOwn(portalColors,cmd.color))return fail('Essa cor já está em uso ou é inválida.');
-    hub.portals.push({color:cmd.color,x:cmd.x,y:cmd.y,phaseId:null});
-   }else if(cmd.type==='hub-remove'){
-    if(!portal)return fail('Selecione um portal.');
-    hub.portals.splice(hub.portals.indexOf(portal),1);
-    if(hub.initial===portal.color)hub.initial=hub.portals.find(q=>q.phaseId)?.color??null;
-   }else if(cmd.type==='hub-create'){
-    if(!portal||portal.phaseId||next.phases.length>=maxPhases)return fail('Escolha um portal sem desafio.');
-    const branch=starterPhase(next);
-    branch.name='Desafio · '+portalColors[portal.color][0];
-    branch.components.find(c=>c.type==='exit').props.fixed=true;
-    portal.phaseId=branch.id;
-    hub.initial??=portal.color;
-   }else if(cmd.type==='hub-initial')hub.initial=cmd.color;
-   else if(cmd.type==='hub-position'){
-    const piece=cmd.color===undefined?hub.spawn:portal;
-    if(!piece)return fail('Portal desconhecido.');
-    Object.assign(piece,{x:cmd.x,y:cmd.y});
-   }else if(portal){
-    portal.phaseId=cmd.target;
-    if(!hub.initial&&cmd.target)hub.initial=portal.color;
-    if(!cmd.target&&hub.initial===portal.color)hub.initial=hub.portals.find(q=>q.phaseId)?.color??null;
-   }
-   else return fail('Portal desconhecido.');
-   if(!validHub(hub,next.phases))return fail('Escolha uma posição livre e vincule uma missão ao portal inicial.');
-  }else if(cmd.type==='shop-offer'){
+  if(cmd.type==='shop-offer'){
    const target=cmd.phaseId==='@base'?next.base:node?.type==='shop'?node.props:null;
    if(next.profile!==V100_PROFILE||!target||!V100_TOOLS.includes(cmd.tool)||!['price','repairCost','stock'].includes(cmd.key))return fail('Oferta inválida.');
    if(!(cmd.key==='stock'&&cmd.value===null)&&(!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>99999))return fail('Use um inteiro entre 0 e 99999.');
@@ -254,8 +215,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    for(const o of copy.objectives){o.id=map.get(o.id);o.collectorId=map.get(o.collectorId)??o.collectorId;o.deliveryIds=o.deliveryIds.map(id=>map.get(id)??id);}
    if(!pasted)copy.name=([...original.name].slice(0,70).join('')+' · cópia');
    next.phases.splice(next.phases.indexOf(p)+1,0,copy);
-  }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');if(next.base.hub?.portals.some(q=>q.phaseId===p.id))return fail('Altere o destino do portal na Base antes de remover esta missão.');
-   next.phases.splice(next.phases.indexOf(p),1);
+  }else if(cmd.type==='remove-phase'){if(!p||next.phases.length===1)return fail('Mantenha ao menos uma fase.');next.phases.splice(next.phases.indexOf(p),1);
   }else if(cmd.type==='reorder-phase'){
    const index=next.phases.indexOf(p);
    const target=cmd.index??(index+cmd.direction);

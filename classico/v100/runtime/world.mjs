@@ -511,7 +511,7 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo
 
 // A single cart travels independently. The receiving portal stays free for the robot.
 export function portalOpen(s,portal){
- return !!portal&&!portal.locked&&!current(s).walls.some(w=>sameCell(w,portal))&&portal.required.every(id=>s.paid.includes(id));
+ return !!portal&&!current(s).walls.some(w=>sameCell(w,portal))&&portal.required.every(id=>s.paid.includes(id));
 }
 export function returnPortal(s){
  const back=s.returns?.[s.floor];
@@ -712,7 +712,7 @@ export function restartFloor(s,{onToolBreak}={}){
  const transferredIds=new Set(transferred.map(cart=>cart.id));
  const protectedIds=new Set(transferred.flatMap(cart=>cart.protectedDeliveryIds??[cart.id]));
  fresh.crates=fresh.crates.filter(cart=>!transferredIds.has(cart.id));
- const start=fresh.spawn??(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
+ const start=(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
  const reserved=[...(fresh.internalPortals??[]),start,fresh.up,fresh.down,fresh.exit,...(fresh.portals??[]),fresh.shop,fresh.charger,...(fresh.extraChargers??[]),fresh.collector,
    DOCK_FLOORS.includes(s.floor)&&dockPosition(s.floor),...fresh.hazards];
  for(const entry of previous.tools??[]){

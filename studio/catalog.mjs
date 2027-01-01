@@ -33,7 +33,7 @@ export function completedTestFor(document){
 
 export async function inspectCampaign(storage,document,{readProgress,verifyProof}){
  const source=document.source,revision=document.revision,contentVersion=document.contentVersion,validation=document.validate();
- const card={id:source.campaignId,title:source.title,description:source.description,phases:source.phases.length,revision,contentVersion,state:validation.ok?'ready':'fixes',issues:validation.issues.length,notice:'',progress:null,proof:null,publishable:false};
+ const card={id:source.campaignId,title:source.title,description:source.description,phases:source.phases.length+(source.base?.gates??[]).reduce((total,g)=>total+(g.phases?.length??0),0),revision,contentVersion,state:validation.ok?'ready':'fixes',issues:validation.issues.length,notice:'',progress:null,proof:null,publishable:false};
  if(!validation.ok)return card;
  let proofText;
  try{proofText=storage.getItem(proofKey(document));}catch{card.notice='Armazenamento indisponível; campanha em memória.';return card;}
@@ -54,6 +54,8 @@ export function filterCampaigns(cards,{query='',state='all',sort='title'}={}){
  return result.sort((a,b)=>sort==='phases'?b.phases-a.phases||a.title.localeCompare(b.title,'pt-BR'):a.title.localeCompare(b.title,'pt-BR'));
 }
 export function saveEditorView(storage,document,phaseId){
+ // A secondary phase ID can also exist in the first mission.
+ if(document.missionIndex)phaseId=BASE_SELECTION;
  if(phaseId!==BASE_SELECTION&&!document.source.phases.some(p=>p.id===phaseId))return fail('Fase não encontrada.');
  try{storage.setItem(VIEW_PREFIX+encodeURIComponent(document.source.campaignId),JSON.stringify({version:1,revision:document.revision,phaseId}));return {ok:true};}catch{return fail('Seleção da fase apenas em memória.');}
 }

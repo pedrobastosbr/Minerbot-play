@@ -31,7 +31,7 @@ export const openBaseId='studio-base-00';
 export const classicBaseId='classic-base-00';
 export const usesBaseZero=source=>[openBaseId,classicBaseId].includes(source.base?.templateId);
 export const phaseOffset=source=>source.profile===V100_PROFILE&&!usesBaseZero(source)?2:1;
-export const phaseLimit=source=>source.profile===V100_PROFILE&&!usesBaseZero(source)?49:50;
+export const phaseLimit=()=>50;
 const reservePads=[{x:2,y:8},{x:2,y:9},{x:1,y:9}];
 export function baseStations(base){
  return [{...base.charger,charges:base.charges},...(base.extraChargers??reservePads.map(p=>({...p,charges:0})))];
@@ -81,7 +81,10 @@ export function validBaseLayout(base){
   if(!Array.isArray(gates)||!gates.length||gates.length>GATE_COLORS.length)return false;
   const colors=new Set();
   for(const [index,gate] of gates.entries()){
-   if(!plain(gate)||Object.keys(gate).length!==5||!GATE_COLORS.includes(gate.color)||colors.has(gate.color)||
+   if(!plain(gate))return false;
+   const hasPhases=Object.hasOwn(gate,'phases');
+   if(hasPhases&&(!index||!Array.isArray(gate.phases)||!gate.phases.length||gate.phases.length>50))return false;
+   if(Object.keys(gate).length!==(hasPhases?6:5)||!GATE_COLORS.includes(gate.color)||colors.has(gate.color)||
      !valid(gate.at)||typeof gate.open!=='boolean'||typeof gate.name!=='string'||gate.name.length>60||
      !['auto','east','west','north','south'].includes(gate.module)||occupied.has(key(gate.at)))return false;
    colors.add(gate.color);
@@ -112,6 +115,15 @@ const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototy
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const FACING=['north','east','south','west'],ORE={bronze:'B',silver:'S',gold:'G'};
 export function defaultV100Props(type){if(pipeTypes.includes(type))return {turns:0};if(VEGETATION_TYPES.includes(type))return {};return structuredClone({internal:{letter:'A',singleUse:false},entry:{facing:'north'},exit:{objectiveIds:[],destination:{kind:'complete'}},collector:{},crate:{mobility:'official',cargo:null,sockets:[...CRATE_SOCKETS],magnets:[]},wall:{},charger:{sessions:1},hazard:{},wreck:{charge:22},shop:{facing:'east'},dock:{},ore:{ore:'silver',deliveryId:'unassigned'},fragile:{},tool:{tool:'magnet',uses:1}}[type]);}
+// Project one mission into the existing compiler's single sequence. IDs and
+// automatic/fixed destinations are local to this sequence, even when IDs repeat.
+export function missionSource(source,index){
+ const gates=source.base.gates;
+ if(!gates)return source;
+ const phases=index?gates[index].phases:source.phases;
+ const base={...source.base,gates:gates.map(({phases,...gate})=>gate)};
+ return {...source,base,phases};
+}
 export function validateV100Campaign(source){
  const issues=[],add=(code,path,message,extra={})=>{if(issues.length<100)issues.push({code,severity:'error',path,message,...extra});},record=(v,keys,path,optional=[])=>{if(!plain(v)){add('OBJECT_REQUIRED',path,'Objeto de dados obrigatório.');return false;}for(const k of keys)if(!Object.hasOwn(v,k))add('FIELD_REQUIRED',path+'/'+k,'Campo obrigatório.');for(const k of Object.keys(v))if(!keys.includes(k)&&!optional.includes(k))add('FIELD_UNKNOWN',path+'/'+k,'Campo não permitido.');return true;},one=(v,a,path)=>{if(!a.includes(v))add('VALUE_UNSUPPORTED',path,'Valor não suportado.');},text=(v,min,max,path)=>{if(typeof v!=='string'||[...v].length<min||[...v].length>max)add('STRING_INVALID',path,'Texto fora dos limites.');},integer=(v,min,max,path)=>{if(!Number.isInteger(v)||v<min||v>max)add('VALUE_UNSUPPORTED',path,'Número fora dos limites.');};
  try{
@@ -237,6 +249,16 @@ export function validateV100Campaign(source){
     add('EXIT_OBJECTIVES_INVALID',path,'Revise os objetivos da fase.',{...ctx,componentId});
    if(props.activation==='selected'?(!Array.isArray(selected)||!selected.length||selected.length>66||new Set(selected).size!==selected.length||selected.some(id=>!claimed.has(id))):selected!==undefined)
     add('EXIT_OBJECTIVES_INVALID',path,'Selecione entregas obrigatórias para esta saída.',{...ctx,componentId});
+  }
+ }
+ if(Array.isArray(source.base?.gates)&&source.base.gates.length<=6){
+  for(const [index,gate] of source.base.gates.entries()){
+   if(!index||!gate?.phases)continue;
+   const result=validateV100Campaign(missionSource(source,index));
+   for(const issue of result.issues){
+    if(issues.length>=100)break;
+    issues.push({...issue,missionIndex:index,path:'/base/gates/'+index+issue.path});
+   }
   }
  }
  }catch{add('CONTENT_INVALID','','Conteúdo inválido.');}

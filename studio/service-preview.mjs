@@ -1,4 +1,4 @@
-import {requestServiceJSON} from './service-library.mjs?build=446302c690da';
+import {requestServiceJSON} from './service-library.mjs?build=2d8a6e7ed305';
 const ID=/^[a-z][a-z0-9-]{0,63}$/;
 const revision=n=>Number.isSafeInteger(n)&&n>=1&&n<=100;
 const fail=message=>({ok:false,message});

@@ -1,6 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=446302c690da';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=2d8a6e7ed305';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {missionSource,validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -33,7 +33,7 @@ function serializedDraft(source,revision){
  if(source.profile===V100_PROFILE){
   const {base,phases,...challenge}=source;
   const {gates,...settings}=base;
-  const portals=gates?gates.map((gate,index)=>({...gate,requires:[],mission:{phases:index?[]:phases}})):[yellowPortal(base,phases)];
+  const portals=gates?gates.map(({phases:local,...gate},index)=>({...gate,requires:[],mission:{phases:index?local??[]:phases}})):[yellowPortal(base,phases)];
   challenge.base={...settings,portals};
   const text=JSON.stringify({kind:draftKind,version:2,revision,source:challenge});
   // A legacy draft at the size limit must still open and be exportable.
@@ -54,7 +54,8 @@ function playableSource(data){
  if(Object.hasOwn(portal,'open')){
   settings.gates=portals.map(({mission,requires,...gate},index)=>{
    if(!Array.isArray(requires)||requires.length||Object.keys(mission).length!==1||
-      !Array.isArray(mission.phases)||(index&&mission.phases.length))throw new TypeError('Unsupported Studio mission.');
+      !Array.isArray(mission.phases)||Object.hasOwn(gate,'phases'))throw new TypeError('Unsupported Studio mission.');
+   if(index&&mission.phases.length)gate.phases=mission.phases;
    return gate;
   });
   if(!validBaseLayout(settings))throw new TypeError('Invalid Studio portals.');
@@ -198,6 +199,11 @@ function validDraft(source,validate){
  }
  const allowed=new Set(['ENERGY_SETUP','ARRAY_LIMIT','COMPONENT_CARDINALITY','OBJECTIVE_COLLECTOR_NOT_FOUND','OBJECTIVE_DELIVERY_NOT_FOUND','EXIT_OBJECTIVES_INVALID','PHASE_DESTINATION_INVALID']);
  if(!validate(source).issues.every(i=>allowed.has(i.code)))return false;
+ if(source.profile===V100_PROFILE&&source.base.gates){
+  for(const [i,gate] of source.base.gates.entries()){
+   if(gate.phases&&!validDraft(missionSource(source,i),validate))return false;
+  }
+ }
  const ids=new Set(['studio-base-v1','official-base-v100','base-ore']);
  for(const p of source.phases)for(const id of [p.id,...p.components.map(c=>c.id),...p.components.filter(c=>c.props.cargo).map(c=>c.props.cargo.deliveryId),...p.objectives.map(o=>o.id)]){if(ids.has(id))return false;ids.add(id);}
  return true;
@@ -206,8 +212,32 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
  if(typeof validate!=='function')throw new TypeError('A pilot validator is required.');
  if(!Number.isSafeInteger(revision)||revision<0||!(allowInvalid?validDraft(input,validate):validate(input).ok))throw new TypeError('Invalid Studio document.');
  if(new TextEncoder().encode(serializedDraft(input,revision)).length>MAX_BYTES)throw new TypeError('Studio document exceeds 1 MiB.');
- let source=clone(input),rev=revision,past=[],future=[];
- function commit(next,nextRevision){if(same(source,next)&&nextRevision===undefined)return {ok:true,changed:false};if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão atingido.');const target=nextRevision??rev+1;if(new TextEncoder().encode(serializedDraft(next,target)).length>MAX_BYTES)return fail('O rascunho excede 1 MiB. Reduza o conteúdo antes de continuar.');past.push(source);if(past.length>HISTORY_LIMIT)past.shift();source=next;future=[];rev=target;return {ok:true,changed:true};}
+ let source=clone(input),rev=revision,past=[],future=[],active=0;
+ function workingCopy(){
+  return clone(active?missionSource(source,active):source);
+ }
+ function saveChanges(next){
+  if(!active)return commit(next);
+  const full=clone(source);
+  full.base.gates[active].phases=next.phases;
+  return commit(full);
+ }
+ function openMission(index){
+  if(!Number.isInteger(index)||index<0||(index&&!source.base.gates?.[index]))return fail('Portal inválido.');
+  if(!index||source.base.gates[index].phases){
+   active=index;
+   return {ok:true,changed:false};
+  }
+  const next=clone(source);
+  const mission=missionSource(next,index);
+  mission.phases=[];
+  starterPhase(mission);
+  next.base.gates[index].phases=mission.phases;
+  const result=commit(next,undefined,index);
+  if(result.ok)active=index;
+  return result;
+ }
+ function commit(next,nextRevision,scope=active){if(same(source,next)&&nextRevision===undefined)return {ok:true,changed:false};if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão atingido.');const target=nextRevision??rev+1;if(new TextEncoder().encode(serializedDraft(next,target)).length>MAX_BYTES)return fail('O rascunho excede 1 MiB. Reduza o conteúdo antes de continuar.');past.push({source,scope});if(past.length>HISTORY_LIMIT)past.shift();source=next;if(active&&!source.base.gates?.[active]?.phases)active=0;future=[];rev=target;return {ok:true,changed:true};}
  function applyCommand(next,cmd){
   if(!cmd||typeof cmd.type!=='string')return fail('Comando de edição inválido.');
   let affectedId=null;
@@ -226,6 +256,8 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    if(next.profile!==V100_PROFILE||!Array.isArray(cmd.gates))return fail('Portais inválidos.');
    if(!cmd.gates.some(g=>g?.open))return fail('Mantenha pelo menos um portal aberto no início.');
    if(!validBaseLayout({...next.base,gates:cmd.gates}))return fail('Escolha uma cor disponível e uma célula livre na Base.');
+   const sequences=gates=>gates?.filter(g=>g.phases).map(g=>g.phases)??[];
+   if(!same(sequences(next.base.gates),sequences(cmd.gates)))return fail('Não é possível remover um portal com fases.');
    next.base.gates=clone(cmd.gates);
   }else if(cmd.type==='base-layout'){
    if(!cmd.layout)return fail('Mapa da Base inválido.');
@@ -240,7 +272,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   }else if(cmd.type==='metadata'){
    if(typeof cmd.title!=='string'||[...cmd.title].length<1||[...cmd.title].length>100||typeof cmd.description!=='string'||[...cmd.description].length>2000)return fail('Revise título e descrição.');
    next.title=cmd.title;next.description=cmd.description;
-  }else if(cmd.type==='add-phase'){if(next.phases.length>=maxPhases)return fail('O desafio aceita até 50 fases.');starterPhase(next);
+  }else if(cmd.type==='add-phase'){if(next.phases.length>=maxPhases)return fail('Cada missão aceita até 50 fases.');starterPhase(next);
   }else if(cmd.type==='reset-phase'){
    if(!p||next.profile!==V100_PROFILE)return fail('Escolha uma fase editável do Studio v100.');
    const entry=p.components.find(c=>c.type==='entry');
@@ -261,7 +293,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    for(const id of ids){let n=1;while(used.has('copy-'+n))n++;const value='copy-'+n;used.add(value);map.set(id,value);}
    const copy=clone(original);copy.id=map.get(original.id);
    for(const portal of copy.components.filter(c=>c.type==='exit'&&c.props.fixed&&c.props.destination?.kind==='phase')){
-    if(pasted&&(cmd.clipboard.campaignId!==next.campaignId||!next.phases.some(q=>q.id===portal.props.destination.phaseId))){
+    if(pasted&&(cmd.clipboard.campaignId!==next.campaignId||(cmd.clipboard.missionIndex??0)!==active||!next.phases.some(q=>q.id===portal.props.destination.phaseId))){
      const target=cmd.destinations?.[portal.props.destination.phaseId];
      if(!next.phases.some(q=>q.id===target))return fail('Escolha o destino do portal na missão atual.');
      portal.props.destination={kind:'phase',phaseId:target};
@@ -502,6 +534,7 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
     occupied.add(key);
    }
   }
+  if(cmd.type.startsWith('base-')||cmd.type==='metadata'||cmd.phaseId==='@base')return {ok:true};
   connectExits(next);
   if(next.profile===V100_PROFILE){
    for(const phase of next.phases){
@@ -521,14 +554,19 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
   return {ok:true,componentId:affectedId};
  }
  function execute(cmd){
-  const next=clone(source);
+  if(active&&cmd?.type==='metadata'){
+   const full=clone(source),result=applyCommand(full,cmd);
+   return result.ok?commit(full):result;
+  }
+  if(active&&(typeof cmd?.type!=='string'||cmd.type.startsWith('base-')||cmd?.phaseId==='@base'))return fail('Volte à Base para editar os portais.');
+  const next=workingCopy();
   const result=applyCommand(next,cmd);
   if(!result.ok)return result;
-  const saved=commit(next);
+  const saved=saveChanges(next);
   return saved.ok&&result.componentId?{...saved,componentId:result.componentId}:saved;
  }
  function editComponents(cmd,ids){
-  const next=clone(source);
+  const next=workingCopy();
   const phase=next.phases.find(p=>p.id===cmd.phaseId);
   if(!ids.length||!phase||!ids.every(id=>phase.components.some(c=>c.id===id)))return fail('Seleção inválida.');
   for(const id of new Set(ids)){
@@ -546,9 +584,20 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const result=applyCommand(next,command);
    if(!result.ok)return result;
   }
-  return commit(next);
+  return saveChanges(next);
+ }
+ function history(from,to){
+  if(!from.length||rev===Number.MAX_SAFE_INTEGER)return fail('Histórico indisponível.');
+  const entry=from.pop();
+  to.push({source,scope:entry.scope});
+  source=entry.source;
+  rev++;
+  const before=active;
+  active=entry.scope&&source.base.gates?.[entry.scope]?.phases?entry.scope:0;
+  return {ok:true,changed:true,...(before!==active?{switchMission:true}:{})};
  }
  return Object.freeze({
+  openMission,get missionIndex(){return active;},get editorSource(){return clone(missionSource(source,active));},
   get source(){return clone(source);},get revision(){return rev;},get contentVersion(){return 'studio-'+rev;},get canUndo(){return past.length>0;},get canRedo(){return future.length>0;},
   validate:()=>validate(source),execute,editComponents,
   upgradeClassicDraft(input){
@@ -560,8 +609,8 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const result=validate(input);if(!result.ok)return {ok:false,message:'Corrija a campanha antes de resolver.',issues:result.issues};
    return commit(clone(input),nextRevision);
   },
-  undo(){if(!past.length)return fail('Nada para desfazer.');if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão.');future.push(source);source=past.pop();rev++;return {ok:true,changed:true};},
-  redo(){if(!future.length)return fail('Nada para refazer.');if(rev===Number.MAX_SAFE_INTEGER)return fail('Limite de revisão.');past.push(source);source=future.pop();rev++;return {ok:true,changed:true};},
+  undo:()=>history(past,future),
+  redo:()=>history(future,past),
   importJSON(text){if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)return fail('O JSON excede 1 MiB.');let data;try{data=JSON.parse(text);}catch{return fail('JSON inválido.');}const result=validate(data);if(!result.ok)return {ok:false,message:'Corrija o JSON antes de importar.',issues:result.issues};return commit(clone(data));},
   exportJSON(){const result=validate(source);return result.ok?{ok:true,text:JSON.stringify(source,null,2)}:{ok:false,message:'Corrija a validação antes de exportar uma campanha.',issues:result.issues};},
   serialize(){return serializedDraft(source,rev);},
@@ -608,6 +657,7 @@ export function saveStudioEdit(storage,document,validate){
  source.campaignId='campaign-'+crypto.randomUUID();
  if([...source.title].length<=92)source.title+=' · cópia';
  const copy=createStudioDocument(source,{validate,allowInvalid:true});
+ copy.openMission(document.missionIndex??0);
  const saved=saveStudioDocument(storage,copy);
  return saved.ok?{ok:true,copy,latest:latest.document}:saved;
 }

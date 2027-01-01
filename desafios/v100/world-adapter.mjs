@@ -21,13 +21,18 @@ export function confirmOfficialCompletion(){
 export function missionDuration(){
  return Number.isFinite(timing?.end)?Math.max(0,timing.end-timing.start):null;
 }
+function playableState(){
+ const state=mutableV100State(runtime);
+ if(!state.completed)original.restorePermanentTools(state);
+ return state;
+}
 function startPhaseTest(){
  if(options.mode==='phase-sequence'&&options.startFloor>1&&!runtime.commandCount)
   commandV100Session(runtime,{type:'inspectFloor',args:[options.startFloor]});
 }
-export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;startPhaseTest();loadTiming();options.classic?.initialize(mutableV100State(runtime),runtime);pauseV100Session(runtime,false);return mutableV100State(runtime);}
+export function initializeV100Game(input,config){source=input;options=config;nonce=config.nonce??'';const restored=config.sessionText&&(config.preview||config.practice)?restoreV100Session(config.sessionText,{source,contentVersion:config.contentVersion,mode:config.mode}):(config.preview||config.practice)?{ok:false}:loadV100Progress(localStorage,source,options),created=restored.ok?restored:createV100Session(source,options);if(!created.ok)throw new Error(created.issues[0].message);runtime=created.runtime;startPhaseTest();loadTiming();options.classic?.initialize(mutableV100State(runtime),runtime);pauseV100Session(runtime,false);return playableState();}
 export function newGame(){const result=compileV100Campaign(source);if(!result.ok)throw Error('Desafio inválido.');return result.state;}
-export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;options.classic?.newOperation(mutableV100State(runtime));startPhaseTest();timing=null;saveTiming();if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return mutableV100State(runtime);}
+export function restartAuthoringOperation(){if(!source)throw Error('Desafio não carregado.');const created=createV100Session(source,options);if(!created.ok)throw Error('Desafio inválido.');runtime=created.runtime;options.classic?.newOperation(mutableV100State(runtime));startPhaseTest();timing=null;saveTiming();if(!options.preview&&!options.practice)saveV100Progress(localStorage,runtime);notifyAuthoring(true);return playableState();}
 export function canUndoTest(){
  return canUndoPhase(runtime);
 }

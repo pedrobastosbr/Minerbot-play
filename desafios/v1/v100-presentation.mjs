@@ -785,7 +785,10 @@ function drawReserveBerths(){
     const rocks=before.floors[before.floor].fragile;
     if(!reduced.matches&&before.floor===state.floor&&rocks?.length>state.floors[state.floor].fragile?.length){
       drillStarted=now;
-      drillSlot=before.equipment.slots.findIndex((t,i)=>t?.type==='drill'&&t.uses!==state.equipment.slots[i]?.uses);
+      const remaining=state.floors[state.floor].fragile;
+      const rock=rocks.find(r=>!remaining.some(p=>p.x===r.x&&p.y===r.y));
+      const side=rock.x>before.x?1:rock.x<before.x?3:rock.y>before.y?2:0;
+      drillSlot=((side-before.turns)%4+4)%4-1;
     }
     if(state.over&&!before.over)playSound('powerDown');
    }

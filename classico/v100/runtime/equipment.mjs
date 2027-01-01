@@ -9,6 +9,7 @@ export const TOOLS = {
 // Old inventory entries use the square tool without adding catalog items.
 export const catalogTools=Object.freeze(Object.keys(TOOLS));
 Object.defineProperties(TOOLS,{ball:{value:TOOLS.bar},spike:{value:TOOLS.bar}});
+export const permanentTool=type=>TOOLS[type]===TOOLS.bar||type==='drill';
 export const toolCapacity=type=>type==='magnet'?1:TOOL_USES;
 
 export function initialEquipment(){
@@ -50,7 +51,8 @@ function migrateInventory(slots,bag){
  return equipment;
 }
 
-export function repairPrice(tool){
+export function repairPrice(tool,legacyWear=false){
+ if(!legacyWear&&permanentTool(tool.type))return 0;
  const capacity=toolCapacity(tool.type);
  return Math.ceil(TOOLS[tool.type].repairCost*Math.max(0,capacity-tool.uses)/capacity);
 }

@@ -1,6 +1,6 @@
 import {internalRoute,consumePair,enclosed,clockwise} from '../../../internal-pairs.mjs';
 import {mineralObstruction,discardEnergy} from '../mining.mjs';
-import {restoreEquipment,repairPrice,TOOLS,catalogTools,toolCapacity} from './equipment.mjs?v=8';
+import {restoreEquipment,permanentTool,repairPrice,TOOLS,catalogTools,toolCapacity} from './equipment.mjs?v=8';
 import {createSession} from './engine/session.mjs?v=1';
 import {officialCampaignDefinition} from './official-campaign.mjs?v=3';
 import {MAX_ENERGY, RING_LEDS, squareCoupling, contactFit} from './battery.mjs?v=5';
@@ -202,6 +202,15 @@ export function restoreMagnets(s){
  for(const level of s.floors)for(const item of level.tools??[])recharge(item.tool);
 }
 
+// Keep the numeric save format for old recordings and authored tools.
+export function restorePermanentTools(s){
+ function restore(tool){
+  if(permanentTool(tool?.type))tool.uses=toolCapacity(tool.type);
+ }
+ for(const tool of [...s.equipment.slots,...s.equipment.carry])restore(tool);
+ for(const level of s.floors)for(const item of level.tools??[])restore(item.tool);
+}
+
 // Transfer old workshop stocks without deleting equipment. Overflow is placed
 // on free cells in the original workshop's room for later physical collection.
 function migrateWorkshopTools(s){
@@ -219,6 +228,7 @@ function migrateWorkshopTools(s){
  }
  equipment.workshops={};
  restoreMagnets(s);
+ restorePermanentTools(s);
 }
 function freeToolCell(s,level,p,ignore,allowRobot=false){
  return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
@@ -258,9 +268,10 @@ export function workshopOffer(shop,type){
  return {price:defaults.price,repairCost:defaults.repairCost,stock:null,...shop?.offers?.[type]};
 }
 
-export function workshopRepairPrice(tool,shop,legacyShapes=false){
+export function workshopRepairPrice(tool,shop,legacyShapes=false,legacyWear=false){
+ if(!legacyWear&&permanentTool(tool.type))return 0;
  const offer=shop?.offers?.[legacyShapes?tool.type:squareCoupling(tool.type)];
- if(!offer)return repairPrice(tool);
+ if(!offer)return repairPrice(tool,legacyWear);
  const capacity=toolCapacity(tool.type);
  return Math.ceil(offer.repairCost*Math.max(0,capacity-tool.uses)/capacity);
 }
@@ -307,12 +318,16 @@ function equipmentGroup(s,group,index){
  return items&&Number.isInteger(index)&&index>=0&&index<items.length?items:null;
 }
 
-export function repairTool(s,group,index,{legacyShapes=false}={}){
+export function repairTool(s,group,index,{legacyShapes=false,legacyWear=false}={}){
  if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
  const tool=equipmentGroup(s,group,index)?.[index];
  if(!tool)return 'Selecione uma ferramenta.';
  if(group==='slots'&&(linkedCrate(s)?.lastToolSlot===index||linkedGround(s)?.magnetSlot===index))return 'Solte a carga antes de reparar a ferramenta.';
- const cost=workshopRepairPrice(tool,current(s).shop,legacyShapes);
+ if(!legacyWear&&permanentTool(tool.type)){
+  tool.uses=toolCapacity(tool.type);
+  return 'Os LEDs já estão completos.';
+ }
+ const cost=workshopRepairPrice(tool,current(s).shop,legacyShapes,legacyWear);
  if(tool.uses>=toolCapacity(tool.type))return 'Os LEDs já estão completos.';
  if(s.credits<cost)return 'Créditos insuficientes.';
  s.credits-=cost;
@@ -379,7 +394,7 @@ function attachMagnet(s,crateBusy,legacyMagnet){
  return false;
 }
 
-export function useTool(s,slot,{onToolBreak}={}){
+export function useTool(s,slot,{onToolBreak,legacyWear=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over||s.moves===MAX_ENERGY)return 'Sem energia para usar a ferramenta.';
  const tool=s.equipment.slots[slot];
@@ -403,7 +418,7 @@ export function useTool(s,slot,{onToolBreak}={}){
  recordMove(s);
  spend(s);
  settleBattery(s);
- const broken=--tool.uses===0?breakTool(s,slot,onToolBreak):'';
+ const broken=(legacyWear||tool.type==='light')&&--tool.uses===0?breakTool(s,slot,onToolBreak):'';
  return [message,broken,s.over?'Último LED apagado.':''].filter(Boolean).join(' ');
 }
 
@@ -837,7 +852,7 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{legacyShapes=false,legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false,walkClosedExit=false}={}){
+export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false,walkClosedExit=false}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
@@ -944,7 +959,7 @@ export function step(s,dx,dy,{legacyShapes=false,legacyMagnet=false,onStepCost,c
   moveCargo(level,cargo,dx,dy,crateBusy);
   if(attaching){
    moving.linked=true;
-   if(--s.equipment.slots[hookupSlot].uses===0)moving.lastToolSlot=hookupSlot;
+   if(legacyWear&&--s.equipment.slots[hookupSlot].uses===0)moving.lastToolSlot=hookupSlot;
   }
   if(shipment)sendCargo(s,shipment,onToolBreak,onCargoTransfer);
  }
@@ -957,7 +972,7 @@ export function step(s,dx,dy,{legacyShapes=false,legacyMagnet=false,onStepCost,c
  if(rock){
   level.fragile=level.fragile.filter(p=>p!==rock);
   level.walls=level.walls.filter(p=>!sameCell(p,rock));
-  if(--drill.uses===0)broken=breakTool(s,drillSlot,onToolBreak);
+  if(legacyWear&&--drill.uses===0)broken=breakTool(s,drillSlot,onToolBreak);
  }
  s.x=x;s.y=y;recordMove(s);spend(s,moveCost);if(magneticMove)onStepCost?.(moveCost);
  // A successful step always leaves the previous platform, even for an adjacent one.

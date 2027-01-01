@@ -112,7 +112,7 @@ export function classicRun(storage){
     if(!validV100Command(command)||['travel','inspectFloor'].includes(command.type)||(!s.classicEnergy&&command.type==='restartFloor')||
        this.before(s,command.type,command.args))throw Error('Comando inválido na Clássica.');
     const floor=s.floor;
-    const result=commandV100Session(runtime,command,{blockLoadedOre:true,replay:command.type==='buyTool'});
+    const result=commandV100Session(runtime,command,{blockLoadedOre:true,replayWear:true,replay:command.type==='buyTool'});
     if(!result.ok)throw Error('Não foi possível retomar a Clássica.');
     this.after(s,floor,command);
    }

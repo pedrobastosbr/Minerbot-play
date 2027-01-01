@@ -18,7 +18,7 @@ let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
 import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,restartFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopOffer,workshopRepairPrice,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
-import {TOOLS,toolCapacity} from './runtime/equipment.mjs?v=8';
+import {TOOLS,permanentTool,toolCapacity} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
 import {RenderClock,renderPixelRatio} from './runtime/render-clock.mjs?v=1';
 
@@ -720,15 +720,21 @@ function updateEquipmentReadout(){
   const button=toolButtons[slot];
   button.textContent=`${slot+1} · ${toolLabel(tool)}`;
   button.append(makeToolLeds(tool));
-  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${tool.type==='magnet'?'permanent, 5 LEDs per loaded step':`${tool.uses} of ${toolCapacity(tool.type)} LEDs`}`:`${slot+1} · Empty`);
+  button.setAttribute('aria-label',tool?`${slot+1} · ${toolLabel(tool)}, ${toolStatus(tool)}`:`${slot+1} · Empty`);
   button.disabled=!isSpecial(tool);
  });
+}
+function toolStatus(tool,pending=false){
+ if(tool.type==='magnet')return 'permanent, 5 LEDs per loaded step';
+ if(permanentTool(tool.type))return 'permanent';
+ if(pending)return 'attached with zero LEDs';
+ return tool.uses?`${tool.uses} of ${toolCapacity(tool.type)} LEDs`:'broken';
 }
 function makeToolLeds(tool){
  const leds=document.createElement('span');
  leds.className='tool-leds';
  leds.setAttribute('aria-hidden','true');
- if(tool?.type==='magnet'){leds.textContent='∞';return leds;}
+ if(permanentTool(tool?.type)||tool?.type==='magnet'){leds.textContent='∞';return leds;}
  if(tool)for(let i=0;i<toolCapacity(tool.type);i++){
   const led=document.createElement('i');
   led.classList.toggle('lit',i<tool.uses);
@@ -801,7 +807,7 @@ function renderWorkshop(focusGroup,focusIndex){
   const buttons=items.map((tool,index)=>{
    const position=group==='slots'?slotSides[index]:group==='carry'?`Carry slots ${index+1}`:`Local storage ${index+1}`;
    const pending=group==='slots'&&index===lastToolSlot;
-   const label=tool?`${position}, ${gameText(TOOLS[tool.type].name)}, ${tool.type==='magnet'?'permanent, 5 LEDs per loaded step':pending?'attached with zero LEDs':tool.uses?`${tool.uses} of ${toolCapacity(tool.type)} LEDs`:'broken'}`:`${position}, empty`;
+   const label=tool?`${position}, ${gameText(TOOLS[tool.type].name)}, ${toolStatus(tool,pending)}`:`${position}, empty`;
    const button=makeEquipmentButton('',()=>selectWorkshopCell(group,index),Boolean(breakNotice));
    button.setAttribute('aria-label',label);
    button.title=label;
@@ -833,11 +839,11 @@ function renderWorkshop(focusGroup,focusIndex){
  const tool=selectedTool&&(selectedTool.group==='slots'?slots:selectedTool.group==='carry'?carry:inventory)[selectedTool.index];
  const pending=selectedTool?.group==='slots'&&selectedTool.index===lastToolSlot;
  const cost=tool&&!pending?workshopRepairPrice(tool,current(state).shop):0;
- const condition=tool?.type==='magnet'?' · 5 LEDs per loaded step':pending?' · Still attached':tool&&!tool.uses?' · Broken':'';
+ const condition=tool?.type==='magnet'?' · 5 LEDs per loaded step':permanentTool(tool?.type)?' · Permanent':pending?' · Still attached':tool&&!tool.uses?' · Broken':'';
  workshopSelection.textContent=tool?`${gameText(TOOLS[tool.type].name)}${condition}`:'Select a tool, then choose a slot to move it to.';
  const damaged=tool&&!pending&&tool.uses<toolCapacity(tool.type);
  workshopRepair.textContent=damaged?`Repair · ${cost} CR`:'Repair';
- workshopRepair.hidden=tool?.type==='magnet'||Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
+ workshopRepair.hidden=permanentTool(tool?.type)||tool?.type==='magnet'||Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state);
  workshopRepair.disabled=Boolean(breakNotice)||!robotInventoryOpen||!atWorkshop(state)||!damaged||cost>state.credits;
  document.querySelector('#drop-controls').hidden=!robotInventoryOpen||!tool;
 

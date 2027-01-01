@@ -3,6 +3,7 @@ import {MAX_ENERGY,squareCoupling} from './runtime/battery.mjs';
 import {configureAuthoringLevels} from './runtime/campaign.mjs?v=19';
 import {compileV100Campaign,V100_PROFILE,readableTools} from './authoring.mjs';
 export const V100_MAX_COMMANDS=50000;
+const toolActions=new Set(['step','useTool','repairTool','continueRun','restartFloor']);
 const legacyShape=type=>squareCoupling(type)!==type;
 const legacyTool=tool=>legacyShape(tool?.type);
 const contexts=new WeakMap(),clone=v=>structuredClone(v),canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
@@ -13,7 +14,8 @@ const arrivals=new WeakMap();
 export function captureV100Arrival(state){arrivals.set(state,clone(state));}
 const arity={continueRun:0,supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','permanentTools','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(Object.hasOwn(command,'permanentTools')&&(!toolActions.has(command.type)||command.permanentTools!==true))return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
@@ -91,6 +93,10 @@ function supplyStation(state,level,station){
 export function commandV100Session(runtime,command,callbacks={}){
  if(command?.type==='travel'&&!callbacks.replay)return fail('DIRECT_TRAVEL','Entre no portal H para voltar à Base.');
  const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&!['continueRun','restartFloor'].includes(command.type)))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
+ // Reproduce historical wear and repair costs until play resumes under the new rule.
+ const upgradeTools=!c.permanentTools&&toolActions.has(command.type)&&
+  (command.permanentTools||!(callbacks.replayWear??callbacks.replay));
+ if(upgradeTools)command={...command,permanentTools:true};
  if(command.type==='continueRun'){
   const state=c.state,remaining=state.continuesLeft??MAX_CONTINUES;
   if(c.mode!=='campaign'||!state.over||remaining<1)return fail('CONTINUE_UNAVAILABLE','Sem continuação disponível.');
@@ -99,6 +105,8 @@ export function commandV100Session(runtime,command,callbacks={}){
   for(const key of Object.keys(state))delete state[key];
   Object.assign(state,arrival,{continuesLeft:remaining-1,moves:0,over:false,chargeSession:null});
   if(c.powered)world.restoreMagnets(state);
+  if(upgradeTools)c.permanentTools=true;
+  if(c.permanentTools)world.restorePermanentTools(state);
   c.commands.push(clone(command));
   return {ok:true,issues:[],value:true,tick:c.commands.length};
  }
@@ -168,6 +176,8 @@ export function commandV100Session(runtime,command,callbacks={}){
    command={...command,square:true};
   callbacks.legacyShapes=callbacks.replay&&!command.square;
  }
+ if(upgradeTools)world.restorePermanentTools(s);
+ callbacks.legacyWear=!c.permanentTools&&!upgradeTools;
  const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor','repairTool','buyTool'].includes(command.type))args.push(callbacks);
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
  // Both drill commands remove the fragile wall in the native engine. Only
@@ -212,6 +222,8 @@ export function commandV100Session(runtime,command,callbacks={}){
  }
 
  if(upgrade)c.powered=true;
+ if(upgradeTools)c.permanentTools=true;
+ if(c.permanentTools&&restart)world.restorePermanentTools(s);
  if(c.powered&&restart)world.restoreMagnets(s);
  if(command.type==='inspectFloor')c.eligible=false;
  if(before&&s.mine!==1){
@@ -239,7 +251,10 @@ function replaySession(d){
  const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}
  // A completed replay must keep the historical final state used to verify its proof.
  const state=mutableV100State(result.runtime);
- if(!state.completed)world.restoreMagnets(state);
+ if(!state.completed){
+  world.restoreMagnets(state);
+  world.restorePermanentTools(state);
+ }
  pauseV100Session(result.runtime,d.paused);
  return result;
 }
@@ -265,6 +280,7 @@ export function restoreV100Checkpoint(runtime,floor){
   if(!applied.ok)return applied;
  }
  world.restoreMagnets(mutableV100State(restored.runtime));
+ world.restorePermanentTools(mutableV100State(restored.runtime));
  return restored;
 }
 const key=(source,options={})=>'minerbot-community:v100:'+encodeURIComponent(source.campaignId)+':'+encodeURIComponent(options.contentVersion??'draft-1')+':'+(options.mode??'campaign');

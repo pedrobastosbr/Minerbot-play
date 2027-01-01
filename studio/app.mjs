@@ -1,31 +1,31 @@
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=2d8a6e7ed305';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=0e2658edcdb5';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=2d8a6e7ed305';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=2d8a6e7ed305';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=0e2658edcdb5';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=0e2658edcdb5';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=2d8a6e7ed305';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=0e2658edcdb5';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=2d8a6e7ed305';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=2d8a6e7ed305';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=2d8a6e7ed305';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=2d8a6e7ed305';
-import {squareCoupling,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=2d8a6e7ed305';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=0e2658edcdb5';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=0e2658edcdb5';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=0e2658edcdb5';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=0e2658edcdb5';
+import {squareCoupling,gateAvailable,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
+import {createV100Embed} from './v100-embed.mjs?build=0e2658edcdb5';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=2d8a6e7ed305';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=2d8a6e7ed305';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=2d8a6e7ed305';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=2d8a6e7ed305';
-import {createServicePreviewController} from './service-preview.mjs?build=2d8a6e7ed305';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=2d8a6e7ed305';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=2d8a6e7ed305';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=2d8a6e7ed305';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=2d8a6e7ed305';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=2d8a6e7ed305';
+import {verifyWithLocalService} from './service-client.mjs?build=0e2658edcdb5';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=0e2658edcdb5';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=0e2658edcdb5';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=0e2658edcdb5';
+import {createServicePreviewController} from './service-preview.mjs?build=0e2658edcdb5';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=0e2658edcdb5';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=0e2658edcdb5';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=0e2658edcdb5';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=0e2658edcdb5';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=0e2658edcdb5';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -330,6 +330,11 @@ function renderGates(source,hub){
  $('enter-mission').textContent=count?'Editar missão':'Criar fase 01';
  $('gate-picker').replaceChildren();
  $('gate-list').replaceChildren();
+ // Preview all reachable missions, including chains, without changing the draft.
+ const reachable=new Set();
+ for(let step=0;step<gates.length;step++){
+  for(const g of gates)if((g===first||g.phases?.length)&&gateAvailable(g,reachable))reachable.add(g.color);
+ }
  for(const color of GATE_COLORS){
   const gate=gates.find(g=>g.color===color);
   const selected=gate?gate===chosen&&!baseAction:baseAction?.color===color;
@@ -348,8 +353,47 @@ function renderGates(source,hub){
   const {x,y}=gate.at;
   const size=gate===first?source.phases.length:gate.phases?.length??0;
   row.append(element('strong',{},missionName(gate)),element('small',{},size+(size===1?' fase':' fases')),element('small',{},gateLabel(color)+' · '+String.fromCharCode(65+x)+(y+1)+' · '+(gate.open?'Aberto':'Bloqueado')));
+  const unlocks=gates.filter(g=>g.requires?.includes(color));
+  if(unlocks.length)row.append(element('small',{class:'gate-links'},'Libera '+unlocks.map(g=>gateNames[g.color]).join(', ')));
+  if(!gateAvailable(gate,reachable))row.append(element('small',{class:'gate-warning'},'Sem caminho de acesso'));
   $('gate-list').append(row);
  }
+}
+function unlockSettings(container,gates,gate){
+ const panel=element('fieldset',{class:'unlock-rules'});
+ panel.append(element('legend',{},'Ao concluir esta missão, liberar'));
+ if(gates.length===1){
+  panel.append(element('p',{},'Adicione outro portal à Base para criar uma regra.'));
+ }else{
+  for(const target of gates){
+   if(target===gate)continue;
+   const label=element('label',{'data-color':target.color});
+   const box=element('input',{type:'checkbox','data-unlock':target.color,'aria-label':'Liberar '+gateLabel(target.color).toLowerCase()});
+   box.checked=target.requires?.includes(gate.color)??false;
+   box.onchange=()=>{
+    const scroll=$('properties').scrollTop;
+    const result=edit({type:'base-unlock',from:gate.color,to:target.color,enabled:box.checked});
+    const next=$('properties').querySelector('[data-unlock="'+target.color+'"]');
+    next.focus({preventScroll:true});
+    $('properties').scrollTop=scroll;
+    if(!result.ok){
+     const error=element('small',{role:'alert',class:'gate-warning'},result.message);
+     next.parentElement.querySelector('span').append(error);
+     error.scrollIntoView({block:'nearest'});
+     return;
+    }
+    const updated=baseGates(doc.source).find(g=>g.color===target.color);
+    announce(gateLabel(target.color)+(updated.open?' aberto desde o início.':box.checked?' será liberado ao concluir '+missionName(gate)+'.':' ainda depende de outra missão.'));
+   };
+   const text=element('span',{},gateLabel(target.color));
+   if(target.name)text.append(element('small',{},target.name));
+   if(target.requires?.length&&!box.checked)text.append(element('small',{},'Já tem outra regra'));
+   label.append(box,element('i',{'aria-hidden':'true'}),text);
+   panel.append(label);
+  }
+  panel.append(element('p',{},'Os portais marcados começam bloqueados. Basta concluir uma das missões que os liberam. Desmarcar a última regra abre o portal desde o início.'));
+ }
+ container.append(panel);
 }
 function inspectGate(container,piece){
  const gates=baseGates(doc.source),gate=gates[piece.index];
@@ -368,9 +412,19 @@ function inspectGate(container,piece){
  }));
  field(container,'Nome da missão',input(gate.name,value=>update({name:value.trim()}),{maxlength:60,placeholder:missionName({...gate,name:''})}));
  field(container,'Estado inicial',select(String(gate.open),[['true','Aberto'],['false','Bloqueado']],v=>update({open:v==='true'})));
+ if(gate.requires){
+  const names=gate.requires.map(color=>missionName(gates.find(g=>g.color===color)));
+  container.append(element('p',{class:'gate-note'},'Abre ao concluir '+names.join(' ou ')+'. Abrir desde o início remove essa condição.'));
+ }else if(!gate.open){
+  container.append(element('p',{class:'gate-note gate-warning'},'Nenhuma missão libera este portal. Selecione outra missão e marque este destino.'));
+ }
  field(container,'Lado do módulo',select(gate.module,[['auto','Automático'],['north','Acima'],['east','Direita'],['south','Abaixo'],['west','Esquerda']],module=>update({module})));
  const count=piece.index?gate.phases?.length??0:doc.source.phases.length;
+ if(!count&&gates.some(g=>g.requires?.includes(gate.color))){
+  container.append(element('p',{class:'gate-note gate-warning'},'Crie a primeira fase para que esta missão possa liberar outros portais.'));
+ }
  container.append(button(count?'Editar missão':'Criar fase 01',()=>enterMission(piece.index),{class:'primary'}));
+ unlockSettings(container,gates,gate);
  if(!count)container.append(button('Remover portal',()=>changeBase(piece,null)));
 }
 function basePieces(source){

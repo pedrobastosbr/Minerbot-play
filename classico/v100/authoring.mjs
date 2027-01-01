@@ -66,6 +66,31 @@ export const GATE_COLORS=['yellow','green','blue','red','black','white'];
 export function baseGates(source){
  return structuredClone(source.base.gates??[{color:'yellow',at:baseLayout(source).dock,name:'',open:true,module:'auto'}]);
 }
+// Each listed mission is an alternative way to unlock this portal.
+export function gateAvailable(gate,completed){
+ return gate.open||Boolean(gate.requires?.some(color=>completed.has(color)));
+}
+export function unlockProblem(gates){
+ const byColor=new Map(gates.map(g=>[g.color,g]));
+ for(const gate of gates){
+  if(!Object.hasOwn(gate,'requires'))continue;
+  const list=gate.requires;
+  if(gate.open||!Array.isArray(list)||!list.length||list.length>=gates.length||
+     new Set(list).size!==list.length||list.some(c=>!byColor.has(c)||c===gate.color))
+   return 'Escolha outros portais da Base como destinos.';
+ }
+ const visiting=new Set(),done=new Set();
+ function cycle(color){
+  if(done.has(color))return false;
+  if(visiting.has(color))return true;
+  visiting.add(color);
+  if(byColor.get(color).requires?.some(cycle))return true;
+  visiting.delete(color);
+  done.add(color);
+  return false;
+ }
+ return gates.some(g=>cycle(g.color))?'Essa regra criaria um ciclo de desbloqueios. Escolha outro portal.':'';
+}
 export function validBaseLayout(base){
  if(base.layout===undefined&&base.gates!==undefined)base={...base,layout:baseLayout({base})};
  const layout=base.layout;
@@ -84,13 +109,13 @@ export function validBaseLayout(base){
    if(!plain(gate))return false;
    const hasPhases=Object.hasOwn(gate,'phases');
    if(hasPhases&&(!index||!Array.isArray(gate.phases)||!gate.phases.length||gate.phases.length>50))return false;
-   if(Object.keys(gate).length!==(hasPhases?6:5)||!GATE_COLORS.includes(gate.color)||colors.has(gate.color)||
+   if(Object.keys(gate).length!==(hasPhases?6:5)+Number(Object.hasOwn(gate,'requires'))||!GATE_COLORS.includes(gate.color)||colors.has(gate.color)||
      !valid(gate.at)||typeof gate.open!=='boolean'||typeof gate.name!=='string'||gate.name.length>60||
      !['auto','east','west','north','south'].includes(gate.module)||occupied.has(key(gate.at)))return false;
    colors.add(gate.color);
    if(index!==0)occupied.add(key(gate.at));
   }
-  if(key(gates[0].at)!==key(dock)||!gates.some(g=>g.open))return false;
+  if(key(gates[0].at)!==key(dock)||!gates.some(g=>g.open)||unlockProblem(gates))return false;
  }
  for(const p of [shop,collector,down,dock,...chargers,...walls,...plants]){
   if(!valid(p)||occupied.has(key(p)))return false;

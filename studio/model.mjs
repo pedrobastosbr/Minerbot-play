@@ -1,6 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=2d8a6e7ed305';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=0e2658edcdb5';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {missionSource,validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {unlockProblem,missionSource,validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -23,17 +23,36 @@ const ACTIVE_KEY = 'minerbot-studio:active:v1';
 const MAX_BYTES = 1024*1024;
 const baselines = new WeakMap();
 const draftKind='minerbot-studio-draft';
-// The first mission uses the existing HOME pad. An empty prerequisite list
-// means that the portal is open at the start of the challenge.
+// Preserve the original portal shape for untouched single-mission drafts.
 function yellowPortal(base,phases){
  const {x,y}=officialBase({base}).dock;
  return {color:'yellow',at:{x,y},requires:[],mission:{phases}};
+}
+function setRequirements(gate,colors){
+ gate.open=!colors.length;
+ if(colors.length)gate.requires=colors;
+ else delete gate.requires;
+}
+// Changing a color keeps links attached to the same mission. Removing an
+// empty portal drops only its links, even when several missions open a gate.
+function reconcileLinks(previous,gates){
+ if(!previous?.some(g=>g.requires))return;
+ const renamed=new Map();
+ if(previous.length===gates.length){
+  previous.forEach((g,i)=>renamed.set(g.color,gates[i].color));
+ }
+ const remaining=new Set(gates.map(g=>g.color));
+ for(const gate of gates){
+  if(!Array.isArray(gate.requires))continue;
+  const colors=gate.requires.map(c=>renamed.get(c)??c).filter(c=>remaining.has(c));
+  setRequirements(gate,gate.open?[]:colors);
+ }
 }
 function serializedDraft(source,revision){
  if(source.profile===V100_PROFILE){
   const {base,phases,...challenge}=source;
   const {gates,...settings}=base;
-  const portals=gates?gates.map(({phases:local,...gate},index)=>({...gate,requires:[],mission:{phases:index?local??[]:phases}})):[yellowPortal(base,phases)];
+  const portals=gates?gates.map(({phases:local,...gate},index)=>({...gate,requires:gate.requires??[],mission:{phases:index?local??[]:phases}})):[yellowPortal(base,phases)];
   challenge.base={...settings,portals};
   const text=JSON.stringify({kind:draftKind,version:2,revision,source:challenge});
   // A legacy draft at the size limit must still open and be exportable.
@@ -53,8 +72,9 @@ function playableSource(data){
  const [portal]=portals;
  if(Object.hasOwn(portal,'open')){
   settings.gates=portals.map(({mission,requires,...gate},index)=>{
-   if(!Array.isArray(requires)||requires.length||Object.keys(mission).length!==1||
+   if(!Array.isArray(requires)||Object.keys(mission).length!==1||
       !Array.isArray(mission.phases)||Object.hasOwn(gate,'phases'))throw new TypeError('Unsupported Studio mission.');
+   if(requires.length)gate.requires=requires;
    if(index&&mission.phases.length)gate.phases=mission.phases;
    return gate;
   });
@@ -252,13 +272,26 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const offer=workshopOffer(target,cmd.tool);
    target.offers??={};
    target.offers[cmd.tool]={...offer,[cmd.key]:cmd.value};
+  }else if(cmd.type==='base-unlock'){
+   const gates=next.base.gates;
+   const from=gates?.find(g=>g.color===cmd.from),target=gates?.find(g=>g.color===cmd.to);
+   if(!from||!target||from===target||typeof cmd.enabled!=='boolean')return fail('Escolha outro portal da Base.');
+   const colors=new Set(target.requires);
+   if(cmd.enabled)colors.add(from.color);
+   else if(!colors.delete(from.color))return {ok:true};
+   setRequirements(target,[...colors]);
+   const problem=unlockProblem(gates);
+   if(problem)return fail(problem);
+   if(!gates.some(g=>g.open))return fail('Mantenha pelo menos um portal aberto no início.');
   }else if(cmd.type==='base-gates'){
-   if(next.profile!==V100_PROFILE||!Array.isArray(cmd.gates))return fail('Portais inválidos.');
-   if(!cmd.gates.some(g=>g?.open))return fail('Mantenha pelo menos um portal aberto no início.');
-   if(!validBaseLayout({...next.base,gates:cmd.gates}))return fail('Escolha uma cor disponível e uma célula livre na Base.');
-   const sequences=gates=>gates?.filter(g=>g.phases).map(g=>g.phases)??[];
-   if(!same(sequences(next.base.gates),sequences(cmd.gates)))return fail('Não é possível remover um portal com fases.');
-   next.base.gates=clone(cmd.gates);
+   if(next.profile!==V100_PROFILE||!Array.isArray(cmd.gates)||cmd.gates.some(g=>!g||typeof g!=='object'))return fail('Portais inválidos.');
+   const gates=clone(cmd.gates);
+   reconcileLinks(next.base.gates,gates);
+   if(!gates.some(g=>g.open))return fail('Mantenha pelo menos um portal aberto no início.');
+   if(!validBaseLayout({...next.base,gates}))return fail('Escolha uma cor disponível e uma célula livre na Base.');
+   const sequences=items=>items?.filter(g=>g.phases).map(g=>g.phases)??[];
+   if(!same(sequences(next.base.gates),sequences(gates)))return fail('Não é possível remover um portal com fases.');
+   next.base.gates=gates;
   }else if(cmd.type==='base-layout'){
    if(!cmd.layout)return fail('Mapa da Base inválido.');
    if(next.base.gates)next.base.gates[0].at=clone(cmd.layout.dock);

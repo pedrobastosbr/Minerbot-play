@@ -584,3 +584,14 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 #gate-list small{color:var(--muted);font-size:10px}
 #gate-list{grid-template-columns:minmax(0,1fr)}
 @media(max-width:700px){#current-mission{max-width:26vw}}
+
+.unlock-rules{min-width:0;border:1px solid var(--line);border-radius:8px;margin:10px 0 14px;padding:6px 10px 10px}
+.unlock-rules legend{color:var(--text);font-weight:650;font-size:13px;padding:0 5px}
+#properties .unlock-rules label{display:flex;gap:9px;align-items:center;cursor:pointer;min-height:36px;color:var(--text);margin:0;padding:4px 0}
+#properties .unlock-rules input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--gold);cursor:pointer}
+.unlock-rules i{width:12px;height:12px;border:1px solid #ffffff50;border-radius:50%;background:var(--gate);flex:none}
+.unlock-rules span,.gate-note{overflow-wrap:anywhere}
+.unlock-rules small{display:block;color:var(--muted)}
+.unlock-rules p,.gate-note{font-size:12px;line-height:1.45;color:var(--muted);margin:6px 0}
+#gate-list .gate-links{color:var(--green)}
+#gate-list .gate-warning,#properties .gate-warning{color:var(--gold)}

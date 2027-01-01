@@ -30,7 +30,7 @@ export function campaignFinish(crate) {
 
 export function plateFor(crate, side, defaults) {
   const socket = crate.pushOnly ? null : (crate.sockets ?? defaults)[side];
-  if (socket) return { bar: 15, ball: 16, spike: 17 }[socket] ?? 18;
+  if (socket) return 15;
   if (crate.bonds?.[side]) return 21;
   if (crate.magnets?.includes(side)) return 20;
   return crate.pushOnly && !crate.magnets?.length ? 18 : 19;

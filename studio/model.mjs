@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=6ff51402f405';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=c01e25e3337d';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -91,7 +91,7 @@ export function configureCrate(node,cmd,profile,clearDelivery){
     else node.props.finish=cmd.value;
    }
   }else if(cmd.type==='crate-socket'){
-   if(profile!==V100_PROFILE||node?.type!=='crate'||node.props.radioactive||!['none','bar','ball','spike','magnetic'].includes(cmd.value))return fail('Encaixe inválido.');
+   if(profile!==V100_PROFILE||node?.type!=='crate'||node.props.radioactive||!['none','bar','magnetic'].includes(cmd.value))return fail('Encaixe inválido.');
    if(cmd.side!==null&&(!Number.isInteger(cmd.side)||cmd.side<0||cmd.side>3))return fail('Face da caixa inválida.');
    const sides=cmd.side===null?[0,1,2,3]:[cmd.side];
    node.props.magnets=node.props.magnets.filter(side=>!sides.includes(side));
@@ -410,7 +410,10 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    node.props[cmd.key]=cmd.value;
    if(!validDraft(next,validate))return fail('Modelo ou rotação inválidos.');
   }else if(cmd.type==='property'){
-   if(next.profile!==V100_PROFILE||!node||!['mobility','sockets','magnets','charge','tool','uses','ore','turns'].includes(cmd.key)||!Object.hasOwn(node.props,cmd.key))return fail('Propriedade indisponível.');node.props[cmd.key]=clone(cmd.value);if(['magnets','sockets'].includes(cmd.key)&&!Array.isArray(cmd.value))return fail('Configure os lados do carrinho.');if(node.type==='crate'&&cmd.key==='magnets')for(const side of node.props.magnets)node.props.sockets[side]=null;if(node.type==='crate'&&cmd.key==='sockets')node.props.magnets=node.props.magnets.filter(side=>node.props.sockets[side]===null);if(node.type==='tool'&&cmd.key==='tool')node.props.uses=cmd.value==='magnet'?1:5;if(!validDraft(next,validate))return fail('Valor incompatível com a versão 100.');
+   if(next.profile!==V100_PROFILE||!node||!['mobility','sockets','magnets','charge','tool','uses','ore','turns'].includes(cmd.key)||!Object.hasOwn(node.props,cmd.key))return fail('Propriedade indisponível.');
+   if(cmd.key==='tool'&&!V100_TOOLS.includes(cmd.value))return fail('Ferramenta indisponível.');
+   if(cmd.key==='sockets'&&Array.isArray(cmd.value)&&cmd.value.some(value=>value!==null&&value!=='bar'))return fail('Encaixe inválido.');
+   node.props[cmd.key]=clone(cmd.value);if(['magnets','sockets'].includes(cmd.key)&&!Array.isArray(cmd.value))return fail('Configure os lados do carrinho.');if(node.type==='crate'&&cmd.key==='magnets')for(const side of node.props.magnets)node.props.sockets[side]=null;if(node.type==='crate'&&cmd.key==='sockets')node.props.magnets=node.props.magnets.filter(side=>node.props.sockets[side]===null);if(node.type==='tool'&&cmd.key==='tool')node.props.uses=cmd.value==='magnet'?1:5;if(!validDraft(next,validate))return fail('Valor incompatível com a versão 100.');
   }else if(cmd.type==='variant'){
    if(next.profile!==V100_PROFILE||!node)return fail('Componente indisponível.');
    const pipe=pipeTypes.includes(node.type)&&pipeTypes.includes(cmd.value);

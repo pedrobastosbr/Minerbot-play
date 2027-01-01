@@ -1,8 +1,10 @@
 import * as world from './runtime/world.mjs?v=phase-portals';
-import {MAX_ENERGY} from './runtime/battery.mjs';
+import {MAX_ENERGY,squareCoupling} from './runtime/battery.mjs';
 import {configureAuthoringLevels} from './runtime/campaign.mjs?v=19';
-import {compileV100Campaign,V100_PROFILE,V100_TOOLS} from './authoring.mjs';
+import {compileV100Campaign,V100_PROFILE,readableTools} from './authoring.mjs';
 export const V100_MAX_COMMANDS=50000;
+const legacyShape=type=>squareCoupling(type)!==type;
+const legacyTool=tool=>legacyShape(tool?.type);
 const contexts=new WeakMap(),clone=v=>structuredClone(v),canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
 export {canonical as canonicalV100JSON};
 const fail=(code,message)=>({ok:false,issues:[{code,severity:'error',path:'',message}]});
@@ -11,28 +13,30 @@ const arrivals=new WeakMap();
 export function captureV100Arrival(state){arrivals.set(state,clone(state));}
 const arity={continueRun:0,supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
  if(Object.hasOwn(command,'home')&&(command.type!=='step'||command.home!==true))return false;
  if(Object.hasOwn(command,'clockwise')&&(command.type!=='step'||command.clockwise!==true))return false;
+ if(Object.hasOwn(command,'square')&&(!['step','repairTool'].includes(command.type)||command.square!==true))return false;
  if(Object.hasOwn(command,'mixedCargo')&&(command.type!=='step'||command.mixedCargo!==true))return false;
  if(Object.hasOwn(command,'discardRadioactive')&&(command.type!=='step'||command.discardRadioactive!==true))return false;
  if(command.autoDrill!==undefined&&(command.type!=='step'||typeof command.autoDrill!=='boolean'))return false;
  if(Object.hasOwn(command,'pipeOff')&&(command.type!=='step'||command.pipeOff!==true))return false;
  const a=command.args,int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max,group=x=>['carry','slots'].includes(x);
- switch(command.type){case'supply':return int(a[0],0,65);case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,50);case'buyTool':return V100_TOOLS.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'continueRun':case'restartFloor':return true;default:return false;}
+ switch(command.type){case'supply':return int(a[0],0,65);case'step':return int(a[0],-1,1)&&int(a[1],-1,1)&&Math.abs(a[0])+Math.abs(a[1])===1;case'rotate':return [-1,1].includes(a[0]);case'shock':case'charge':return int(a[0],1,53);case'travel':case'inspectFloor':return int(a[0],0,50);case'buyTool':return readableTools.includes(a[0]);case'swapTools':return group(a[0])&&int(a[1],0,99)&&group(a[2])&&int(a[3],0,99);case'repairTool':return group(a[0])&&int(a[1],0,99);case'useTool':return int(a[0],0,2);case'dropTool':return group(a[0])&&int(a[1],0,99)&&int(a[2],-1,1)&&int(a[3],-1,1)&&Math.abs(a[2])+Math.abs(a[3])===1;case'continueRun':case'restartFloor':return true;default:return false;}
 }
 function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
 export const isV100Runtime=runtime=>contexts.has(runtime);
 export function createV100Session(source,{contentVersion='draft-1',mode='campaign',classic,isolatedPortal}={}){
  if(typeof contentVersion!=='string'||!contentVersion.length||contentVersion.length>128||!['campaign','phase-sequence'].includes(mode))return fail('REVISION_INVALID','Revisão ou modo inválido.');
  if(isolatedPortal!==undefined&&(mode!=='phase-sequence'||source?.phases?.length!==1||!Number.isInteger(isolatedPortal)||isolatedPortal<1||isolatedPortal>51))return fail('REVISION_INVALID','Destino de teste inválido.');
- const compiled=compileV100Campaign(source);if(!compiled.ok)return compiled;
+ const compiled=compileV100Campaign(source,{preserveIds:true});if(!compiled.ok)return compiled;
  // Only the standalone Classic entry supplies the two extra rooms.
  classic?.prepare(compiled.state);
  const c={source:clone(source),contentVersion,mode,isolatedPortal,classic,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
+ c.legacyShapes=c.blueprints.some(level=>level.crates.some(crate=>crate.sockets?.some(legacyShape)));
  // The isolated mode uses the same machines; its completion cannot be shared.
  if(mode==='phase-sequence'){c.state.floor=1;Object.assign(c.state,c.state.floors[1].entry);c.state.unlocked=1;}
  if(mode==='campaign')captureV100Arrival(c.state);
@@ -157,7 +161,14 @@ export function commandV100Session(runtime,command,callbacks={}){
   c.commands.push(clone(command));
   return {ok:true,issues:[],message:'Descarga elétrica.',value:command.args[0],tick:c.commands.length};
  }
- const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor'].includes(command.type))args.push(callbacks);
+ // Old recordings may contain a failed contact between different shapes.
+ // Mark new moves on legacy maps, including moves after resuming an old save.
+ if(command.type==='step'||command.type==='repairTool'){
+  if(!callbacks.replay&&!command.square&&(c.legacyShapes||s.equipment.slots.some(legacyTool)||s.equipment.carry.some(legacyTool)))
+   command={...command,square:true};
+  callbacks.legacyShapes=callbacks.replay&&!command.square;
+ }
+ const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor','repairTool','buyTool'].includes(command.type))args.push(callbacks);
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
  // Both drill commands remove the fragile wall in the native engine. Only
  // authored mineral walls leave a deposit, including during command replay.

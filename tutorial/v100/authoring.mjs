@@ -1,6 +1,7 @@
 import {pipeTypes,orientations,addPipes,pipePowerModes,pipeIntervals} from './pipes.mjs';
-import {TOOLS,toolCapacity} from './runtime/equipment.mjs';
-import {CRATE_SOCKETS} from './runtime/battery.mjs';
+import {TOOLS,catalogTools,toolCapacity} from './runtime/equipment.mjs';
+export {squareCoupling} from './runtime/battery.mjs';
+import {CRATE_SOCKETS,squareCoupling} from './runtime/battery.mjs';
 import {newGame,HOME_PADS} from './runtime/world.mjs';
 export {workshopOffer} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
@@ -22,7 +23,8 @@ export const freeLetter=p=>pairLetters.find(letter=>!p.components.some(c=>c.type
 export const V100_TYPES=['entry','exit','internal','collector','crate','wall','charger','hazard',...pipeTypes,'wreck','shop','dock','ore','fragile','tool',...VEGETATION_TYPES];
 export const V100_LABELS={internal:'Portal interno',entry:'Entrada',exit:'Saída',collector:'Coletor',crate:'Carrinho',wall:'Rocha',charger:'Recarga',hazard:'Conduíte elétrico',pipe:'Cano reto',elbow:'Curva 90°',tee:'Conexão em T',cross:'Conexão em cruz',rupture:'Cano com choque',wreck:'Robô avariado',shop:'Oficina',dock:'Portal H · Base',ore:'Minério solto',fragile:'Rocha frágil',tool:'Ferramenta',fern:'Samambaia',sprout:'Broto',ivy:'Hera',moss:'Musgo'};
 export const WRECK_MODELS={original:'Original',crushed:'Amassado',burnt:'Queimado'};
-export const V100_TOOLS=Object.keys(TOOLS);
+export const V100_TOOLS=catalogTools;
+export const readableTools=[...V100_TOOLS,'ball','spike'];
 export const V100_TOOL_LABELS=Object.fromEntries(Object.entries(TOOLS).map(([k,v])=>[k,v.name]));
 const baseline=newGame();
 export const openBaseId='studio-base-00';
@@ -70,7 +72,7 @@ export function validateV100Campaign(source){
  if(!record(source,['schemaVersion','profile','rulesetVersion','campaignId','title','description','base','phases'],''))return {ok:false,issues};
  one(source.profile,[V100_PROFILE],'/profile');one(source.schemaVersion,['2.0.0'],'/schemaVersion');one(source.rulesetVersion,['minerbot-v100'],'/rulesetVersion');text(source.title,1,100,'/title');text(source.description,0,2000,'/description');
  function validateOffers(offers,path){
-  if(offers===undefined||!record(offers,[],path,V100_TOOLS))return;
+  if(offers===undefined||!record(offers,[],path,readableTools))return;
   for(const [type,offer] of Object.entries(offers)){
    const row=path+'/'+type;
    if(!record(offer,['stock','price','repairCost'],row))continue;
@@ -156,7 +158,7 @@ export function validateV100Campaign(source){
     if(props.rotation!==undefined)one(props.rotation,[0,90,180,270],cp+'/props/rotation');
    }
    if(ROCK_TYPES.includes(c.type)&&props.rotation!==undefined)one(props.rotation,[0,90,180,270],cp+'/props/rotation');
-   if(c.type==='tool'){one(props.tool,V100_TOOLS,cp+'/props/tool');integer(props.uses,0,toolCapacity(props.tool),cp+'/props/uses');}
+   if(c.type==='tool'){one(props.tool,readableTools,cp+'/props/tool');integer(props.uses,0,toolCapacity(props.tool),cp+'/props/uses');}
    if(c.type==='shop'){const [dx,dy]=({north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]})[props.facing??'east']??[1,0];if(c.at.x+dx<0||c.at.x+dx>5||c.at.y+dy<0||c.at.y+dy>10)add('CELL_OUT_OF_BOUNDS',cp+'/at','A entrada da oficina precisa ficar dentro da grade. Gire a oficina ou mude sua posição.',here);}
   }
   for(const letter of pairLetters){
@@ -192,12 +194,14 @@ export function validateV100Campaign(source){
  }catch{add('CONTENT_INVALID','','Conteúdo inválido.');}
  return {ok:issues.length===0,issues};
 }
-export function compileV100Campaign(source){
+export function compileV100Campaign(source,{preserveIds=false}={}){
+ // Sessions retain stored IDs so old proofs can reproduce their exact state.
+ const coupling=preserveIds?type=>type:squareCoupling;
  const validation=validateV100Campaign(source);if(!validation.ok)return validation;
  // Preserve historical state hashes for campaigns with only sequential exits.
  const routed=usesBaseZero(source)||source.phases.some(p=>p.components.some(c=>c.type==='exit'&&(c.props.fixed||c.props.activation||c.props.cover||c.props.module)||c.type==='entry'&&c.props.module));
  const mineralCode={...ORE,radioactive:'R'};
- const floors=[officialBase(source),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+phaseOffset(source)).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...structuredClone(of('shop')[0].props)}:undefined,dock:of('dock')[0]?.props.module?{...point('dock'),module:of('dock')[0].props.module}:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:c.props.tool,uses:c.props.uses}})),looseOre:of('ore').filter(c=>!c.props.rock).map(c=>({...c.at,ore:mineralCode[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,...(c.props.radioactive?{radioactive:true}:{}),...(c.props.finish!==undefined?{finish:c.props.finish}:{}),ore:mineralCode[c.props.cargo?.ore??'bronze'],...(c.props.radioactive&&c.props.cargo?.ore==='radioactive'?{energy:5}:{}),value:c.props.cargo?{bronze:15,silver:25,gold:40,radioactive:0}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:[...c.props.sockets],magnets:[...c.props.magnets]}))};
+ const floors=[officialBase(source),...source.phases.map((p,i)=>{const of=t=>p.components.filter(c=>c.type===t),point=t=>of(t)[0]&&{...of(t)[0].at},exit=point('exit'),props=p.environment??{};const f={name:String(i+phaseOffset(source)).padStart(2,'0')+' · '+p.name,up:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},entry:{...point('entry'),turns:FACING.indexOf(of('entry')[0].props.facing)},collector:point('collector'),walls:[...of('wall'),...of('fragile')].map(c=>({...c.at,...(c.props.rotation?{rotation:c.props.rotation}:{})})),fragile:of('fragile').map(c=>({...c.at})),hazards:of('hazard').map(c=>({...c.at})),shop:point('shop')?{...point('shop'),...structuredClone(of('shop')[0].props)}:undefined,dock:of('dock')[0]?.props.module?{...point('dock'),module:of('dock')[0].props.module}:point('dock'),charger:point('charger'),charges:of('charger')[0]?.props.sessions??0,wreck:of('wreck')[0]?{...of('wreck')[0].at,...of('wreck')[0].props}:null,tools:of('tool').map(c=>({...c.at,tool:{type:coupling(c.props.tool),uses:c.props.uses}})),looseOre:of('ore').filter(c=>!c.props.rock).map(c=>({...c.at,ore:mineralCode[c.props.ore],deliveryId:c.props.deliveryId})),required:p.objectives.flatMap(o=>o.deliveryIds),dark:Boolean(props.dark),lit:false,requiresMagneticDelivery:Boolean(props.requiresMagneticDelivery),stationLayoutVersion:2,crates:of('crate').map(c=>({id:c.props.cargo?.deliveryId??c.id,componentId:c.id,...c.at,...(c.props.radioactive?{radioactive:true}:{}),...(c.props.finish!==undefined?{finish:c.props.finish}:{}),ore:mineralCode[c.props.cargo?.ore??'bronze'],...(c.props.radioactive&&c.props.cargo?.ore==='radioactive'?{energy:5}:{}),value:c.props.cargo?{bronze:15,silver:25,gold:40,radioactive:0}[c.props.cargo.ore]:0,deliveryId:c.props.cargo?.deliveryId,empty:!c.props.cargo,linked:false,pushOnly:c.props.mobility==='push-only',sockets:c.props.sockets.map(coupling),magnets:[...c.props.magnets]}))};
   for(const c of p.components.filter(c=>ROCK_TYPES.includes(c.type)&&c.props.material)){
    const same=q=>q.x===c.at.x&&q.y===c.at.y;
    f.walls.find(same).ore=c.type==='wall'?'obsidian':'gravel';

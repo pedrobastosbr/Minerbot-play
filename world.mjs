@@ -1,5 +1,5 @@
 import {internalRoute,consumePair,enclosed,clockwise} from './internal-pairs.mjs';
-import {restoreEquipment,repairPrice,TOOLS,toolCapacity} from './equipment.mjs?v=8';
+import {restoreEquipment,repairPrice,TOOLS,catalogTools,toolCapacity} from './equipment.mjs?v=8';
 import {createSession} from './engine/session.mjs?v=1';
 import {officialCampaignDefinition} from './official-campaign.mjs?v=6';
 import {MAX_ENERGY, RING_LEDS, contactFit} from './battery.mjs?v=5';
@@ -275,16 +275,16 @@ export function workshopInventory(s){
  return atWorkshop(s)?s.equipment.carry:null;
 }
 
-export function toolPurchaseIssue(s,type){
+export function toolPurchaseIssue(s,type,{replay=false}={}){
  if(!atWorkshop(s))return 'Suba na plataforma da oficina.';
- if(!Object.hasOwn(TOOLS,type))return 'Ferramenta indisponível.';
+ if(!(replay?Object.hasOwn(TOOLS,type):catalogTools.includes(type)))return 'Ferramenta indisponível.';
  if(s.credits<TOOLS[type].price)return 'Créditos insuficientes.';
  if(!s.equipment.carry.includes(null)&&!s.equipment.slots.includes(null))return 'Inventário do robô cheio.';
  return '';
 }
 
-export function buyTool(s,type){
- const issue=toolPurchaseIssue(s,type);
+export function buyTool(s,type,options){
+ const issue=toolPurchaseIssue(s,type,options);
  if(issue)return issue;
  const inventory=s.equipment.carry.includes(null)?s.equipment.carry:s.equipment.slots;
  inventory[inventory.indexOf(null)]={type,uses:toolCapacity(type)};

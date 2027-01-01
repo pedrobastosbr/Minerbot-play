@@ -2,12 +2,13 @@ export const TOOL_USES = 5;
 export const BAG_SIZE = 5;
 export const TOOLS = {
  bar: {name:'Quadrada', price:45, repairCost:15, symbol:'■'},
- ball: {name:'Redonda', price:45, repairCost:15, symbol:'●'},
- spike: {name:'Triangular', price:45, repairCost:15, symbol:'▲'},
  light: {name:'Lanterna', price:90, repairCost:30, special:true, symbol:'✦'},
  magnet: {name:'Ímã', price:135, repairCost:45, symbol:'∩'},
  drill: {name:'Perfurador', price:180, repairCost:60, special:true, symbol:'◆'},
 };
+// Old inventory entries use the square tool without adding catalog items.
+export const catalogTools=Object.freeze(Object.keys(TOOLS));
+Object.defineProperties(TOOLS,{ball:{value:TOOLS.bar},spike:{value:TOOLS.bar}});
 export const toolCapacity=type=>type==='magnet'?1:TOOL_USES;
 
 export function initialEquipment(){

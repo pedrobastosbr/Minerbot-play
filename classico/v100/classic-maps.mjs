@@ -28,8 +28,8 @@ const rooms=[
  ['Intersector freight',42,null,'27','','16 36 14 34 44 17 37',{send:true}],
  ['Receiving bay',11,45,'','25','14 24 34 44 16 36',{shop:8}],
  ['Square coupling',41,46,'24','','22 13 33 14 34 15 35',{pull:'bar',shop:8}],
- ['Round coupling',11,16,'34','','23 32 43 24 44 25 45',{pull:'ball',shop:8}],
- ['Triangular coupling',31,45,'23','','12 21 32 13 33 14 34 36',{pull:'spike',shop:8}],
+ ['Square coupling practice',11,16,'34','','23 32 43 24 44 25 45',{pull:'bar',shop:8}],
+ ['Precision pull',31,45,'23','','12 21 32 13 33 14 34 36',{pull:'bar',shop:8}],
  ['Magnetic field',21,15,'33','','22 32 42 23 43 24 44 26',{pull:'magnet',shop:8}],
  ['Power line',41,44,'17','14','13 23 33 43 26 36',{pipe:6}],
  ['Current leak',11,14,'47','44','13 23 33 43 25 35',{pipe:8,pulse:true}],
@@ -41,8 +41,8 @@ const rooms=[
  ['Buried exit',31,34,'17','14','13 23 33 43 25 35',{exitCover:true,shop:8}],
  ['Hidden drop',11,45,'27','25','14 24 34 44 16 36',{pitCover:true,shop:8}],
  ['Double excavation',41,24,'17 47','14 44','13 23 33 43 26 36',{exitCover:true,pitCover:true,shop:8}],
- ['Mine shadow',21,16,'34','','23 32 43 24 44 25 45',{pull:'ball',dark:true,shop:8,exitCover:true}],
- ['Precision cargo',41,46,'24','','13 22 33 14 34 15 35',{pull:'spike',shop:8,pitCover:true,pipe:7}],
+ ['Mine shadow',21,16,'34','','23 32 43 24 44 25 45',{pull:'bar',dark:true,shop:8,exitCover:true}],
+ ['Precision cargo',41,46,'24','','13 22 33 14 34 15 35',{pull:'bar',shop:8,pitCover:true,pipe:7}],
  ['Deep vein',31,14,'37','34','13 23 33 43 26 46',{drill:true,shop:8,pitCover:true,pipe:6,pulse:true}],
  ['Reserve',11,35,'17','15','14 24 34 44 26 36',{charge:28,shop:8}],
  ['Last breath',41,24,'17 47','14 44','13 23 43 26 36',{charge:18,shop:8,exitCover:true,pipe:2}],
@@ -79,7 +79,7 @@ export function campaign(){
    if(!opt.send)deliveryIds.push(cargo.deliveryId);
    if(deposits[k])add('ore',deposits[k],{...cargo,...(opt.drill&&!radioactive?{rock:true}:{})});
    if(crates[k])add('crate',crates[k],{mobility:n<26?'push-only':'official',
-    cargo:deposits[k]||opt.send?null:cargo,sockets:radioactive?[null,'bar',null,'bar']:opt.pull?[null,null,opt.pull==='magnet'?null:opt.pull,null]:['ball','spike','bar','bar'],
+    cargo:deposits[k]||opt.send?null:cargo,sockets:radioactive?[null,'bar',null,'bar']:opt.pull?[null,null,opt.pull==='magnet'?null:opt.pull,null]:['bar','bar','bar','bar'],
     magnets:[],...(radioactive?{radioactive:true}:{})});
   }
   if(deliveryIds.length)objectives.push({id:id+'-goal',type:'delivery',collectorId,deliveryIds});

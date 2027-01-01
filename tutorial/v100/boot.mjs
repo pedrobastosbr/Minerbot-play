@@ -25,7 +25,7 @@ export function lesson(n){
     const collectorId=add('collector',map.collector);
     const cargo={deliveryId:'delivery-1',ore:map.tool==='drill'?'gold':'bronze'};
     add('crate',map.box,{mobility:'official',cargo:map.ore?null:cargo,
-      sockets:['ball','spike','bar','bar'],magnets:[]});
+      sockets:['bar','bar','bar','bar'],magnets:[]});
     if(map.ore)add('ore',map.ore,map.tool==='drill'?{...cargo,rock:true}:cargo);
     objectives.push({id:'goal-1',type:'delivery',collectorId,deliveryIds:[cargo.deliveryId]});
   }

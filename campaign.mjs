@@ -46,11 +46,11 @@ export function placeMagneticPuzzle(level, number){
  const ore=level.crates[0];
  const input=horizontal?3:2;
  const output=(input+2)%4;
- Object.assign(ore,{x:x-dx,y:y-dy,sockets:['bar','ball','bar','ball'],magnets:[input]});
+ Object.assign(ore,{x:x-dx,y:y-dy,sockets:['bar','bar','bar','bar'],magnets:[input]});
  ore.sockets[input]=null;
  const helper={
   id:`magnetic-helper-${number}`,x:x-3*dx,y:y-3*dy,ore:ore.ore,value:0,
-  sockets:['bar','ball','bar','ball'],magnets:[output],linked:false,empty:true,
+  sockets:['bar','bar','bar','bar'],magnets:[output],linked:false,empty:true,
  };
  helper.sockets[output]=null;
  if(horizontal)helper.sockets[3]='bar';
@@ -60,7 +60,7 @@ export function placeMagneticPuzzle(level, number){
  level.walls=level.walls.filter(point=>point.x!==entry.x||point.y!==entry.y);
 }
 
-const SOCKET_NAMES = {1:'bar', 2:'ball', 3:'spike'};
+const SOCKET_NAMES = {1:'bar', 2:'bar', 3:'bar'};
 
 function crate(id, x, y, ore, sockets) {
   return {id, x, y, ore, value:ORES[ore].value, sockets, linked:false};
@@ -76,7 +76,7 @@ export function mineOne() {
     floor('02 · GALERIA', [crate('gallery-ore',2,3,'S')], {
       collector:STATIONS.cargo, walls:[{x:3,y:5},{x:2,y:5}], wreck:{x:0,y:2,charge:12}
     }),
-    floor('03 · PROFUNDEZAS', [crate('deep-ore',2,5,'G',['spike','ball','bar','spike'])], {
+    floor('03 · PROFUNDEZAS', [crate('deep-ore',2,5,'G',['bar','bar','bar','bar'])], {
       collector:STATIONS.cargo, walls:[{x:3,y:3},{x:3,y:4},{x:3,y:5},{x:1,y:4},{x:2,y:2}], wreck:{x:0,y:6,charge:8}
     }),
   ];
@@ -223,7 +223,7 @@ function applyCampaignFeatures(level,index){
  }
  if(number===11){
   const cart=level.crates[0];
-  Object.assign(cart,{x:0,y:6,empty:true,sockets:['ball','ball','bar','ball']});
+  Object.assign(cart,{x:0,y:6,empty:true,sockets:['bar','bar','bar','bar']});
   level.looseOre=[{x:0,y:5,ore:cart.ore,deliveryId:cart.id}];
   return;
  }

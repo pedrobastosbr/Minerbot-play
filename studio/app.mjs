@@ -1,34 +1,34 @@
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=6ff51402f405';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=c01e25e3337d';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=6ff51402f405';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=6ff51402f405';
+import {publishedClassic,publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=c01e25e3337d';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=c01e25e3337d';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=6ff51402f405';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=c01e25e3337d';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=6ff51402f405';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=6ff51402f405';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=6ff51402f405';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=6ff51402f405';
-import {baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=6ff51402f405';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=c01e25e3337d';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=c01e25e3337d';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=c01e25e3337d';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=c01e25e3337d';
+import {squareCoupling,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,phaseOffset,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
+import {createV100Embed} from './v100-embed.mjs?build=c01e25e3337d';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=6ff51402f405';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=6ff51402f405';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=6ff51402f405';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=6ff51402f405';
-import {createServicePreviewController} from './service-preview.mjs?build=6ff51402f405';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=6ff51402f405';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=6ff51402f405';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=6ff51402f405';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=6ff51402f405';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=6ff51402f405';
+import {verifyWithLocalService} from './service-client.mjs?build=c01e25e3337d';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=c01e25e3337d';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=c01e25e3337d';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=c01e25e3337d';
+import {createServicePreviewController} from './service-preview.mjs?build=c01e25e3337d';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=c01e25e3337d';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=c01e25e3337d';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=c01e25e3337d';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=c01e25e3337d';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=c01e25e3337d';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
-const toolPaletteLabels={bar:'Encaixe quadrado',ball:'Encaixe redondo',spike:'Encaixe triangular',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
+const toolPaletteLabels={bar:'Encaixe quadrado',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
 const componentPalette=V100_TYPES.flatMap(type=>type==='wreck'?
  Object.entries(WRECK_MODELS).map(([model,name])=>model==='original'?{key:type,type,label:labels[type]}:
   {key:type+':'+model,type,model,label:'Robô '+name.toLowerCase()}):
@@ -61,7 +61,7 @@ function componentLabel(node){
  if(node.props.material)return rockVariants.find(v=>v.material===node.props.material).label;
  if(node.props.radioactive)return 'Caixa radioativa';
 
- return node.type==='tool'?toolPaletteLabels[node.props.tool]:labels[node.type];
+ return node.type==='tool'?toolPaletteLabels[squareCoupling(node.props.tool)]:labels[node.type];
 }
 
 const originNavigation=createOriginNavigationContext(),serviceNavigation=createOriginNavigationContext();
@@ -81,7 +81,7 @@ const groupSelection=new Set();
 function selectionKind({type,props}){
  switch(type){
   case 'ore': return [type,props.ore,Boolean(props.rock)].join(':');
-  case 'tool': return type+':'+props.tool;
+  case 'tool': return type+':'+squareCoupling(props.tool);
   case 'wreck': return type+':'+props.model;
   case 'crate': return [type,Boolean(props.radioactive),props.finish??0].join(':');
   default: return type;
@@ -679,11 +679,11 @@ function deliveryField(container,phase,currentGoal,onchange){
  field(container,'Entrega obrigatória',select(currentGoal?.id??'none',choices,onchange));
 }
 const uniformCrates=new WeakMap();
-const socketChoices=[['none','Sem encaixe'],['bar','Quadrado'],['ball','Redondo'],['spike','Triangular'],['magnetic','Encaixe magnético']];
+const socketChoices=[['none','Sem encaixe'],['bar','Quadrado'],['magnetic','Face magnética']];
 function renderCrateSockets(container,node){
  const section=element('div',{class:'crate-sockets'});
  const uniform=uniformCrates.get(doc)?.has(node.id)??false;
- const faces=node.props.sockets.map((socket,side)=>node.props.magnets.includes(side)?'magnetic':socket??'none');
+ const faces=node.props.sockets.map((socket,side)=>node.props.magnets.includes(side)?'magnetic':squareCoupling(socket)??'none');
  const addSelect=(label,side,value)=>{
   const id=side===null?'crate-socket-all':'crate-socket-'+side;
   const choices=value===null?[['','Escolha um encaixe'],...socketChoices]:socketChoices;
@@ -1107,7 +1107,7 @@ function renderProperties(){
    renderVariants(container,'Tipo de planta',groupFor(node.type).variants,node.type,choice=>
     changePiece(node,{type:'variant',phaseId,componentId:node.id,value:choice.type}));
   }
-  if(node.type==='tool'){field(container,'Ferramenta',select(node.props.tool,V100_TOOLS.map(k=>[k,V100_TOOL_LABELS[k]]),value=>property('tool',value)));if(node.props.tool==='magnet')container.append(element('p',{class:'muted'},'Ímã permanente · 5 LEDs da bateria por passo com carga.'));else field(container,'Usos restantes',input(node.props.uses,value=>property('uses',Number(value)),{type:'number',min:0,max:5}));}
+  if(node.type==='tool'){field(container,'Ferramenta',select(squareCoupling(node.props.tool),V100_TOOLS.map(k=>[k,V100_TOOL_LABELS[k]]),value=>property('tool',value)));if(node.props.tool==='magnet')container.append(element('p',{class:'muted'},'Ímã permanente · 5 LEDs da bateria por passo com carga.'));else field(container,'Usos restantes',input(node.props.uses,value=>property('uses',Number(value)),{type:'number',min:0,max:5}));}
   if(node.type==='dock'){
    const preview=element('div',{class:'charger-preview portal-preview','aria-hidden':'true'});
    preview.append(artwork('dock',{module:node.props.module,at:node.at}));

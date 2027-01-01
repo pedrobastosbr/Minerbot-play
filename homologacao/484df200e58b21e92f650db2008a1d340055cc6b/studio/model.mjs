@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=8a5fdacf2ffd';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=65c2ac39fba3';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -22,7 +22,41 @@ export function restoreTrashedStudioDocument(storage,id,validate){
 const ACTIVE_KEY = 'minerbot-studio:active:v1';
 const MAX_BYTES = 1024*1024;
 const baselines = new WeakMap();
-const serializedDraft = (source,revision) => JSON.stringify({kind:'minerbot-studio-draft',version:1,revision,source});
+const draftKind='minerbot-studio-draft';
+// The first mission uses the existing HOME pad. An empty prerequisite list
+// means that the portal is open at the start of the challenge.
+function yellowPortal(base,phases){
+ const {x,y}=officialBase({base}).dock;
+ return {color:'yellow',at:{x,y},requires:[],mission:{phases}};
+}
+function serializedDraft(source,revision){
+ if(source.profile===V100_PROFILE){
+  const {base,phases,...challenge}=source;
+  challenge.base={...base,portals:[yellowPortal(base,phases)]};
+  const text=JSON.stringify({kind:draftKind,version:2,revision,source:challenge});
+  // A legacy draft at the size limit must still open and be exportable.
+  if(new TextEncoder().encode(text).length<=MAX_BYTES)return text;
+ }
+ return JSON.stringify({kind:draftKind,version:1,revision,source});
+}
+
+// Keep the exact playable source for existing sessions, proofs and packages.
+// Reject unfamiliar portal layouts instead of flattening or dropping missions.
+function playableSource(data){
+ if(data.version===1)return data.source;
+ const {base,...challenge}=data.source;
+ const {portals,...settings}=base;
+ if(data.version!==2||challenge.profile!==V100_PROFILE||Object.hasOwn(challenge,'phases')||
+    !Array.isArray(portals)||portals.length!==1)throw new TypeError('Invalid Studio base.');
+ const [portal]=portals;
+ const {at,mission,requires,color}=portal;
+ const {x,y}=officialBase({base:settings}).dock;
+ if(Object.keys(portal).length!==4||color!=='yellow'||Object.keys(at).length!==2||
+    at.x!==x||at.y!==y||!Array.isArray(requires)||requires.length||
+    Object.keys(mission).length!==1||!Array.isArray(mission.phases))throw new TypeError('Unsupported Studio portal.');
+ const {phases}=mission;
+ return {...challenge,base:settings,phases};
+}
 export const HISTORY_LIMIT = 100;
 
 function allIds(source) {
@@ -513,14 +547,33 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
 }
 export function restoreStudioDocument(text,validate){
  if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)return fail('Rascunho inválido ou excessivo.');
- try{const data=JSON.parse(text);if(data?.kind!=='minerbot-studio-draft'||data.version!==1||Object.keys(data).length!==4)return fail('Formato de rascunho não suportado.');const document=createStudioDocument(data.source,{validate,revision:data.revision,allowInvalid:true});baselines.set(document,new Map([[DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),text]]));return {ok:true,document};}catch{return fail('Não foi possível recuperar este rascunho.');}
+ try{
+  const data=JSON.parse(text);
+  if(data?.kind!==draftKind||!Number.isSafeInteger(data.revision)||Object.keys(data).length!==4)return fail('Formato de rascunho não suportado.');
+  const document=createStudioDocument(playableSource(data),{validate,revision:data.revision,allowInvalid:true});
+  baselines.set(document,new Map([[DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),text]]));
+  return {ok:true,document,version:data.version};
+ }catch{return fail('Não foi possível recuperar este rascunho.');}
 }
 export function saveStudioDocument(storage,document,{activate=true}={}){
  try{if(isStudioDocumentTrashed(storage,document.source.campaignId))return fail('Este desafio está na lixeira. Restaure em Meus desafios antes de editar.');}catch{return fail('Armazenamento indisponível; edição continua em memória.');}
  const text=document.serialize();if(new TextEncoder().encode(text).length>MAX_BYTES)return fail('Rascunho excede 1 MiB. Exporte uma cópia.');
  try{const key=DRAFT_PREFIX+encodeURIComponent(document.source.campaignId),previous=storage.getItem(key);
  if(previous===null&&!hasDraftSlot(storage,document.source.campaignId))return fail(capacityMessage);
- if(previous!==null){let old;try{old=JSON.parse(previous);}catch{return fail('Um rascunho anterior ilegível foi preservado. Crie outro desafio ou exporte uma cópia.');}if(old?.kind!=='minerbot-studio-draft'||old.version!==1||old.source?.campaignId!==document.source.campaignId)return fail('Rascunho anterior incompatível preservado. Crie outro desafio.');}const baseline=baselines.get(document)?.get(key)??null;if(previous!==baseline&&previous!==text)return {...fail('Outra versão local foi preservada. Exporte a edição em memória antes de reabrir.'),conflict:true};storage.setItem(key,text);if(!baselines.has(document))baselines.set(document,new Map());baselines.get(document).set(key,text);if(activate)storage.setItem(ACTIVE_KEY,document.source.campaignId);return {ok:true};}catch{return fail('Não foi possível salvar neste navegador. Exporte uma cópia; edição continua em memória.');}
+ if(previous!==null){
+  let old;
+  try{old=JSON.parse(previous);}catch{return fail('Um rascunho anterior ilegível foi preservado. Crie outro desafio ou exporte uma cópia.');}
+  if(old?.kind!==draftKind||![1,2].includes(old.version)||old.source?.campaignId!==document.source.campaignId)
+   return fail('Rascunho anterior incompatível preservado. Crie outro desafio.');
+ }
+ const baseline=baselines.get(document)?.get(key)??null;
+ if(previous!==baseline&&previous!==text)return {...fail('Outra versão local foi preservada. Exporte a edição em memória antes de reabrir.'),conflict:true};
+ storage.setItem(key,text);
+ if(!baselines.has(document))baselines.set(document,new Map());
+ baselines.get(document).set(key,text);
+ if(activate)storage.setItem(ACTIVE_KEY,document.source.campaignId);
+ return {ok:true};
+ }catch{return fail('Não foi possível salvar neste navegador. Exporte uma cópia; edição continua em memória.');}
 }
 // Only a real edit may fork a stale draft. Opening a tab, moving between
 // views and failed writes (including quota errors) must never create copies.
@@ -536,8 +589,35 @@ export function saveStudioEdit(storage,document,validate){
  const saved=saveStudioDocument(storage,copy);
  return saved.ok?{ok:true,copy,latest:latest.document}:saved;
 }
-export function readStudioDocuments(storage,validate){
- try{const documents=[],trashedDocuments=[],issues=[];for(let i=0;i<storage.length;i++){const key=storage.key(i);if(key?.startsWith(DRAFT_PREFIX)){const result=restoreStudioDocument(storage.getItem(key),validate);if(result.ok&&key===DRAFT_PREFIX+encodeURIComponent(result.document.source.campaignId))(isStudioDocumentTrashed(storage,result.document.source.campaignId)?trashedDocuments:documents).push(result.document);else issues.push('Um rascunho local inválido foi preservado sem abrir.');}}const activeId=storage.getItem(ACTIVE_KEY);return {ok:true,documents,trashedDocuments,activeId:documents.some(d=>d.source.campaignId===activeId)?activeId:null,issues};}catch{return {ok:false,documents:[],issues:['Armazenamento indisponível; edição em memória.']};}
+export function readStudioDocuments(storage,validate,{migrate=false}={}){
+ const documents=[],trashedDocuments=[],issues=[],pending=[];
+ try{
+  for(let i=0;i<storage.length;i++){
+   const key=storage.key(i);
+   if(!key?.startsWith(DRAFT_PREFIX))continue;
+   const text=storage.getItem(key);
+   const result=restoreStudioDocument(text,validate);
+   const source=result.document?.source;
+   if(!result.ok||key!==DRAFT_PREFIX+encodeURIComponent(source.campaignId)){
+    issues.push('Um rascunho local inválido foi preservado sem abrir.');
+    continue;
+   }
+   if(isStudioDocumentTrashed(storage,source.campaignId)){
+    trashedDocuments.push(result.document);
+    continue;
+   }
+   documents.push(result.document);
+   if(migrate&&source.profile===V100_PROFILE&&result.version===1)pending.push(result.document);
+  }
+  const activeId=storage.getItem(ACTIVE_KEY);
+  // Saving can add sync metadata. Finish enumerating keys first, then use the
+  // same per-document concurrency guard as an edit without changing selection.
+  for(const document of pending){
+   const saved=saveStudioDocument(storage,document,{activate:false});
+   if(!saved.ok)issues.push(saved.message);
+  }
+  return {ok:true,documents,trashedDocuments,activeId:documents.some(d=>d.source.campaignId===activeId)?activeId:null,issues};
+ }catch{return {ok:false,documents:[],issues:['Armazenamento indisponível; edição em memória.']};}
 }
 
 function validInitialCharges(value){return Number.isInteger(value)&&value>=0&&value<=5;}

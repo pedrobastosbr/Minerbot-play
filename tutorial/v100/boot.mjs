@@ -84,8 +84,8 @@ export async function loadV100Challenge(){
       <nav id="lesson-nav"><a href="${home}">‹ Exit</a><button id="retry">↻ Restart</button></nav>
       <dialog id="diploma" aria-labelledby="congrats"><img src="assets/minerbot-icon.png" alt="" width="68">
         <h2 id="congrats">Training complete!</h2>
-        <p>You delivered the gold and crossed the final portal. Explore the Classic Mission or try a community mission.</p>
-        <a href="${document.body.dataset.classic||'classico/v100/'}">Play Classic Mission →</a><button>Replay tutorial</button><a href="${home}">Main menu</a></dialog>`);
+        <p>You delivered the gold and crossed the final portal.</p>
+        <button>Replay tutorial</button><a href="${home}">Main menu</a></dialog>`);
     $('retry').onclick=()=>start(n);
     $('diploma').oncancel=e=>e.preventDefault();
     $('diploma').querySelector('button').onclick=()=>{$('diploma').close();start(1);};

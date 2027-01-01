@@ -60,16 +60,11 @@
   background:#03141ee8;color:var(--gold);border-radius:5px;padding:5px;
 }
 
-/* O link de jogar ou continuar cobre toda a área da Clássica. */
-#classic-play::after{content:"";position:absolute;inset:0}
 @media (hover:hover){
-  .classic:hover,.studio-card:hover,.tutorial-card:hover{border-color:var(--gold)}
+  .studio-card:hover,.tutorial-card:hover{border-color:var(--gold)}
 }
 .tutorial-card{text-decoration:none;color:inherit}
-:is(.studio-card:focus-visible,.classic:has(#classic-play:focus-visible)){
-  outline:2px solid var(--gold);outline-offset:4px;
-}
-.classic:has(#classic-play:focus-visible) #classic-play{outline:none}
+.studio-card:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 
 /* Comunidade e classificação semanal */
 .community-layout{

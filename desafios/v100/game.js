@@ -4,7 +4,7 @@ import {sceneLoader} from '../../scene-art.mjs';
 import {boardLayout,isIndustrialBase,drawBaseArchitecture} from '../v1/base-industrial.mjs';
 import {slatePainter,loadArt} from '../../slate.mjs?v=2';
 import {drawPairs} from '../../internal-art.mjs';
-import {drawHomePortal,drawPhasePortal} from '../v1/phase-portal.mjs?v=3';
+import {drawHomePortal,drawPhasePortal,gatePaint,gateInk} from '../v1/phase-portal.mjs?v=4';
 import {drawSingleCharger} from '../v1/charger.mjs';
 import {CRUSH,crush,collectFragments} from './mining.mjs';
 import {layer,plateFor,drawJoint,MOUTH} from '../../mc07.mjs?v=1';
@@ -1546,7 +1546,6 @@ function drawChargingPlatform(point,charges) {
   drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
 }
 
-const hubColors={yellow:'#ffcf45',red:'#ff7368',green:'#57de91',blue:'#58baff',black:'#101216',white:'#fff'};
 const hubNames={yellow:'Amarelo',red:'Vermelho',green:'Verde',blue:'Azul',black:'Preto',white:'Branco'};
 function drawMissionGates(time){
   for(const gate of state.hub){
@@ -1557,12 +1556,12 @@ function drawMissionGates(time){
     ctx.translate(x+tile/2,y+tile/2);
     if(landscape)ctx.rotate(-Math.PI/2);
     ctx.scale(tile,tile);
-    ctx.fillStyle=hubColors[gate.color];
+    ctx.fillStyle=gatePaint[gate.color];
     ctx.strokeStyle='#d2e4ec';ctx.lineWidth=.018;
     if(status==='open'){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=tile*(.08+.04*Math.sin(time/300));}
     ctx.beginPath();ctx.arc(0,0,.30,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.shadowBlur=0;
-    ctx.strokeStyle=ctx.fillStyle=gate.color==='black'?'white':'#101719';
+    ctx.strokeStyle=ctx.fillStyle=gateInk(gate.color);
     if(status==='locked'){
       ctx.lineWidth=.038;ctx.beginPath();ctx.arc(0,-.046,.078,Math.PI,0);ctx.stroke();
       ctx.fillRect(-.122,-.05,.244,.18);

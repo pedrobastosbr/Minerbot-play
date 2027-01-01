@@ -1,31 +1,32 @@
+import {gatePaint,gateInk} from '../desafios/v1/phase-portal.mjs?v=4';
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=7b6694b233d3';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=175283aa86cf';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=7b6694b233d3';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=7b6694b233d3';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=175283aa86cf';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=175283aa86cf';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=7b6694b233d3';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=175283aa86cf';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=7b6694b233d3';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=7b6694b233d3';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=7b6694b233d3';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=7b6694b233d3';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=175283aa86cf';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=175283aa86cf';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=175283aa86cf';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=175283aa86cf';
 import {squareCoupling,gateAvailable,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=7b6694b233d3';
+import {createV100Embed} from './v100-embed.mjs?build=175283aa86cf';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=7b6694b233d3';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=7b6694b233d3';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=7b6694b233d3';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=7b6694b233d3';
-import {createServicePreviewController} from './service-preview.mjs?build=7b6694b233d3';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=7b6694b233d3';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=7b6694b233d3';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=7b6694b233d3';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=7b6694b233d3';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=7b6694b233d3';
+import {verifyWithLocalService} from './service-client.mjs?build=175283aa86cf';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=175283aa86cf';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=175283aa86cf';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=175283aa86cf';
+import {createServicePreviewController} from './service-preview.mjs?build=175283aa86cf';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=175283aa86cf';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=175283aa86cf';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=175283aa86cf';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=175283aa86cf';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=175283aa86cf';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -310,6 +311,11 @@ const isPlant=node=>VEGETATION_TYPES.includes(node?.type);
 const plantPlacement=()=>VEGETATION_TYPES.includes(tool);
 $('plant-snap').onchange=render;
 
+function paintGate(node,color){
+ node.dataset.color=color;
+ node.style.setProperty('--gate',gatePaint[color]);
+ node.style.setProperty('--ink',gateInk(color));
+}
 const gateNames={yellow:'amarelo',green:'verde',blue:'azul',red:'vermelho',black:'preto',white:'branco'};
 const gateLabel=color=>'Portal '+gateNames[color];
 function missionName(gate){
@@ -346,10 +352,12 @@ function renderGates(source,hub){
    if(mobileEditor.matches)document.body.classList.add('components-open');
    render();$('properties').scrollTop=0;
   };
-  const swatch=button(gate?'H':'+',pick,{'data-color':color,'aria-label':label,title:label,'aria-pressed':String(selected)});
+  const swatch=button(gate?'H':'+',pick,{'aria-label':label,title:label,'aria-pressed':String(selected)});
+  paintGate(swatch,color);
   $('gate-picker').append(swatch);
   if(!gate)continue;
-  const row=button('',pick,{'data-color':color,'aria-pressed':String(selected)});
+  const row=button('',pick,{'aria-pressed':String(selected)});
+  paintGate(row,color);
   const {x,y}=gate.at;
   const size=gate===first?source.phases.length:gate.phases?.length??0;
   row.append(element('strong',{},missionName(gate)),element('small',{},size+(size===1?' fase':' fases')),element('small',{},gateLabel(color)+' · '+String.fromCharCode(65+x)+(y+1)+' · '+(gate.open?'Aberto':'Bloqueado')));
@@ -367,7 +375,8 @@ function unlockSettings(container,gates,gate){
  }else{
   for(const target of gates){
    if(target===gate)continue;
-   const label=element('label',{'data-color':target.color});
+   const label=element('label');
+   paintGate(label,target.color);
    const box=element('input',{type:'checkbox','data-unlock':target.color,'aria-label':'Liberar '+gateLabel(target.color).toLowerCase()});
    box.checked=target.requires?.includes(gate.color)??false;
    box.onchange=()=>{
@@ -418,7 +427,7 @@ function inspectGate(container,piece){
  }else if(!gate.open){
   container.append(element('p',{class:'gate-note gate-warning'},'Nenhuma missão libera este portal. Selecione outra missão e marque este destino.'));
  }
- field(container,'Lado do módulo',select(gate.module,[['auto','Automático'],['north','Acima'],['east','Direita'],['south','Abaixo'],['west','Esquerda']],module=>update({module})));
+ rotateModule(container,gate,gate.module==='auto'?{}:gate,(key,module)=>update({module}));
  const count=piece.index?gate.phases?.length??0:doc.source.phases.length;
  if(!count&&gates.some(g=>g.requires?.includes(gate.color))){
   container.append(element('p',{class:'gate-note gate-warning'},'Crie a primeira fase para que esta missão possa liberar outros portais.'));
@@ -427,6 +436,7 @@ function inspectGate(container,piece){
  unlockSettings(container,gates,gate);
  if(!count)container.append(button('Remover portal',()=>changeBase(piece,null)));
 }
+// Topmost first. Picking, inspection and rendering share this stacking order.
 function basePieces(source){
  const layout=baseLayout(source);
  const pieces=[
@@ -465,19 +475,28 @@ function changeBase(piece,at){
  if(result.ok){selectedCell=at;baseAction=null;announce(at?'Posição atualizada.':'Componente removido.');}
  applyEdit(result);
 }
+const baseCells=new WeakMap();
+function baseDropAllowed(piece,cell){
+ if(samePosition(piece.at,dropPoint(cell)))return true;
+ return baseCells.get(cell)?.every(other=>
+  (piece.key==='spawn'&&other.key==='chargers')||(piece.key==='chargers'&&other.key==='spawn'));
+}
 function drawBaseCell(cell,coordinate,at,pieces,base,stations){
  const here=pieces.filter(piece=>samePosition(piece.at,at));
+ if(here.length&&!baseAction)cell.dataset.basePiece=here[0].key;
  const labels=here.map(piece=>piece.label);
  if(base.crates.some(cart=>samePosition(cart,at))){
   putArt(cell,'crate',{ore:'bronze'});labels.push('Carrinho de bronze');
- }
- for(const {key,index,color,module,open} of here){
+ }else baseCells.set(cell,here);
+ for(const piece of [...here].reverse()){
+  const {key,index,color,module,open}=piece;
+  if(piece===here[0]&&here.length>1)for(const node of cell.children)node.dataset.covered='';
   if(key==='spawn'){
    const sprite=robot({x:0,y:0,turns:0}).firstElementChild;
    sprite.classList.add('base-robot');cell.append(sprite);
   }else if(key==='gate'){
    putArt(cell,'dock',null,{module:module==='auto'?undefined:module});
-   cell.dataset.color=color;
+   paintGate(cell,color);
    cell.append(element('span',{class:'gate-disc','aria-hidden':'true'},open?'H':'🔒'));
    labels.push(open?'Aberto':'Bloqueado');
   }else if(key==='chargers')putArt(cell,'charger',null,{sessions:stations[index].charges});
@@ -497,16 +516,16 @@ function drawBaseCell(cell,coordinate,at,pieces,base,stations){
 function inspectBase(container){
  const base=officialBase(doc.editorSource);
  const here=basePieces(doc.source).filter(piece=>samePosition(piece.at,selectedCell));
- $('inspector-title').textContent=baseAction?(baseAction.color?gateLabel(baseAction.color):'Escolha o destino'):here.map(p=>p.label).join(' e ')||'Base';
+ $('inspector-title').textContent=baseAction?(baseAction.color?gateLabel(baseAction.color):'Escolha o destino'):here[0]?.label||'Base';
  if(baseAction){
   container.append(element('p',{class:'help-card'},'Selecione uma célula livre no mapa.'),button('Cancelar',()=>startBaseAction(null)));
   return;
  }
- if(!here.length)container.append(element('p',{class:'help-card'},'Selecione uma peça para movê-la ou ajustar suas propriedades. O robô também pode iniciar sobre um carregador.'));
- for(const piece of here){
-  const {key,index,label}=piece;
+ if(here.length>1)container.append(element('p',{class:'help-card'},'Arraste a peça de cima para acessar a de baixo.'));
+ else if(!here.length||here[0].key==='spawn')container.append(element('p',{class:'help-card'},'Arraste as peças no mapa para movê-las. O robô pode iniciar sobre um carregador.'));
+ if(here.length){
+  const piece=here[0],{key,index}=piece;
   if(key==='gate')inspectGate(container,piece);
-  container.append(button('Mover '+label.toLowerCase(),()=>startBaseAction(piece)));
   if(key==='walls'||key==='plants')container.append(button('Remover',()=>changeBase(piece,null)));
   if(key==='shop')shopPanel(container,doc.editorSource.base);
   if(key==='chargers')field(container,'Sessões disponíveis',select(String(baseStations(base)[index].charges),Array.from({length:6},(_,n)=>[String(n),String(n)]),value=>edit({type:'base-charger',index,sessions:Number(value)})));
@@ -1849,9 +1868,6 @@ for(const choice of componentPalette){
 for(let x=0;x<6;x++)$('column-labels').append(element('span',{},String.fromCharCode(65+x)));for(let y=0;y<11;y++)$('row-labels').append(element('span',{},String(y+1).padStart(2,'0')));
 $('base-link').onclick=()=>{document.body.classList.remove('components-open');selectPhase(BASE_SELECTION);focusEditor();};
 $('enter-mission').onclick=$('mission-phases').onclick=()=>enterMission();
-for(const [id,key] of [['base-wall','walls'],['base-plant','plants']]){
- $(id).onclick=()=>startBaseAction({key,index:baseLayout(doc.source)[key].length});
-}
 $('undo').onclick=()=>applyEdit(doc.undo());$('redo').onclick=()=>applyEdit(doc.redo());$('base').onclick=()=>selectPhase(BASE_SELECTION);$('phase-add').onclick=$('rail-add').onclick=()=>{const result=edit({type:'add-phase'});if(result.ok)selectPhase(doc.editorSource.phases.at(-1).id);};
 $('phase-duplicate').onclick=()=>{const index=doc.editorSource.phases.findIndex(p=>p.id===phaseId);const result=edit({type:'duplicate-phase',phaseId});if(result.ok){selectPhase(doc.editorSource.phases[index+1].id);}};$('phase-remove').onclick=()=>edit({type:'remove-phase',phaseId});
 $('phase-copy').onclick=()=>{
@@ -2335,21 +2351,32 @@ function dropCell(event){
 function dropPoint(cell){const c=cell?.dataset.cell;return c?{x:c.charCodeAt(0)-65,y:Number(c.slice(1))-1}:null;}
 function clearPieceDrag(){const d=pieceDrag;pieceDrag=null;if(!d)return;d.ghost?.remove();document.body.classList.remove('dragging-piece');dragBoard.querySelectorAll('.drop-target,.drop-denied,.drag-origin').forEach(c=>c.classList.remove('drop-target','drop-denied','drag-origin'));if(dragBoard.hasPointerCapture(d.pointerId))dragBoard.releasePointerCapture(d.pointerId);}
 dragBoard.addEventListener('pointerdown',event=>{
- const cell=event.target.closest('[data-component]'),p=phase();if(event.shiftKey||pieceDrag||event.button!==0||!event.isPrimary||tool==='move'||plantPlacement()||!p||!cell||!dragBoard.contains(cell))return;
+ const cell=event.target.closest('[data-component],[data-base-piece]');
+ if(event.shiftKey||pieceDrag||event.button!==0||!event.isPrimary||!cell||!dragBoard.contains(cell))return;
+ const basePiece=!baseAction&&baseCells.get(cell)?.[0];
+ const drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,cell,phaseId,document:doc,revision:doc.revision,started:false};
+ if(basePiece){pieceDrag={...drag,basePiece};return;}
+ const p=phase();
+ if(tool==='move'||plantPlacement()||!p)return;
  const node=p.components.find(c=>c.id===cell.dataset.component);if(!node)return;tool='select';
- pieceDrag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,cell,plant:isPlant(node),componentId:node.id,phaseId,document:doc,revision:doc.revision,started:false};
+ pieceDrag={...drag,plant:isPlant(node),componentId:node.id};
 });
 window.addEventListener('pointermove',event=>{
  const d=pieceDrag;if(!d||event.pointerId!==d.pointerId)return;
  if(!d.started&&Math.hypot(event.clientX-d.startX,event.clientY-d.startY)<6)return;
  if(!d.started){
-  groupSelection.clear();d.started=true;dragBoard.setPointerCapture(event.pointerId);selectedId=d.componentId;selectedCell=dropPoint(d.cell);
+  groupSelection.clear();d.started=true;dragBoard.setPointerCapture(event.pointerId);if(!d.basePiece){selectedId=d.componentId;selectedCell=dropPoint(d.cell);}
   const box=d.cell.getBoundingClientRect();d.offsetX=d.startX-box.x;d.offsetY=d.startY-box.y;d.ghost=d.cell.cloneNode(true);d.ghost.className='drag-preview'+(d.cell.classList.contains('placed-tool')?' placed-tool':'');d.ghost.setAttribute('aria-hidden','true');d.ghost.removeAttribute('data-cell');d.ghost.removeAttribute('data-component');d.ghost.style.width=box.width+'px';d.ghost.style.height=box.height+'px';
   if(d.plant)d.ghost.append(d.cell.nextElementSibling.firstElementChild.cloneNode(true));
-  const originals=d.cell.querySelectorAll('canvas');d.ghost.querySelectorAll('canvas').forEach((canvas,i)=>{canvas.width=originals[i].width;canvas.height=originals[i].height;canvas.getContext('2d').drawImage(originals[i],0,0);});document.body.append(d.ghost);d.cell.classList.add('drag-origin');document.body.classList.add('dragging-piece');
+  const originals=d.cell.querySelectorAll('canvas');d.ghost.querySelectorAll('canvas').forEach((canvas,i)=>{canvas.width=originals[i].width;canvas.height=originals[i].height;canvas.getContext('2d').drawImage(originals[i],0,0);});
+  if(d.basePiece)d.ghost.querySelectorAll('[data-covered]').forEach(node=>node.remove());
+  document.body.append(d.ghost);d.cell.classList.add('drag-origin');document.body.classList.add('dragging-piece');
  }
- event.preventDefault();d.ghost.style.left=(event.clientX-d.offsetX)+'px';d.ghost.style.top=(event.clientY-d.offsetY)+'px';d.ghost.classList.toggle('duplicate',event.altKey);
- dragBoard.querySelectorAll('.drop-target,.drop-denied').forEach(c=>c.classList.remove('drop-target','drop-denied'));const cell=dropCell(event);if(cell&&!d.plant)cell.classList.add(cell.dataset.component&&(event.altKey||cell.dataset.component!==d.componentId)?'drop-denied':'drop-target');
+ event.preventDefault();d.ghost.style.left=(event.clientX-d.offsetX)+'px';d.ghost.style.top=(event.clientY-d.offsetY)+'px';d.ghost.classList.toggle('duplicate',!d.basePiece&&event.altKey);
+ dragBoard.querySelectorAll('.drop-target,.drop-denied').forEach(c=>c.classList.remove('drop-target','drop-denied'));const cell=dropCell(event);if(cell&&!d.plant){
+  const denied=d.basePiece?!baseDropAllowed(d.basePiece,cell):cell.dataset.component&&(event.altKey||cell.dataset.component!==d.componentId);
+  cell.classList.add(denied?'drop-denied':'drop-target');
+ }
 },{passive:false});
 window.addEventListener('pointerup',event=>{
  const d=pieceDrag;if(!d||event.pointerId!==d.pointerId)return;
@@ -2363,6 +2390,10 @@ window.addEventListener('pointerup',event=>{
  event.preventDefault();suppressDropClick=true;setTimeout(()=>{suppressDropClick=false;},0);
  if(doc!==d.document||doc.revision!==d.revision||phaseId!==d.phaseId){announce('A edição mudou durante o arraste. Tente novamente.',true);return;}
  if(!target){announce(d.plant?'Arraste para dentro do tabuleiro.':'Arraste para uma célula livre da grade.',true);render();return;}
+ if(d.basePiece){
+  if(!samePosition(d.basePiece.at,target))changeBase(d.basePiece,target);
+  return;
+ }
  const result=doc.execute({type:event.altKey?'duplicate-component':'move',phaseId,componentId:d.componentId,...target});
  if(result.ok){selectedId=result.componentId??d.componentId;selectedCell=d.plant?null:target;tool='select';}applyEdit(result);
 });

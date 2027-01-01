@@ -1,3 +1,10 @@
+// Blender linear paint inputs converted to sRGB, before wear and lighting.
+// Art/Portais/Par-A.blend, with naval blue and galvanized steel from MC-07.
+export const gatePaint=Object.freeze({
+ yellow:'#fab728',red:'#c42e1f',green:'#2c854c',black:'#2e3134',blue:'#267ee3',white:'#d6dddf'
+});
+export const gateInk=color=>color==='yellow'||color==='white'?'#101719':'#fff';
+
 // Coordinates relative to the landing pad, in network-dock-v1 pixels.
 function drawPhasePortalLed(ctx,time,opening){
   const step=time/350;

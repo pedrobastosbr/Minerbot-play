@@ -2,8 +2,8 @@ import {pipeTypes,orientations,addPipes,pipePowerModes,pipeIntervals} from './pi
 import {TOOLS,catalogTools,toolCapacity} from './runtime/equipment.mjs';
 export {squareCoupling} from './runtime/battery.mjs';
 import {CRATE_SOCKETS,squareCoupling} from './runtime/battery.mjs';
-import {newGame,HOME_PADS} from './runtime/world.mjs';
-export {workshopOffer} from './runtime/world.mjs';
+import {gateAvailable,newGame,HOME_PADS} from './runtime/world.mjs';
+export {gateAvailable,workshopOffer} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
 export const chargerSessionLimit=profile=>profile===V100_PROFILE?5:4;
 export const minerals=['bronze','silver','gold','radioactive'];
@@ -66,10 +66,6 @@ export const GATE_COLORS=['yellow','green','blue','red','black','white'];
 export function baseGates(source){
  return structuredClone(source.base.gates??[{color:'yellow',at:baseLayout(source).dock,name:'',open:true,module:'auto'}]);
 }
-// Each listed mission is an alternative way to unlock this portal.
-export function gateAvailable(gate,completed){
- return gate.open||Boolean(gate.requires?.some(color=>completed.has(color)));
-}
 export function unlockProblem(gates){
  const byColor=new Map(gates.map(g=>[g.color,g]));
  for(const gate of gates){
@@ -100,7 +96,7 @@ export function validBaseLayout(base){
  const key=p=>p.x+','+p.y;
  const occupied=new Set(officialBase({base:{templateId:base.templateId}}).crates.map(key));
  const {spawn,shop,collector,down,dock,chargers,walls,plants}=layout;
- if(!valid(spawn)||!valid(dock))return false;
+ if(!valid(spawn)||!valid(dock)||!valid(down))return false;
  if(base.gates!==undefined){
   const gates=base.gates;
   if(!Array.isArray(gates)||!gates.length||gates.length>GATE_COLORS.length)return false;
@@ -117,7 +113,7 @@ export function validBaseLayout(base){
   }
   if(key(gates[0].at)!==key(dock)||!gates.some(g=>g.open)||unlockProblem(gates))return false;
  }
- for(const p of [shop,collector,down,dock,...chargers,...walls,...plants]){
+ for(const p of [shop,collector,...(base.gates?[]:[down]),dock,...chargers,...walls,...plants]){
   if(!valid(p)||occupied.has(key(p)))return false;
   occupied.add(key(p));
  }
@@ -289,10 +285,60 @@ export function validateV100Campaign(source){
  }catch{add('CONTENT_INVALID','','Conteúdo inválido.');}
  return {ok:issues.length===0,issues};
 }
-export function compileV100Campaign(source,{preserveIds=false}={}){
- // Sessions retain stored IDs so old proofs can reproduce their exact state.
- const coupling=preserveIds?type=>type:squareCoupling;
+export function compileV100Campaign(source,{preserveIds=false,hub=true}={}){
  const validation=validateV100Campaign(source);if(!validation.ok)return validation;
+ if(!hub||!source.base.gates)return compileSequence(source,preserveIds);
+ const gates=source.base.gates;
+ const reachable=new Set();
+ for(let i=0;i<gates.length;i++){
+  gates.forEach((gate,index)=>{
+   if((!index||gate.phases)&&gateAvailable(gate,reachable))reachable.add(gate.color);
+  });
+ }
+ const missing=gates.findIndex((gate,index)=>(!index||gate.phases)&&!reachable.has(gate.color));
+ if(missing>=0)return {ok:false,issues:[{code:'MISSION_UNREACHABLE',severity:'error',path:'/base/gates/'+missing,message:'Há uma missão sem acesso. Revise os desbloqueios e as missões sem fases na Base.'}]};
+ // Keep a single world, inventory and ledger. Only floor references and local
+ // identifiers need translating when independent sequences share that world.
+ const state=structuredClone(baseline),base=officialBase(source);
+ state.floors=[base];state.phaseIds=['official-base-v100'];
+ state.campaign={profile:V100_PROFILE,id:source.campaignId};
+ state.hub=[];state.completed=false;state.docks=[0];state.unlocked=0;
+ state.classicEnergy=source.base.templateId===classicBaseId;
+ if(source.base.layout)Object.assign(state,source.base.layout.spawn);
+ base.name='Base';base.portals=[];delete base.down;
+ if(base.plants?.length)base.theme='vegetation';
+ gates.forEach((gate,index)=>{
+  const {at,color,module,name,requires=[],open}=gate;
+  const first=state.floors.length;
+  const portal={...at,color,module,name,requires:[...requires],open,first:index&&!gate.phases?null:first,done:false};
+  state.hub.push(portal);
+  if(!portal.first)return;
+  const mission=missionSource(source,index);
+  // A Studio mission ends at EXIT, including a copy of the Classic maps.
+  mission.base.templateId=openBaseId;
+  const local=compileSequence(mission,preserveIds).state;
+  const key=id=>index+':'+id;
+  for(const [i,f] of local.floors.slice(1).entries()){
+   f.mission=index;f.number=i+1;
+   const label=name||({yellow:'Amarela',green:'Verde',red:'Vermelha',blue:'Azul',white:'Branca',black:'Preta'})[color];
+   f.name=label+' · '+f.name;
+   for(const item of [...f.crates,...f.looseOre,...f.walls,...f.fragile]){
+    if(item.deliveryId)item.deliveryId=key(item.deliveryId);
+    if(item.id)item.id=key(item.id);
+   }
+   f.required=f.required.map(key);
+   for(const exit of f.portals){
+    exit.required=exit.required.map(key);
+    if(exit.target!==null)exit.target+=first-1;
+   }
+   state.floors.push(f);
+   state.phaseIds.push(key(mission.phases[i].id));
+  }
+ });
+ return {ok:true,issues:[],state};
+}
+function compileSequence(source,preserveIds){
+ const coupling=preserveIds?type=>type:squareCoupling;
  // Preserve historical state hashes for campaigns with only sequential exits.
  const routed=usesBaseZero(source)||source.phases.some(p=>p.components.some(c=>c.type==='exit'&&(c.props.fixed||c.props.activation||c.props.cover||c.props.module)||c.type==='entry'&&c.props.module));
  const mineralCode={...ORE,radioactive:'R'};

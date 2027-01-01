@@ -233,6 +233,7 @@ function migrateWorkshopTools(s){
 function freeToolCell(s,level,p,ignore,allowRobot=false){
  return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
   &&![...level.walls,...level.crates,...level.hazards,...(level.internalPortals??[]).filter(p=>!p.burnt),level.wreck,...(level.extraWrecks??[]),...(level.extraChargers??[]),level.shop,level.up,level.down,level.exit,...(level.portals??[]),level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
+  &&!(level===s.floors[0]&&s.hub?.some(g=>sameCell(g,p)))
   &&!(level===current(s)&&sameCell(s,p)&&!allowRobot)
    &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
 }
@@ -528,7 +529,26 @@ function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo
 export function portalOpen(s,portal){
  return !!portal&&!current(s).walls.some(w=>sameCell(w,portal))&&portal.required.every(id=>s.paid.includes(id));
 }
+// Each listed mission is an alternative way to unlock this portal.
+export function gateAvailable(gate,completed){
+ return gate.open||Boolean(gate.requires?.some(color=>completed.has(color)));
+}
+export function hubStatus(s,gate){
+ if(!gate.first)return 'empty';
+ if(gate.done)return 'done';
+ return gateAvailable(gate,new Set(s.hub.filter(g=>g.done).map(g=>g.color)))?'open':'locked';
+}
+function missionGate(s){return s.hub?.[current(s).mission];}
+function finishMission(s){
+ const gate=missionGate(s);
+ gate.done=true;
+ s.floor=0;s.x=gate.x;s.y=gate.y;s.chargeSession=null;
+ s.completed=s.hub.every(g=>!g.first||g.done);
+ return s.completed?'Desafio concluído.':'Missão concluída. Retorno à Base.';
+}
 export function returnPortal(s){
+ const gate=missionGate(s);
+ if(gate?.first===s.floor)return {floor:0,x:gate.x,y:gate.y};
  const back=s.returns?.[s.floor];
  if(back)return back;
  const previous=s.floors[s.floor-1];
@@ -537,6 +557,13 @@ export function returnPortal(s){
 }
 function routeAt(s,point){
  const level=current(s);
+ if(s.hub&&s.floor===0){
+  const gate=s.hub.find(g=>sameCell(g,point));
+  if(!gate||hubStatus(s,gate)!=='open')return null;
+  const floor=gate.resume??gate.first;
+  const room=s.floors[floor];
+  return {floor,pad:gate.resume?{x:room.dock.x,y:room.dock.y}:room.up,gate};
+ }
  const exit=level.portals?.find(q=>sameCell(q,point));
  if(exit)return exit.target!==null&&portalOpen(s,exit)?{floor:exit.target,pad:s.floors[exit.target].up}:null;
  if(!level.portals&&sameCell(point,level.down)&&downHatchOpen(s))return {floor:s.floor+1,pad:s.floors[s.floor+1].up};
@@ -550,6 +577,7 @@ export const HOME_PADS=[6,5,4,3].map(y=>({x:1,y}));
 const freightLane=[4,5,3,6].map(y=>({x:3,y}));
 export function homeTarget(s,p){
  if(s.floor!==0)return sameCell(current(s).dock,p)?0:null;
+ if(s.hub)return null;
  const slot=HOME_PADS.findIndex(q=>sameCell(q,p));
  return slot<0?null:s.homeLinks?.[slot]??null;
 }
@@ -559,10 +587,11 @@ function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home){
  const level=current(s);
  for(const cart of cargo){
   const portal={x:cart.x+dx,y:cart.y+dy};
+  if(!s.floor&&s.hub?.some(g=>sameCell(g,portal)))return {error:'Mantenha livre o portal da missão.'};
   if(home&&homeTarget(s,portal)===0){
    if(!dockActive(s))return {error:'Ative o H com o robô antes de enviar caixas.'};
    if(cargo.size!==1)return {error:'Separe as caixas antes de teletransportar.'};
-   const landing=freightLane.find(p=>!blocked({...s,floor:0},p.x,p.y));
+   const landing=freightLane.find(p=>!s.hub?.some(g=>sameCell(g,p))&&!blocked({...s,floor:0},p.x,p.y));
    if(!landing)return {error:'Faixa de carga cheia na Base.'};
    return {cart,origin:{x:cart.x,y:cart.y},portal,destination:0,landing,freight:true};
   }
@@ -577,7 +606,7 @@ function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home){
   if(internal&&sameCell(receiver,{x:s.x+dx,y:s.y+dy}))return {error:'Portal de chegada ocupado.'};
   const reserved=[...(arrival.internalPortals??[]).filter(p=>!p.burnt),arrival.up,arrival.down,arrival.exit,...(arrival.portals??[]),arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
     DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
-  if(home&&destination===0)reserved.push(...HOME_PADS);
+  if(destination===0&&(home||s.hub))reserved.push(...(s.hub??HOME_PADS));
   if(!legacyLanding)reserved.push(...(arrival.gravel??[]));
   if(internal)reserved.push({x:s.x+dx,y:s.y+dy},arrival.receiver,...(arrival.extraChargers??[]).map(c=>c.receiver));
   // Start at twelve o'clock and skip unavailable cells clockwise.
@@ -807,19 +836,25 @@ export function travel(s,destination,{hatch=false,home=false,onToolBreak}={}){
  if(!Number.isInteger(destination)||destination<0||destination>=s.floors.length||(!hatch&&destination>s.unlocked))return 'Andar ainda fechado.';
  if(!hatch&&!dockActive(s,destination))return 'Portal H de destino ainda desativado.';
  if(destination===s.floor)return 'Andar atual.';
- const cost=hatch||s.classicEnergy?1:liftEnergyCost(s.floor,destination);
+ const cost=hatch||s.classicEnergy?1:liftEnergyCost(current(s).number??s.floor,destination);
  const arrival=s.floors[destination];
- const landing=hatch?route.pad:home&&destination===0?HOME_PADS[0]:dockPosition(destination);
+ const gate=missionGate(s);
+ const landing=hatch?route.pad:home&&destination===0?(gate?{x:gate.x,y:gate.y}:HOME_PADS[0]):dockPosition(destination);
  const remaining=MAX_ENERGY-s.moves;
  if(cost>remaining||(cost===remaining&&!(chargerReserve(arrival,landing)?.charges>0)))return 'Bateria insuficiente.';
  if(blocked({...s,floor:destination},landing.x,landing.y))return 'Chegada ocupada.';
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
- if(home&&destination===0){
+ if(gate&&destination===0){
+  if(home)gate.resume=s.floor;
+  else delete gate.resume;
+ }else if(home&&destination===0){
   s.homeLinks=[...new Set([s.floor,...(s.homeLinks??[])])].slice(0,HOME_PADS.length);
  }
  if(!hatch)recordMove(s);
- if(route&&!route.back&&arrival.portals){
+ if(route?.gate){
+  s.unlocked=Math.max(s.unlocked,destination);
+ }else if(route&&!route.back&&arrival.portals){
   (s.returns??={})[destination]={floor:s.floor,x:s.x,y:s.y};
   s.unlocked=Math.max(s.unlocked,destination);
  }
@@ -833,6 +868,7 @@ export function travel(s,destination,{hatch=false,home=false,onToolBreak}={}){
 function crossMineExit(s,onToolBreak){
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
+ if(missionGate(s))return finishMission(s);
  if(pilot(s)){
   const destination=current(s).exitDestination;
   s.chargeSession=null;
@@ -858,6 +894,13 @@ export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=f
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
+ if(s.hub&&s.floor===0){
+  const gate=s.hub.find(g=>sameCell(g,point));
+  if(gate){
+   const status=hubStatus(s,gate);
+   if(status!=='open')return {done:'Missão já concluída.',locked:'Portal bloqueado.',empty:'Portal sem fases.'}[status];
+  }
+ }
  const internal=internalRoute(level,point);
  if(internal?.error)return internal.error;
  if(internal&&!level.crates.some(c=>sameCell(c,point))){

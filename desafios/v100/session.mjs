@@ -17,7 +17,7 @@ export function validV100Command(command){
  if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','permanentTools','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'permanentTools')&&(!toolActions.has(command.type)||command.permanentTools!==true))return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
- if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>64)))return false;
+ if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>66)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
  if(Object.hasOwn(command,'home')&&(command.type!=='step'||command.home!==true))return false;
  if(Object.hasOwn(command,'clockwise')&&(command.type!=='step'||command.clockwise!==true))return false;
@@ -31,10 +31,11 @@ export function validV100Command(command){
 }
 function context(runtime){const c=contexts.get(runtime);if(!c)throw new TypeError('Sessão v100 inválida.');return c;}
 export const isV100Runtime=runtime=>contexts.has(runtime);
-export function createV100Session(source,{contentVersion='draft-1',mode='campaign',classic,isolatedPortal}={}){
+const legacyRun=Symbol();
+export function createV100Session(source,{[legacyRun]:legacy=false,contentVersion='draft-1',mode='campaign',classic,isolatedPortal}={}){
  if(typeof contentVersion!=='string'||!contentVersion.length||contentVersion.length>128||!['campaign','phase-sequence'].includes(mode))return fail('REVISION_INVALID','Revisão ou modo inválido.');
  if(isolatedPortal!==undefined&&(mode!=='phase-sequence'||source?.phases?.length!==1||!Number.isInteger(isolatedPortal)||isolatedPortal<1||isolatedPortal>51))return fail('REVISION_INVALID','Destino de teste inválido.');
- const compiled=compileV100Campaign(source,{preserveIds:true});if(!compiled.ok)return compiled;
+ const compiled=compileV100Campaign(source,{preserveIds:true,hub:!legacy&&!classic&&mode==='campaign'});if(!compiled.ok)return compiled;
  // Only the standalone Classic entry supplies the two extra rooms.
  classic?.prepare(compiled.state);
  const c={source:clone(source),contentVersion,mode,isolatedPortal,classic,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
@@ -91,7 +92,7 @@ function supplyStation(state,level,station){
   return true;
 }
 export function commandV100Session(runtime,command,callbacks={}){
- if(command?.type==='travel'&&!callbacks.replay)return fail('DIRECT_TRAVEL','Entre no portal H para voltar à Base.');
+ if(command?.type==='travel'&&(!callbacks.replay||context(runtime).state.hub))return fail('DIRECT_TRAVEL','Entre no portal H para voltar à Base.');
  const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&!['continueRun','restartFloor'].includes(command.type)))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
  // Reproduce historical wear and repair costs until play resumes under the new rule.
  const upgradeTools=!c.permanentTools&&toolActions.has(command.type)&&
@@ -119,12 +120,12 @@ export function commandV100Session(runtime,command,callbacks={}){
  }
  let stepCost=1;
  callbacks={...callbacks,legacyMagnet:!c.powered&&!upgrade,onStepCost:cost=>{stepCost=cost;}};
- configureAuthoringLevels(c.blueprints);const s=c.state,before=command.type==='step'&&world.sameCell({x:s.x+command.args[0],y:s.y+command.args[1]},world.current(s).exit)?clone(s):null;
+ configureAuthoringLevels(c.blueprints);const s=c.state,before=!s.hub&&command.type==='step'&&world.sameCell({x:s.x+command.args[0],y:s.y+command.args[1]},world.current(s).exit)?clone(s):null;
  const busy=new Set(command.busyCrates??[]),liveBusy=callbacks.crateBusy;callbacks={...callbacks,crateBusy:cart=>{const result=liveBusy?liveBusy(cart):busy.has(cart.id)?'A caixa ainda está em animação.':null;if(result)busy.add(cart.id);return result;}};
  // Old traces omit the flag and keep their original blocked-rock behavior.
  if(command.type==='step'){
   const level=world.current(s);
-  if(c.source.base.templateId==='classic-base-00'&&['mine-25','mine-34'].includes(s.phaseIds[s.floor])){
+  if(c.source.base.templateId==='classic-base-00'&&['mine-25','mine-34'].includes(s.phaseIds[s.floor].replace(/^0:/,''))){
    const to={x:s.x+command.args[0],y:s.y+command.args[1]},target=level.portals?.find(p=>world.sameCell(p,to))?.target;
    const next=s.floors[target];
    if(next&&!next.crates.some(cart=>cart.transferred)&&next.required.some(id=>!s.paid.includes(id)))
@@ -132,7 +133,7 @@ export function commandV100Session(runtime,command,callbacks={}){
   }
   // Old replays retain their original explicit travel commands.
   if(!callbacks.replay&&level.dock)command={...command,home:true};
-  callbacks.home=command.home===true;
+  callbacks.home=Boolean(s.hub)||command.home===true;
   // Only older sequential campaigns ever used the four relative landing cells.
   if(!callbacks.replay&&!level.portals&&level.crates.length)command={...command,clockwise:true};
   callbacks.legacyLanding=callbacks.replay&&!command.clockwise&&!level.portals;
@@ -217,8 +218,9 @@ export function commandV100Session(runtime,command,callbacks={}){
   if(restart.level.shop?.offers)world.current(s).shop.offers=clone(restart.level.shop.offers);
   // Authored loose deposits can be collected by any empty cart. Reconcile the
   // native restart refund using delivery IDs, instead of assuming cart ID = ore ID.
-  const authored=c.source.phases.find(phase=>phase.id===s.phaseIds[restart.floor]);
-  if(authored){const prices={bronze:15,silver:25,gold:40,radioactive:0},values=new Map(authored.components.flatMap(component=>component.props.cargo?[[component.props.cargo.deliveryId,prices[component.props.cargo.ore]]]:component.type==='ore'?[[component.props.deliveryId,prices[component.props.ore]]]:[]));const earned=restart.paid.filter(id=>!s.paid.includes(id)).reduce((sum,id)=>sum+(values.get(id)??0),0),refund=Math.min(restart.credits,earned);s.credits=restart.credits-refund;s.score=Math.max(0,restart.score-earned);s.creditDebt=restart.debt+earned-refund;if(!s.creditDebt)delete s.creditDebt;}
+  const {mission,number}=restart.level;
+  const authored=s.hub&&number?(mission?c.source.base.gates[mission]:c.source).phases[number-1]:c.source.phases.find(phase=>phase.id===s.phaseIds[restart.floor]);
+  if(authored){const prices={bronze:15,silver:25,gold:40,radioactive:0},values=new Map(authored.components.flatMap(component=>component.props.cargo?[[component.props.cargo.deliveryId,prices[component.props.cargo.ore]]]:component.type==='ore'?[[component.props.deliveryId,prices[component.props.ore]]]:[]));const earned=restart.paid.filter(id=>!s.paid.includes(id)).reduce((sum,id)=>sum+(values.get(s.hub?id.slice(2):id)??0),0),refund=Math.min(restart.credits,earned);s.credits=restart.credits-refund;s.score=Math.max(0,restart.score-earned);s.creditDebt=restart.debt+earned-refund;if(!s.creditDebt)delete s.creditDebt;}
  }
 
  if(upgrade)c.powered=true;
@@ -231,7 +233,7 @@ export function commandV100Session(runtime,command,callbacks={}){
   const x=before.floors[before.floor].exit.x,y=before.floors[before.floor].exit.y,credits=s.credits,equipment=clone(s.equipment);Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,before,{x,y,moves:before.moves+stepCost,credits,equipment,completed:true});
  }
  c.commands.push(clone({...command,...(busy.size?{busyCrates:[...busy]}:{})}));
- if(c.source.base.templateId==='classic-base-00'&&s.floor===s.floors.length-1)s.completed=true;
+ if(!s.hub&&c.source.base.templateId==='classic-base-00'&&s.floor===s.floors.length-1)s.completed=true;
  if(c.mode==='campaign'&&previousFloor!==s.floor)captureV100Arrival(s);
  if(c.eligible&&!s.over&&s.floor>previousFloor&&!c.checkpoints.has(s.floor)){
   c.checkpoints.set(s.floor,{floor:s.floor,commandCount:c.commands.length,battery:MAX_ENERGY-s.moves});
@@ -239,16 +241,17 @@ export function commandV100Session(runtime,command,callbacks={}){
  return {ok:true,issues:[],message:typeof value==='string'?value:command.type==='charge'?`Recarga: ${value} LED(s).`:'',value,tick:c.commands.length};
 }
 export function pauseV100Session(runtime,paused){if(typeof paused!=='boolean')return fail('PAUSE_INVALID','Pausa inválida.');context(runtime).paused=paused;return {ok:true,issues:[]};}
-export function serializeV100Session(runtime){const c=context(runtime),text=JSON.stringify({kind:'minerbot-v100-session',version:1,source:c.source,contentVersion:c.contentVersion,mode:c.mode,isolatedPortal:c.isolatedPortal,paused:c.paused,commands:c.commands});return new TextEncoder().encode(text).length<=4*1024*1024?{ok:true,issues:[],text}:fail('SAVE_TOO_LARGE','Partida excede o limite.');}
+export function serializeV100Session(runtime){const c=context(runtime),text=JSON.stringify({kind:'minerbot-v100-session',version:c.state.hub?2:1,source:c.source,contentVersion:c.contentVersion,mode:c.mode,isolatedPortal:c.isolatedPortal,paused:c.paused,commands:c.commands});return new TextEncoder().encode(text).length<=4*1024*1024?{ok:true,issues:[],text}:fail('SAVE_TOO_LARGE','Partida excede o limite.');}
 export function restoreV100Session(text,expected={}){
- try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||d.version!==1||Object.keys(d).filter(k=>k!=='isolatedPortal').sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
+ try{if(typeof text!=='string'||text.length>4*1024*1024)return fail('SAVE_INVALID','Partida inválida.');const d=JSON.parse(text);if(d.kind!=='minerbot-v100-session'||![1,2].includes(d.version)||Object.keys(d).filter(k=>k!=='isolatedPortal').sort().join(',')!=='commands,contentVersion,kind,mode,paused,source,version'||typeof d.paused!=='boolean'||!Array.isArray(d.commands)||d.commands.length>V100_MAX_COMMANDS||!d.commands.every(validV100Command))return fail('SAVE_INVALID','Partida incompatível.');
  if(expected.isolatedPortal!==undefined&&expected.isolatedPortal!==d.isolatedPortal)return fail('SAVE_CONTENT_MISMATCH','Teste de outra saída.');
  if(expected.source&&canonical(expected.source)!==canonical(d.source)||expected.contentVersion&&expected.contentVersion!==d.contentVersion||expected.mode&&expected.mode!==d.mode)return fail('SAVE_CONTENT_MISMATCH','Partida de outro conteúdo preservada.');
  return replaySession(d);
  }catch{return fail('SAVE_INVALID','Não foi possível reconstruir esta partida.');}
 }
 function replaySession(d){
- const result=createV100Session(d.source,d);if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}
+ // Saves recorded before hubs used the numbered exit, even on drafts with gates.
+ const result=createV100Session(d.source,{...d,[legacyRun]:d.version===1});if(!result.ok)return result;for(const command of d.commands){const applied=commandV100Session(result.runtime,command,{replay:true});if(!applied.ok)return applied;}
  // A completed replay must keep the historical final state used to verify its proof.
  const state=mutableV100State(result.runtime);
  if(!state.completed){
@@ -273,7 +276,7 @@ export function restoreV100Checkpoint(runtime,floor){
  const c=context(runtime),checkpoint=c.checkpoints.get(floor);
  // Only eligible runs create checkpoints. Replaying the prefix discards any later inspection.
  if(!checkpoint)return fail('CHECKPOINT_NOT_FOUND','Ponto de retomada indisponível.');
- const restored=createV100Session(c.source,{contentVersion:c.contentVersion,mode:c.mode});
+ const restored=createV100Session(c.source,{contentVersion:c.contentVersion,mode:c.mode,[legacyRun]:!c.state.hub});
  if(!restored.ok)return restored;
  for(const command of c.commands.slice(0,checkpoint.commandCount)){
   const applied=commandV100Session(restored.runtime,command,{replay:true});

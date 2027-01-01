@@ -16,7 +16,7 @@ import {canUndoTest,undoTest,continueRun,MAX_CONTINUES,updateStations,shock,init
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
-import {portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,restartFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopOffer,workshopRepairPrice,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
+import {hubStatus,portalOpen,returnPortal,chargerReserve,wreckAt,availableWreck,restartFloor,restoreGame,current,linkedCrate,linkedGround,step,charge,canCharge,rotate as rotateWorld,hasLift,HOME_PADS,homeTarget,hasDownHatch,hasUpHatch,downHatchOpen,mineExitOpen,sameCell,dockPosition,COLS,ROWS,DOCK_FLOORS,ORES,BASE_RESERVE_BERTHS,near,atWorkshop,workshopEntrance,workshopOffer,workshopRepairPrice,toolPurchaseIssue,buyTool,swapTools,repairTool,useTool,dropTool} from './world-adapter.mjs?v=phase-portals';
 import {playSound,playChargeTick,reserveAlertPulse,updateSoundscape,unlockSound,releaseSound,soundMuted,toggleSound} from './runtime/sound.mjs?v=25';
 import {TOOLS,permanentTool,toolCapacity} from './runtime/equipment.mjs?v=8';
 import {GamepadInput} from './runtime/gamepad.mjs?v=5';
@@ -307,7 +307,7 @@ function buildFloor() {
   }
 
   drawPlants(ground,level,false);
-  if(base)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
+  if(base&&!state.hub)drawBaseArchitecture(ground,level,tile,HOME_PADS,pipeStraight,pipeElbow);
   if(!base){
     if (hasLift(state)) drawStationStones(ground, dockPosition(state.floor), [[.92, .26, .075], [.97, .33, .04]]);
     for (const pad of [level.charger,...(level.extraChargers??[])]) if(pad) drawStationStones(ground, pad, [[.06, .65, .075], [.01, .75, .04]]);
@@ -402,7 +402,8 @@ function drawStationStones(ground, station, stones) {
 }
 function updateLabel() {
   document.querySelector('#position').textContent = `${String(state.x + 1).padStart(2, '0')} : ${String(state.y + 1).padStart(2, '0')}`;
-  document.querySelector('#floor-name').textContent=current(state).name;
+  const progress=state.hub&&state.floor===0?' · '+state.hub.filter(g=>g.done).length+'/'+state.hub.filter(g=>g.first).length:'';
+  document.querySelector('#floor-name').textContent=current(state).name+progress;
   document.querySelector('#credits').textContent=`${state.credits} CR`;
   document.querySelector('#score').textContent=`ORE ${state.score}`;
   const {actions,completedIn,lastAttempt}=current(state);
@@ -453,7 +454,7 @@ function beginCargoTransfer({cart,origin,portal,receiver}){
 function beginTransition(before, after, message, portal) {
 
   state = before;
-  if(!after.completed)ensureScene.preload(after);
+  if(!after.completed||after.hub)ensureScene.preload(after);
   transition = {phase:'depart', internal:current(before).internalPortals?.find(p=>sameCell(p,portal))?.letter, started:performance.now(), before, after, message, portal, teleport:after.completed||before.mine===after.mine};
   status.textContent = transition.teleport && !after.completed ? 'Teleporting…' : gameText(message);
   playSound(transition.teleport ? 'teleportOut' : 'liftHatch');
@@ -463,7 +464,7 @@ function updateTransition(time) {
   let elapsed = time - transition.started;
   if (transition.phase === 'depart' && elapsed >= (transition.teleport ? 1550 : 1150)) {
     state = transition.after;
-    if(state.completed){
+    if(state.completed&&!state.hub){
       transition = null;
       syncVisuals();
       refresh('Challenge complete!');
@@ -481,7 +482,15 @@ function updateTransition(time) {
     const {message,before}=transition;
     transition = null;
     refresh(message);
-    if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
+    if(state.completed)return null;
+    if(state.hub&&state.floor===0&&before.floor!==0){
+      const unlocked=state.hub.filter((g,i)=>hubStatus(state,g)==='open'&&hubStatus(before,before.hub[i])==='locked');
+      const finished=state.hub.filter(g=>g.done).length;
+      const total=state.hub.filter(g=>g.first).length;
+      const notice=unlocked.length?'Portal liberado · '+unlocked.map(g=>g.name||hubNames[g.color]).join(', '):'Base';
+      showBoardHint(notice+' · '+finished+'/'+total);
+      if(unlocked.length)playSound('portalReady');
+    }else if(current(state).requiresMagneticDelivery&&!current(state).completedIn){
       showBoardHint(state.floor===9?'Align the red LEDs. They turn green when connected. The workshop sells the square coupling.':'Align the red LEDs. When they turn green, move the pair with the square coupling.');
     }else if(!classic&&state.mine===1&&state.floor===9&&before.floor===8){
       showBoardHint('Square coupling available at the workshop beside the H portal.');
@@ -552,7 +561,7 @@ function move(dx,dy){
   const wasAtWorkshop=atWorkshop(state);
   const destination = {x:state.x + dx,y:state.y + dy};
   if(training && sameCell(destination,current(state).up))return;
-  const changingRoom = homeTarget(state,destination)!==null || current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
+  const changingRoom = (state.floor===0&&state.hub?.some(g=>sameCell(g,destination))) || homeTarget(state,destination)!==null || current(state).internalPortals?.some(p=>sameCell(p,destination)) || current(state).portals?.some(p=>sameCell(p,destination)) || sameCell(destination,current(state).down) || sameCell(destination,current(state).up) || sameCell(destination,current(state).exit);
   if(energyTransfer?.kind==='station'){
     // A blocked attempt keeps the session alive; cancel only after moving off.
     updateEnergyTransfer(performance.now());
@@ -594,7 +603,7 @@ function move(dx,dy){
       openWorkshop(brokenTool);
       refresh(message);
     }
-    beginTransition(before, state, zeroBased?current(state).name:message, destination);
+    beginTransition(before, state, state.hub&&state.floor===0?message:zeroBased?current(state).name:message, destination);
     return;
   }
   if(energyTransfer?.kind==='station'&&(state.x!==x||state.y!==y)){
@@ -1216,12 +1225,12 @@ function drawEnvironment(time,rockAt){
   drawPairs(ctx,internalImage,level,time,tile,boardX,boardY,transition,cargoTransits,landscape);
   if (hasUpHatch(state)){
     const back=returnPortal(state);
-    drawHatch(level.up,true,back?1:0,training?.number??(back?back.floor+(zeroBased?0:1):0),level.entryModule);
+    drawHatch(level.up,true,back?1:0,training?.number??(back?(state.hub?(state.floors[back.floor].number??0):back.floor+(zeroBased?0:1)):0),level.entryModule);
   }
   if(level.portals){
     for(const portal of level.portals){
       if(level.walls.some(w=>sameCell(w,portal)))continue;
-      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?(authoredChallenge.options.isolatedPortal??'EXIT'):zeroBased?portal.target:portal.target+1);
+      drawHatch(portal,false,portalOpen(state,portal)?1:0,portal.target===null?(authoredChallenge.options.isolatedPortal??'EXIT'):state.hub?state.floors[portal.target].number:zeroBased?portal.target:portal.target+1);
     }
   }else if (hasDownHatch(state)) {
     const progress=downHatchOpen(state)?liftEase(time-hatchOpenedAt,0,900):0;
@@ -1537,7 +1546,35 @@ function drawChargingPlatform(point,charges) {
   drawSingleCharger(ctx,chargerAtlas,boardX(point.x),boardY(point.y),tile,charges);
 }
 
+const hubColors={yellow:'#ffcf45',red:'#ff7368',green:'#57de91',blue:'#58baff',black:'#101216',white:'#fff'};
+const hubNames={yellow:'Amarelo',red:'Vermelho',green:'Verde',blue:'Azul',black:'Preto',white:'Branco'};
+function drawMissionGates(time){
+  for(const gate of state.hub){
+    const x=boardX(gate.x),y=boardY(gate.y),status=hubStatus(state,gate);
+    const side=gate.module==='auto'?(gate.x===COLS-1?'west':'east'):gate.module;
+    drawHomePortal(ctx,homeArt,homeStencil,x,y,tile,side,status==='open',time,landscape);
+    ctx.save();
+    ctx.translate(x+tile/2,y+tile/2);
+    if(landscape)ctx.rotate(-Math.PI/2);
+    ctx.scale(tile,tile);
+    ctx.fillStyle=hubColors[gate.color];
+    ctx.strokeStyle='#d2e4ec';ctx.lineWidth=.018;
+    if(status==='open'){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=tile*(.08+.04*Math.sin(time/300));}
+    ctx.beginPath();ctx.arc(0,0,.30,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.strokeStyle=ctx.fillStyle=gate.color==='black'?'white':'#101719';
+    if(status==='locked'){
+      ctx.lineWidth=.038;ctx.beginPath();ctx.arc(0,-.046,.078,Math.PI,0);ctx.stroke();
+      ctx.fillRect(-.122,-.05,.244,.18);
+    }else{
+      ctx.font='900 .30px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(status==='done'?'✓':status==='open'?'H':'–',0,.015);
+    }
+    ctx.restore();
+  }
+}
 function drawHomePads(time){
+  if(state.hub&&state.floor===0)return drawMissionGates(time);
   const base=state.floor===0;
   for(const point of base?HOME_PADS:current(state).checkpoints??[current(state).dock]){
     const target=homeTarget(state,point);
@@ -2578,7 +2615,7 @@ const ensureScene=sceneLoader({
     if(level.charger||level.extraChargers?.length)art.push(chargerAtlas);
     if(level.internalPortals?.length)art.push(internalImage);
     if(level.shop)art.push(workshopImage);
-    if(destination.mine===1&&destination.floor===0)art.push(pipeStraight,pipeElbow,homeArt,homeStencil);
+    if(destination.mine===1&&destination.floor===0){art.push(pipeStraight,pipeElbow,homeArt,homeStencil);if(level.plants?.length)art.push(cavePlants);}
     else if(level.theme==='vegetation')art.push(mossRock,cavePlants);
     else if(level.walls.length)art.push(outcrops);
     return art;

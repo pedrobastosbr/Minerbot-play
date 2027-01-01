@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=46dfdb4bd337';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=446302c690da';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -32,7 +32,9 @@ function yellowPortal(base,phases){
 function serializedDraft(source,revision){
  if(source.profile===V100_PROFILE){
   const {base,phases,...challenge}=source;
-  challenge.base={...base,portals:[yellowPortal(base,phases)]};
+  const {gates,...settings}=base;
+  const portals=gates?gates.map((gate,index)=>({...gate,requires:[],mission:{phases:index?[]:phases}})):[yellowPortal(base,phases)];
+  challenge.base={...settings,portals};
   const text=JSON.stringify({kind:draftKind,version:2,revision,source:challenge});
   // A legacy draft at the size limit must still open and be exportable.
   if(new TextEncoder().encode(text).length<=MAX_BYTES)return text;
@@ -47,8 +49,18 @@ function playableSource(data){
  const {base,...challenge}=data.source;
  const {portals,...settings}=base;
  if(data.version!==2||challenge.profile!==V100_PROFILE||Object.hasOwn(challenge,'phases')||
-    !Array.isArray(portals)||portals.length!==1)throw new TypeError('Invalid Studio base.');
+    Object.hasOwn(settings,'gates')||!Array.isArray(portals)||!portals.length||portals.length>6)throw new TypeError('Invalid Studio base.');
  const [portal]=portals;
+ if(Object.hasOwn(portal,'open')){
+  settings.gates=portals.map(({mission,requires,...gate},index)=>{
+   if(!Array.isArray(requires)||requires.length||Object.keys(mission).length!==1||
+      !Array.isArray(mission.phases)||(index&&mission.phases.length))throw new TypeError('Unsupported Studio mission.');
+   return gate;
+  });
+  if(!validBaseLayout(settings))throw new TypeError('Invalid Studio portals.');
+  return {...challenge,base:settings,phases:portal.mission.phases};
+ }
+ if(portals.length!==1)throw new TypeError('Unknown Studio portals.');
  const {at,mission,requires,color}=portal;
  const {x,y}=officialBase({base:settings}).dock;
  if(Object.keys(portal).length!==4||color!=='yellow'||Object.keys(at).length!==2||
@@ -210,7 +222,14 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const offer=workshopOffer(target,cmd.tool);
    target.offers??={};
    target.offers[cmd.tool]={...offer,[cmd.key]:cmd.value};
+  }else if(cmd.type==='base-gates'){
+   if(next.profile!==V100_PROFILE||!Array.isArray(cmd.gates))return fail('Portais inválidos.');
+   if(!cmd.gates.some(g=>g?.open))return fail('Mantenha pelo menos um portal aberto no início.');
+   if(!validBaseLayout({...next.base,gates:cmd.gates}))return fail('Escolha uma cor disponível e uma célula livre na Base.');
+   next.base.gates=clone(cmd.gates);
   }else if(cmd.type==='base-layout'){
+   if(!cmd.layout)return fail('Mapa da Base inválido.');
+   if(next.base.gates)next.base.gates[0].at=clone(cmd.layout.dock);
    if(next.profile!==V100_PROFILE||!validBaseLayout({...next.base,layout:cmd.layout}))return fail('Escolha uma célula livre da Base.');
    next.base.layout=clone(cmd.layout);
   }else if(cmd.type==='base-charger'){

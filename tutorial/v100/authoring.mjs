@@ -62,7 +62,12 @@ export function baseLayout(source){
  return {spawn:point(baseline),shop:point(base.shop),collector:point(base.collector),
   down:point(base.down),dock:point(base.dock),chargers:baseStations(base).map(point),walls:[],plants:[]};
 }
+export const GATE_COLORS=['yellow','green','blue','red','black','white'];
+export function baseGates(source){
+ return structuredClone(source.base.gates??[{color:'yellow',at:baseLayout(source).dock,name:'',open:true,module:'auto'}]);
+}
 export function validBaseLayout(base){
+ if(base.layout===undefined&&base.gates!==undefined)base={...base,layout:baseLayout({base})};
  const layout=base.layout;
  if(!plain(layout)||Object.keys(layout).length!==8||!Array.isArray(layout.chargers)||layout.chargers.length!==4||
     !Array.isArray(layout.walls)||!Array.isArray(layout.plants)||layout.walls.length+layout.plants.length>66)return false;
@@ -70,7 +75,20 @@ export function validBaseLayout(base){
  const key=p=>p.x+','+p.y;
  const occupied=new Set(officialBase({base:{templateId:base.templateId}}).crates.map(key));
  const {spawn,shop,collector,down,dock,chargers,walls,plants}=layout;
- if(!valid(spawn))return false;
+ if(!valid(spawn)||!valid(dock))return false;
+ if(base.gates!==undefined){
+  const gates=base.gates;
+  if(!Array.isArray(gates)||!gates.length||gates.length>GATE_COLORS.length)return false;
+  const colors=new Set();
+  for(const [index,gate] of gates.entries()){
+   if(!plain(gate)||Object.keys(gate).length!==5||!GATE_COLORS.includes(gate.color)||colors.has(gate.color)||
+     !valid(gate.at)||typeof gate.open!=='boolean'||typeof gate.name!=='string'||gate.name.length>60||
+     !['auto','east','west','north','south'].includes(gate.module)||occupied.has(key(gate.at)))return false;
+   colors.add(gate.color);
+   if(index!==0)occupied.add(key(gate.at));
+  }
+  if(key(gates[0].at)!==key(dock)||!gates.some(g=>g.open))return false;
+ }
  for(const p of [shop,collector,down,dock,...chargers,...walls,...plants]){
   if(!valid(p)||occupied.has(key(p)))return false;
   occupied.add(key(p));
@@ -109,8 +127,8 @@ export function validateV100Campaign(source){
    for(const key of ['price','repairCost'])integer(offer[key],0,99999,row+'/'+key);
   }
  }
- if(record(source.base,['templateId'],'/base',['offers','chargerSessions','layout']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
- if(source.base?.layout!==undefined&&!validBaseLayout(source.base))add('VALUE_UNSUPPORTED','/base/layout','Revise as posições da Base.');
+ if(record(source.base,['templateId'],'/base',['offers','chargerSessions','layout','gates']))one(source.base.templateId,['official-base-v100',openBaseId,classicBaseId],'/base/templateId');
+ if((source.base?.layout!==undefined||source.base?.gates!==undefined)&&!validBaseLayout(source.base))add('VALUE_UNSUPPORTED','/base/layout','Revise as posições da Base.');
  validateOffers(source.base?.offers,'/base/offers');
  const sessions=source.base?.chargerSessions;
  if(sessions!==undefined){

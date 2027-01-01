@@ -352,9 +352,12 @@ body .editor-layout,body .manager-view{height:auto;min-height:0;flex:1}
  #save-area output button{margin:0}
 }
 @media(max-width:700px){
- .workspace .canvas-heading-actions{padding:4px 8px}
- .workspace .canvas-tools{top:8px;left:4px}
- .workspace .canvas-area{padding:26px 6px 10px 68px}
+ .phase-panel .rail{height:100%;overflow-y:auto;gap:2px;padding:6px 0;scrollbar-width:none}
+ .rail .canvas-tools{position:static;width:100%;align-items:center;gap:2px}
+ .rail #phase-title{margin:6px 0;padding:6px 0;border-block:1px solid var(--line);width:34px;text-align:center}
+ .rail #toggle-components{color:var(--gold);--ring:#dbab55;margin-bottom:6px}
+ .workspace .canvas-heading-actions:has(button:not([hidden])){padding:4px 8px}
+ .workspace .canvas-area{padding:26px 8px 10px 28px}
  .workspace .board-shell{width:min(calc((100cqh - 14px)*6/11 + 14px),100cqw)}
  .studio-footer button{min-height:36px}
  .studio-footer{padding-bottom:max(4px,env(safe-area-inset-bottom))}

@@ -12,7 +12,7 @@ import {bindInventoryClose} from '../../inventory-dialog.mjs';
 import {makeDrive,steer,advanceDrive,crateContact,paintMB01,paintTool,paintShadow} from '../../mb01.mjs?v=8';
 import {drawPipes,pipeClock,pipePulseClock} from './pipes.mjs';
 import {loadV100Challenge} from './boot.mjs?v=slate-1';
-import {canUndoTest,undoTest,continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,confirmOfficialCompletion,missionDuration} from './world-adapter.mjs?v=phase-portals';
+import {visitCompletedBase,canUndoTest,undoTest,continueRun,MAX_CONTINUES,updateStations,shock,initializeV100Game,saveAuthoringProgress,notifyAuthoring,setAuthoringPaused,restartAuthoringOperation,confirmOfficialCompletion,missionDuration} from './world-adapter.mjs?v=phase-portals';
 const authoredChallenge=await loadV100Challenge().catch(error=>{const panel=document.createElement('section');panel.setAttribute('role','alert');panel.style.cssText='padding:32px;color:#efd093;font:18px system-ui';panel.textContent=error.message;document.body.replaceChildren(panel);throw error;});
 let authoringPaused=false,pauseStarted=0;
 import { batteryLevel, MAX_ENERGY, contactFit, CRATE_SOCKETS, TOOL_NAMES } from './runtime/battery.mjs?v=5';
@@ -1037,6 +1037,20 @@ const overDialog=document.querySelector('#restart-dialog');
 const gameOverOverlay=document.querySelector('#game-over');
 const completionRestart=document.querySelector('#completion-restart');
 const completionMenu=document.querySelector('#completion-menu');
+const completionBase=document.createElement('button');
+completionBase.type='button';
+completionBase.id='completion-base';
+completionBase.textContent='Voltar à Base';
+completionBase.style.font='bold clamp(14px,4vw,20px)/1.25 monospace';
+if(state.hub)completionRestart.before(completionBase);
+completionBase.addEventListener('click',()=>{
+  const visit=visitCompletedBase();
+  if(!visit)return;
+  state=visit;
+  gameOverOverlay.hidden=true;
+  syncVisuals();invalidateFloor();refresh('Base');
+  canvas.focus({preventScroll:true});
+});
 const studioTest=authoredChallenge.options.nonce&&!authoredChallenge.options.preview&&!authoredChallenge.options.practice;
 const missionWithHearts=!training&&authoredChallenge.options.mode!=='phase-sequence';
 const continueButton=document.querySelector('#continue-run');
@@ -1090,7 +1104,7 @@ function showChallengeCompletion(){
   gameOverOverlay.hidden=false;
   status.textContent=(studioTest&&authoredChallenge.options.mode==='phase-sequence'?'Level complete. ':'Mission complete. ')+time+'.';
   confirmOfficialCompletion()?.catch(()=>showBoardHint('Return to missions and reopen this version to verify completion.'));
-  completionRestart.focus({preventScroll:true});
+  (state.hub?completionBase:completionRestart).focus({preventScroll:true});
 }
 function showGameOver(){
   overDialog.close();pointer=null;
@@ -2525,8 +2539,12 @@ function updateGamepad(time){
     if(training)return training.navigate(input);
     if(input.cancel)completionMenu.click();
     else if(input.restart)restart();
-    else if(input.confirm)(document.activeElement===completionMenu?completionMenu:completionRestart).click();
-    else if(input.move)(document.activeElement===completionMenu?completionRestart:completionMenu).focus({preventScroll:true});
+    else {
+      const actions=state.hub?[completionBase,completionRestart,completionMenu]:[completionRestart,completionMenu];
+      const index=Math.max(0,actions.indexOf(document.activeElement));
+      if(input.confirm)actions[index].click();
+      else if(input.move)actions[(index+(input.move[1]||input.move[0])+actions.length)%actions.length].focus({preventScroll:true});
+    }
     return;
   }
   if(context==='over'){

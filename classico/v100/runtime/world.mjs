@@ -538,7 +538,7 @@ export function gateAvailable(gate,completed){
 }
 export function hubStatus(s,gate){
  if(!gate.first)return 'empty';
- if(gate.done)return 'done';
+ if(gate.done)return 'open';
  return gateAvailable(gate,new Set(s.hub.filter(g=>g.done).map(g=>g.color)))?'open':'locked';
 }
 function missionGate(s){return s.hub?.[current(s).mission];}
@@ -546,7 +546,7 @@ function finishMission(s){
  const gate=missionGate(s);
  gate.done=true;
  s.floor=0;s.x=gate.x;s.y=gate.y;s.chargeSession=null;
- s.completed=s.hub.every(g=>!g.first||g.done);
+ s.completed=!s.visiting&&s.hub.every(g=>!g.first||g.done);
  return s.completed?'Desafio concluído.':'Missão concluída. Retorno à Base.';
 }
 export function returnPortal(s){
@@ -563,9 +563,11 @@ function routeAt(s,point){
  if(s.hub&&s.floor===0){
   const gate=s.hub.find(g=>sameCell(g,point));
   if(!gate||hubStatus(s,gate)!=='open')return null;
-  const floor=gate.resume??gate.first;
+  // A completed mission is revisited from its entrance, never a stale H.
+  const resume=!gate.done&&gate.resume;
+  const floor=resume||gate.first;
   const room=s.floors[floor];
-  return {floor,pad:gate.resume?{x:room.dock.x,y:room.dock.y}:room.up,gate};
+  return {floor,pad:resume?{x:room.dock.x,y:room.dock.y}:room.up,gate};
  }
  const exit=level.portals?.find(q=>sameCell(q,point));
  if(exit)return exit.target!==null&&portalOpen(s,exit)?{floor:exit.target,pad:s.floors[exit.target].up}:null;
@@ -849,7 +851,7 @@ export function travel(s,destination,{hatch=false,home=false,onToolBreak}={}){
  releaseCart(s,linkedCrate(s),onToolBreak);
  releaseGround(s,onToolBreak);
  if(gate&&destination===0){
-  if(home)gate.resume=s.floor;
+  if(home&&!gate.done)gate.resume=s.floor;
   else delete gate.resume;
  }else if(home&&destination===0){
   s.homeLinks=[...new Set([s.floor,...(s.homeLinks??[])])].slice(0,HOME_PADS.length);
@@ -903,7 +905,7 @@ export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=f
   const gate=s.hub.find(g=>sameCell(g,point));
   if(gate){
    const status=hubStatus(s,gate);
-   if(status!=='open')return {done:'Missão já concluída.',locked:'Portal bloqueado.',empty:'Portal sem fases.'}[status];
+   if(status!=='open')return {locked:'Portal bloqueado.',empty:'Portal sem fases.'}[status];
   }
  }
  const internal=internalRoute(level,point);

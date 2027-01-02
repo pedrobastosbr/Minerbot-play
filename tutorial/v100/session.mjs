@@ -14,12 +14,13 @@ const arrivals=new WeakMap();
 export function captureV100Arrival(state){arrivals.set(state,clone(state));}
 const arity={continueRun:0,supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','permanentTools','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home','framedBase'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','permanentTools','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home','framedBase','revisit'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'permanentTools')&&(!toolActions.has(command.type)||command.permanentTools!==true))return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>66)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
  if(Object.hasOwn(command,'framedBase')&&(!['step','dropTool'].includes(command.type)||command.framedBase!==true))return false;
+ if(Object.hasOwn(command,'revisit')&&(command.type!=='step'||command.revisit!==true))return false;
  if(Object.hasOwn(command,'home')&&(command.type!=='step'||command.home!==true))return false;
  if(Object.hasOwn(command,'clockwise')&&(command.type!=='step'||command.clockwise!==true))return false;
  if(Object.hasOwn(command,'square')&&(!['step','repairTool'].includes(command.type)||command.square!==true))return false;
@@ -99,6 +100,17 @@ function supplyStation(state,level,station){
 export function commandV100Session(runtime,command,callbacks={}){
  if(command?.type==='travel'&&(!callbacks.replay||context(runtime).state.hub))return fail('DIRECT_TRAVEL','Entre no portal H para voltar à Base.');
  const c=context(runtime);if(!validV100Command(command))return fail('COMMAND_INVALID','Comando v100 inválido.');if(c.paused)return fail('SESSION_PAUSED','Partida pausada.');if(c.state.completed||(c.state.over&&!['continueRun','restartFloor'].includes(command.type)))return fail('SESSION_FINISHED','Partida encerrada.');if(c.commands.length>=V100_MAX_COMMANDS)return fail('COMMAND_LIMIT','Limite de comandos atingido.');
+ // Older recordings include blocked attempts to enter completed portals.
+ if(command.type==='step'&&c.state.hub&&c.state.floor===0){
+  const target={x:c.state.x+command.args[0],y:c.state.y+command.args[1]};
+  if(c.state.hub.some(g=>g.done&&world.sameCell(g,target))){
+   if(callbacks.replay&&!command.revisit){
+    c.commands.push(clone(command));
+    return {ok:true,issues:[],value:'Missão já concluída.',tick:c.commands.length};
+   }
+   command={...command,revisit:true};
+  }
+ }
  // Reproduce historical wear and repair costs until play resumes under the new rule.
  const upgradeTools=!c.permanentTools&&toolActions.has(command.type)&&
   (command.permanentTools||!(callbacks.replayWear??callbacks.replay));

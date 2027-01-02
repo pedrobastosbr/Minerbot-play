@@ -537,9 +537,6 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 #base-link{background:none;border:none;padding:0;color:var(--muted);font:inherit}
 #base-link:disabled{opacity:1;color:var(--gold);cursor:default}
 #base-link:enabled:hover{text-decoration:underline;color:var(--gold)}
-#base-mission{border:1px solid var(--line);border-radius:10px;padding:14px}
-#base-mission strong,#enter-mission{color:var(--gold)}
-#base-mission p{margin:6px 0 16px}
 #base-tools{padding:16px 14px;border-bottom:1px solid var(--line)}
 #base-tools h2{margin:0 0 12px;font-size:14px}
 .editing-base #properties>button{width:100%;margin-bottom:8px}
@@ -570,15 +567,15 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 #gate-picker button:hover{box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--muted)}
 #editor-board [data-base-piece]{-webkit-touch-callout:none;user-select:none}
 #gate-picker button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
-#base-mission{overflow:auto;padding:10px;min-height:0}
-#mission-name,#current-mission{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;max-width:18vw}
-#mission-name{max-width:100%}
-#gate-list{display:grid;gap:6px;margin-top:16px}
+#current-mission{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;max-width:18vw}
+#back-to-base{display:flex;align-items:center;gap:8px;color:var(--gold);font-weight:650;flex:none}
+#back-to-base span{font-size:17px;line-height:1}
+#enter-mission{color:var(--gold)}
+#gate-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-height:0;overflow:auto;padding:4px;margin:-4px}
 #gate-list button{display:grid;gap:4px;text-align:left;padding:10px 6px;border-left:5px solid var(--gate);min-width:0;width:100%}
 #gate-list button[aria-pressed=true]{outline:1px solid var(--gold)}
 #gate-list strong{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #gate-list small{color:var(--muted);font-size:10px}
-#gate-list{grid-template-columns:minmax(0,1fr)}
 @media(max-width:700px){#current-mission{max-width:26vw}}
 
 .unlock-rules{min-width:0;border:1px solid var(--line);border-radius:8px;margin:10px 0 14px;padding:6px 10px 10px}

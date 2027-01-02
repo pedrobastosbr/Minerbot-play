@@ -2,31 +2,31 @@ import {gatePaint,gateInk} from '../desafios/v1/phase-portal.mjs?v=5';
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=577ca8e66984';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=829fe79c651c';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=577ca8e66984';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=577ca8e66984';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=829fe79c651c';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=829fe79c651c';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=577ca8e66984';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=829fe79c651c';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=577ca8e66984';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=577ca8e66984';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=577ca8e66984';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=577ca8e66984';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=829fe79c651c';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=829fe79c651c';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=829fe79c651c';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=829fe79c651c';
 import {squareCoupling,insideBase,gateAvailable,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=577ca8e66984';
+import {createV100Embed} from './v100-embed.mjs?build=829fe79c651c';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=577ca8e66984';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=577ca8e66984';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=577ca8e66984';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=577ca8e66984';
-import {createServicePreviewController} from './service-preview.mjs?build=577ca8e66984';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=577ca8e66984';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=577ca8e66984';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=577ca8e66984';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=577ca8e66984';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=577ca8e66984';
+import {verifyWithLocalService} from './service-client.mjs?build=829fe79c651c';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=829fe79c651c';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=829fe79c651c';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=829fe79c651c';
+import {createServicePreviewController} from './service-preview.mjs?build=829fe79c651c';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=829fe79c651c';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=829fe79c651c';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=829fe79c651c';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=829fe79c651c';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=829fe79c651c';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -448,7 +448,31 @@ function inspectGate(container,piece){
  }
  container.append(button(count?'Editar missão':'Criar fase 01',()=>enterMission(piece.index),{class:'primary'}));
  unlockSettings(container,gates,gate);
- if(!count&&gate.color!=='yellow')container.append(button('Remover portal',()=>changeBase(piece,null)));
+ if(piece.index>0&&gate.color!=='yellow'){
+  container.append(button('Excluir portal',()=>confirmRemoveGate(gates,gate,count),{class:'remove-gate','aria-haspopup':'dialog'}));
+ }
+}
+function confirmRemoveGate(gates,gate,count){
+ const dialog=$('remove-gate-dialog'),target=doc,revision=doc.revision;
+ const affected=gates.filter(g=>g.requires?.includes(gate.color));
+ const opened=affected.filter(g=>g.requires.length===1);
+ $('remove-gate-heading').textContent='Excluir o '+gateLabel(gate.color).toLowerCase()+'?';
+ const phases=count===1?' e sua única fase':count?' e todas as suas '+count+' fases':'';
+ let warning='Você perderá a missão “'+missionName(gate)+'”'+phases+', incluindo todo o conteúdo dela.';
+ if(affected.length)warning+=' As regras de desbloqueio ligadas a essa missão serão removidas.';
+ if(opened.length)warning+=' Com isso, '+opened.map(g=>gateLabel(g.color)).join(', ')+(opened.length===1?' ficará aberto':' ficarão abertos')+' desde o início.';
+ $('remove-gate-description').textContent=warning;
+ dialog.returnValue='';
+ dialog.onclose=()=>{
+  dialog.onclose=null;
+  if(dialog.returnValue!=='remove')return;
+  if(target!==doc||revision!==doc.revision){announce('O desafio mudou. Selecione o portal novamente.',true);return;}
+  const result=doc.execute({type:'base-remove-gate',color:gate.color});
+  if(result.ok)selectedCell=null;
+  applyEdit(result);
+  if(result.ok){announce(gateLabel(gate.color)+' excluído.');$('base-card').focus({preventScroll:true});}
+ };
+ dialog.showModal();
 }
 // Topmost first. Picking, inspection and rendering share this stacking order.
 function basePieces(source){
@@ -480,8 +504,7 @@ function changeBase(piece,at){
   result=doc.execute({type:'base-machine',key:piece.key,index:piece.index,at});
  }else if(piece.key==='gate'&&piece.index!==0){
   const gates=baseGates(doc.source);
-  if(!at)gates.splice(piece.index,1);
-  else if(piece.index===undefined)gates.push({color:piece.color,at,name:'',open:true,module:'auto'});
+  if(piece.index===undefined)gates.push({color:piece.color,at,name:'',open:true,module:'auto'});
   else gates[piece.index].at=at;
   result=doc.execute({type:'base-gates',gates});
  }else{

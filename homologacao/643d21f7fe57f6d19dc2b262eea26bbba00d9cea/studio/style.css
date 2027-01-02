@@ -372,15 +372,15 @@ body .editor-layout,body .manager-view{height:auto;min-height:0;flex:1}
 #manager-count{white-space:nowrap;font-size:16px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 #manager-status:empty{margin:0}
 
-#trash-dialog{width:min(420px,92vw)}
-#trash-heading{font-size:19px}
-#trash-description{margin-top:12px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+:is(#trash-dialog,#remove-gate-dialog){width:min(420px,92vw)}
+:is(#trash-heading,#remove-gate-heading){font-size:19px}
+:is(#trash-description,#remove-gate-description){margin-top:12px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 #trash-title{color:var(--text)}
-#trash-dialog .dialog-actions{margin-top:22px;flex-wrap:wrap}
-#trash-dialog button{min-height:44px}
-#trash-confirm{background:#542c2b;color:#ffc4ba;border-color:#a65a52}
-#trash-confirm:hover{background:#733935}
-@media(max-width:420px){#trash-dialog button{width:100%}}
+:is(#trash-dialog,#remove-gate-dialog) .dialog-actions{margin-top:22px;flex-wrap:wrap}
+:is(#trash-dialog,#remove-gate-dialog) button{min-height:44px}
+:is(#trash-confirm,#remove-gate-confirm){background:#542c2b;color:#ffc4ba;border-color:#a65a52}
+:is(#trash-confirm,#remove-gate-confirm):hover{background:#733935}
+@media(max-width:420px){:is(#trash-dialog,#remove-gate-dialog) button{width:100%}}
 
 /* Icon-only actions have a 34px ring inside a 44px touch target. */
 body .icon-action,#studio-more summary.icon-action{
@@ -545,7 +545,7 @@ body .icon-action:is(.accent,.active,[aria-expanded=true]),#studio-more[open] su
 #base-machines button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px}
 #base-machines small{margin-left:auto;font-size:12px;color:var(--muted)}
 #base-machines button span:last-child{font-size:18px;color:var(--gold);line-height:1}
-#properties .remove-machine{color:var(--red)}
+#properties .remove-machine,#properties .remove-gate{color:var(--red)}
 .editing-base .inspector-panel:has(#base-tools[hidden]){grid-template-rows:minmax(0,1fr)}
 #base-tools h2{margin:0 0 12px;font-size:14px}
 .editing-base #properties>button{width:100%;margin-bottom:8px}

@@ -1,4 +1,4 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=577ca8e66984';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=829fe79c651c';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
 import {baseLayout,baseGates,insideBase,unlockProblem,missionSource,validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
@@ -33,8 +33,8 @@ function setRequirements(gate,colors){
  if(colors.length)gate.requires=colors;
  else delete gate.requires;
 }
-// Changing a color keeps links attached to the same mission. Removing an
-// empty portal drops only its links, even when several missions open a gate.
+// Changing a color keeps links attached to the same mission. Removing a
+// portal drops only its links, even when several missions open a gate.
 function reconcileLinks(previous,gates){
  if(!previous?.some(g=>g.requires))return;
  const renamed=new Map();
@@ -283,6 +283,14 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const problem=unlockProblem(gates);
    if(problem)return fail(problem);
    if(!gates.some(g=>g.open))return fail('Mantenha pelo menos um portal aberto no início.');
+  }else if(cmd.type==='base-remove-gate'){
+   const previous=next.base.gates;
+   const index=previous?.findIndex(g=>g.color===cmd.color)??-1;
+   if(index<1||cmd.color==='yellow')return fail('Escolha um portal opcional da Base.');
+   const gates=previous.filter((_,i)=>i!==index);
+   reconcileLinks(previous,gates);
+   if(!gates.some(g=>g.open))return fail('Mantenha pelo menos um portal aberto no início.');
+   next.base.gates=gates;
   }else if(cmd.type==='base-gates'){
    if(next.profile!==V100_PROFILE||!Array.isArray(cmd.gates)||cmd.gates.some(g=>!g||typeof g!=='object'))return fail('Portais inválidos.');
    const gates=clone(cmd.gates);

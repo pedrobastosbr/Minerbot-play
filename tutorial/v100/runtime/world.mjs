@@ -237,14 +237,17 @@ function freeToolCell(s,level,p,ignore,allowRobot=false){
   &&!(level===current(s)&&sameCell(s,p)&&!allowRobot)
    &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
 }
-export function dropTool(s,group,index,dx,dy){
+// The Studio uses the full 6 × 11 artwork. The two sides and top row are metal.
+export const insideBase=({x,y})=>x>=1&&x<COLS-1&&y>=1&&y<ROWS;
+function studioRun(s){return s.campaign?.profile==='v100-authoring-v1'&&s.mine===1;}
+export function dropTool(s,group,index,dx,dy,{framedBase=studioRun(s)}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over||Math.abs(dx)+Math.abs(dy)!==1)return 'Posição inválida.';
  const items=equipmentGroup(s,group,index);
  if(!items?.[index]||group==='bag')return 'Selecione uma ferramenta.';
  if(group==='slots'&&(linkedCrate(s)||linkedGround(s)))return 'Solte a carga antes.';
  const level=current(s),point={x:s.x+dx,y:s.y+dy};
- if(!freeToolCell(s,level,point))return 'Espaço ocupado.';
+ if((framedBase&&s.floor===0&&!insideBase(point))||!freeToolCell(s,level,point))return 'Espaço ocupado.';
  (level.tools??=[]).push({...point,tool:items[index]});
  items[index]=null;
  return '';
@@ -505,13 +508,13 @@ function disconnectCrate(level,cart){
 }
 
 export const LOADED_CRATE_ORE_BLOCK='Minério no caminho: somente uma caixa vazia pode coletá-lo.';
-function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo,walkClosedExit){
+function checkCargoMove(s,cargo,dx,dy,robot,crateBusy,blockLoadedOre,legacyCargo,walkClosedExit,framedBase){
  const level=current(s);
  for(const cart of cargo){
   const busy=crateBusy?.(cart);
   if(busy)return typeof busy==='string'?busy:'A caixa ainda está descarregando.';
   const target={x:cart.x+dx,y:cart.y+dy};
-  if(target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
+  if((framedBase&&s.floor===0&&!insideBase(target))||target.x<0||target.x>=COLS||target.y<0||target.y>=ROWS||sameCell(target,robot)
     ||level.walls.some(point=>sameCell(point,target))||wreckAt(level,target)
     ||level.crates.some(other=>!cargo.has(other)&&sameCell(other,target))||level.tools?.some(t=>sameCell(t,target))
     ||sameCell(level.shop,target)||(!walkClosedExit&&sameCell(level.exit,target))){
@@ -582,7 +585,7 @@ export function homeTarget(s,p){
  return slot<0?null:s.homeLinks?.[slot]??null;
 }
 
-function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home){
+function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home,framedBase){
  if(!cargo)return null;
  const level=current(s);
  for(const cart of cargo){
@@ -612,7 +615,7 @@ function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home){
   // Start at twelve o'clock and skip unavailable cells clockwise.
   const directions=legacyLanding&&!internal?[[dx,dy],[-dy,dx],[dy,-dx],[-dx,-dy]]:clockwise;
   const landing=directions.map(([x,y])=>({x:receiver.x+x,y:receiver.y+y})).find(p=>
-    !blocked(targetState,p.x,p.y)&&!reserved.some(q=>sameCell(q,p)));
+    (!framedBase||destination!==0||insideBase(p))&&!blocked(targetState,p.x,p.y)&&!reserved.some(q=>sameCell(q,p)));
   if(!landing)return {error:'Sem espaço livre ao lado do portal de chegada.'};
   return {cart,origin:{x:cart.x,y:cart.y},portal,destination,landing,internal};
  }
@@ -888,12 +891,14 @@ function crossMineExit(s,onToolBreak){
  Object.assign(s,entry.charger);s.moves=0;
  return 'Mina 1 concluída. Chegada à Mina 2.';
 }
-export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false,walkClosedExit=false}={}){
+export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=false,onStepCost,crateBusy,onToolBreak,onCargoTransfer,onInternalTravel,autoDrill=true,blockLoadedOre=true,pipeOff=false,discardRadioactive=true,legacyCargo=false,legacyLanding=false,home=false,walkClosedExit=false,framedBase=studioRun(s)}={}){
  if(pilotFinished(s))return 'Campanha concluída.';
  if(s.over)return 'Bateria esgotada.';
  if(s.moves===MAX_ENERGY)return 'Aguarde o primeiro LED da recarga.';
  if(Math.abs(dx)+Math.abs(dy)!==1)return 'Movimento inválido.';
  const level=current(s), x=s.x+dx,y=s.y+dy,point={x,y};
+ const within=p=>!framedBase||s.floor!==0||insideBase(p);
+ if(!within(point))return 'Passagem bloqueada.';
  if(s.hub&&s.floor===0){
   const gate=s.hub.find(g=>sameCell(g,point));
   if(gate){
@@ -927,7 +932,7 @@ export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=f
   if(slot>=0&&s.equipment.slots[slot])return 'Lado bloqueado.';
   if(slot<0){
    const target={x:x+dx,y:y+dy};
-   if(!freeToolCell(s,level,target,ground))return 'Passagem bloqueada.';
+   if(!within(target)||!freeToolCell(s,level,target,ground))return 'Passagem bloqueada.';
    groundMove={entry:ground,target};
   }else{
    groundCollect={entry:ground,slot};
@@ -935,7 +940,7 @@ export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=f
  }
  if(magneticGround){
   const target={x:magneticGround.x+dx,y:magneticGround.y+dy};
-  if(!freeToolCell(s,level,target,magneticGround,true)||sameCell(target,point))return 'Sem espaço para puxar a ferramenta.';
+  if(!within(target)||!freeToolCell(s,level,target,magneticGround,true)||sameCell(target,point))return 'Sem espaço para puxar a ferramenta.';
   groundMove={entry:magneticGround,target};
  }
  const entrance=workshopEntrance(s);
@@ -987,13 +992,13 @@ export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=f
  }
  let shipment=null;
  if(moving){
-  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre,legacyCargo,walkClosedExit);
+  const failure=checkCargoMove(s,cargo,dx,dy,point,crateBusy,blockLoadedOre,legacyCargo,walkClosedExit,framedBase);
   if(failure){
    // An ore-blocked attempt is not recorded in the replay, so undo any automatic attachment.
    if(failure===LOADED_CRATE_ORE_BLOCK&&typeof undoMagnet==='function')undoMagnet();
    return failure;
   }
-  shipment=planCargoTransfer(s,cargo,dx,dy,legacyLanding,home);
+  shipment=planCargoTransfer(s,cargo,dx,dy,legacyLanding,home,framedBase);
   if(shipment?.error){
    if(!legacyLanding&&typeof undoMagnet==='function')undoMagnet();
    return shipment.error;

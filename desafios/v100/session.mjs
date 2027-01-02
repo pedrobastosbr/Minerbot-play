@@ -14,11 +14,12 @@ const arrivals=new WeakMap();
 export function captureV100Arrival(state){arrivals.set(state,clone(state));}
 const arity={continueRun:0,supply:1,shock:1,step:2,rotate:1,charge:1,travel:1,buyTool:1,swapTools:4,repairTool:2,useTool:1,dropTool:4,restartFloor:0,inspectFloor:1};
 export function validV100Command(command){
- if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','permanentTools','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
+ if(!command||Object.keys(command).some(key=>!['args','type','busyCrates','autoDrill','pipeOff','batteryMagnet','permanentTools','discardRadioactive','mixedCargo','square','timedSupply','clockwise','home','framedBase'].includes(key))||!Object.hasOwn(arity,command.type)||!Array.isArray(command.args)||command.args.length!==arity[command.type])return false;
  if(Object.hasOwn(command,'permanentTools')&&(!toolActions.has(command.type)||command.permanentTools!==true))return false;
  if(Object.hasOwn(command,'batteryMagnet')&&command.batteryMagnet!==true)return false;
  if(command.busyCrates!==undefined&&(!Array.isArray(command.busyCrates)||command.busyCrates.length>66||command.busyCrates.some(x=>typeof x!=='string'||x.length>66)))return false;
  if(Object.hasOwn(command,'timedSupply')&&(!['step','rotate','useTool'].includes(command.type)||command.timedSupply!==true))return false;
+ if(Object.hasOwn(command,'framedBase')&&(!['step','dropTool'].includes(command.type)||command.framedBase!==true))return false;
  if(Object.hasOwn(command,'home')&&(command.type!=='step'||command.home!==true))return false;
  if(Object.hasOwn(command,'clockwise')&&(command.type!=='step'||command.clockwise!==true))return false;
  if(Object.hasOwn(command,'square')&&(!['step','repairTool'].includes(command.type)||command.square!==true))return false;
@@ -39,6 +40,10 @@ export function createV100Session(source,{[legacyRun]:legacy=false,contentVersio
  // Only the standalone Classic entry supplies the two extra rooms.
  classic?.prepare(compiled.state);
  const c={source:clone(source),contentVersion,mode,isolatedPortal,classic,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
+ // Already shared maps with a machine or gate in the frame must stay playable.
+ const base=c.blueprints[0];
+ c.framedBase=!classic&&[c.state,base.shop,base.collector,base.charger,...(base.extraChargers??[]),
+  ...(c.state.hub??[base.down,base.dock])].every(p=>!p||world.insideBase(p));
  c.legacyShapes=c.blueprints.some(level=>level.crates.some(crate=>crate.sockets?.some(legacyShape)));
  // The isolated mode uses the same machines; its completion cannot be shared.
  if(mode==='phase-sequence'){c.state.floor=1;Object.assign(c.state,c.state.floors[1].entry);c.state.unlocked=1;}
@@ -179,7 +184,15 @@ export function commandV100Session(runtime,command,callbacks={}){
  }
  if(upgradeTools)world.restorePermanentTools(s);
  callbacks.legacyWear=!c.permanentTools&&!upgradeTools;
- const method=world[command.type],args=[...command.args];if(['step','rotate','swapTools','useTool','restartFloor','inspectFloor','repairTool','buyTool'].includes(command.type))args.push(callbacks);
+ // Reproduce pre-frame paths when replaying old saves or completion proofs.
+ if(command.type==='step'||command.type==='dropTool'){
+  const baseMove=s.floor===0&&world.insideBase(s);
+  const baseTransfer=s.floor>0&&command.type==='step'&&world.current(s).crates.length&&world.returnPortal(s)?.floor===0;
+  if(!callbacks.replay&&c.framedBase&&s.mine===1&&(baseMove||baseTransfer))
+   command={...command,framedBase:true};
+  callbacks.framedBase=command.framedBase===true;
+ }
+ const method=world[command.type],args=[...command.args];if(['step','dropTool','rotate','swapTools','useTool','restartFloor','inspectFloor','repairTool','buyTool'].includes(command.type))args.push(callbacks);
  const restart=command.type==='restartFloor'?{credits:s.credits,score:s.score,debt:s.creditDebt??0,paid:[...s.paid],floor:s.floor,level:world.current(s)}:null;
  // Both drill commands remove the fragile wall in the native engine. Only
  // authored mineral walls leave a deposit, including during command replay.

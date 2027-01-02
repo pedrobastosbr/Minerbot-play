@@ -3,7 +3,7 @@ import {TOOLS,catalogTools,toolCapacity} from './runtime/equipment.mjs';
 export {squareCoupling} from './runtime/battery.mjs';
 import {CRATE_SOCKETS,squareCoupling} from './runtime/battery.mjs';
 import {gateAvailable,newGame,HOME_PADS} from './runtime/world.mjs';
-export {gateAvailable,workshopOffer} from './runtime/world.mjs';
+export {insideBase,gateAvailable,workshopOffer} from './runtime/world.mjs';
 export const V100_PROFILE='v100-authoring-v1';
 export const chargerSessionLimit=profile=>profile===V100_PROFILE?5:4;
 export const minerals=['bronze','silver','gold','radioactive'];

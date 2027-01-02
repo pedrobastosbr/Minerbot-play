@@ -284,6 +284,9 @@ function buildFloor() {
   const terrain = base ? baseFloorImage : vegetation && mossFloor.naturalWidth ? mossFloor : floorImage;
   if (!base && !vegetation) {
     paintSlate(ground, authoredChallenge.options.slateFloor ?? state.floor, sceneX, sceneY, sceneWidth, sceneHeight);
+  } else if (base && !classic && terrain.naturalWidth) {
+    // Keep the entire industrial frame pinned to the grid, even on wide screens.
+    ground.drawImage(terrain,0,0,width,height);
   } else if (base && terrain.naturalWidth) {
     // Extend the cropped industrial floor behind the whole scene.
     const scale = Math.max(sceneWidth/(terrain.width*.78), sceneHeight/(terrain.height*.78));
@@ -298,7 +301,7 @@ function buildFloor() {
   }
 
   // A ardósia já inclui a iluminação do Blender.
-  if (terrain !== floorImage) {
+  if (terrain !== floorImage && (!base || classic)) {
     const light = ground.createRadialGradient(width * .44, height * .36, 0, width * .5, height * .5, Math.max(width, height) * .7);
     light.addColorStop(0, base?'#15131404':'#15131418');
     light.addColorStop(1, base?'#14151636':'#1415168c');

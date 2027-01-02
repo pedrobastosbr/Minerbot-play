@@ -2,31 +2,31 @@ import {gatePaint,gateInk} from '../desafios/v1/phase-portal.mjs?v=5';
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=792d37c18416';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=ba2a288f8645';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=792d37c18416';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=792d37c18416';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=ba2a288f8645';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=ba2a288f8645';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=792d37c18416';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=ba2a288f8645';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=792d37c18416';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=792d37c18416';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=792d37c18416';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=792d37c18416';
-import {squareCoupling,gateAvailable,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=792d37c18416';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=ba2a288f8645';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=ba2a288f8645';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=ba2a288f8645';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=ba2a288f8645';
+import {squareCoupling,insideBase,gateAvailable,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
+import {createV100Embed} from './v100-embed.mjs?build=ba2a288f8645';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=792d37c18416';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=792d37c18416';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=792d37c18416';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=792d37c18416';
-import {createServicePreviewController} from './service-preview.mjs?build=792d37c18416';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=792d37c18416';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=792d37c18416';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=792d37c18416';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=792d37c18416';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=792d37c18416';
+import {verifyWithLocalService} from './service-client.mjs?build=ba2a288f8645';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=ba2a288f8645';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=ba2a288f8645';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=ba2a288f8645';
+import {createServicePreviewController} from './service-preview.mjs?build=ba2a288f8645';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=ba2a288f8645';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=ba2a288f8645';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=ba2a288f8645';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=ba2a288f8645';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=ba2a288f8645';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -457,6 +457,7 @@ function startBaseAction(piece){
  announce(piece?'Escolha o destino no mapa da Base.':'Seleção cancelada.');
 }
 function changeBase(piece,at){
+ if(at&&!insideBase(at)){announce('A moldura é fixa. Use uma célula entre B2 e E11.',true);return;}
  const layout=baseLayout(doc.editorSource);
  let result;
  if(piece.key==='gate'&&piece.index!==0){
@@ -477,12 +478,21 @@ function changeBase(piece,at){
 }
 const baseCells=new WeakMap();
 function baseDropAllowed(piece,cell){
+ if(!insideBase(dropPoint(cell)))return false;
  if(samePosition(piece.at,dropPoint(cell)))return true;
  return baseCells.get(cell)?.every(other=>
   (piece.key==='spawn'&&other.key==='chargers')||(piece.key==='chargers'&&other.key==='spawn'));
 }
 function drawBaseCell(cell,coordinate,at,pieces,base,stations){
  const here=pieces.filter(piece=>samePosition(piece.at,at));
+ if(!insideBase(at)){
+  cell.classList.add('base-frame');
+  if(!here.length){
+   cell.disabled=true;
+   cell.setAttribute('aria-label',coordinate+' · Moldura da Base');
+   return;
+  }
+ }
  if(here.length&&!baseAction)cell.dataset.basePiece=here[0].key;
  const labels=here.map(piece=>piece.label);
  if(base.crates.some(cart=>samePosition(cart,at))){
@@ -517,11 +527,12 @@ function inspectBase(container){
  const here=basePieces(doc.source).filter(piece=>samePosition(piece.at,selectedCell));
  $('inspector-title').textContent=baseAction?(baseAction.color?gateLabel(baseAction.color):'Escolha o destino'):here[0]?.label||'Base';
  if(baseAction){
-  container.append(element('p',{class:'help-card'},'Selecione uma célula livre no mapa.'),button('Cancelar',()=>startBaseAction(null)));
+  container.append(element('p',{class:'help-card'},'Selecione uma célula livre entre B2 e E11.'),button('Cancelar',()=>startBaseAction(null)));
   return;
  }
- if(here.length>1)container.append(element('p',{class:'help-card'},'Arraste a peça de cima para acessar a de baixo.'));
- else if(!here.length||here[0].key==='spawn')container.append(element('p',{class:'help-card'},'Arraste as peças no mapa para movê-las. O robô pode iniciar sobre um carregador.'));
+ if(here.length&&!insideBase(selectedCell))container.append(element('p',{class:'gate-warning'},'Arraste esta peça para dentro da Base, entre B2 e E11.'));
+ else if(here.length>1)container.append(element('p',{class:'help-card'},'Arraste a peça de cima para acessar a de baixo.'));
+ else if(!here.length||here[0].key==='spawn')container.append(element('p',{class:'help-card'},'Arraste as peças entre B2 e E11. O robô pode iniciar sobre um carregador.'));
  if(here.length){
   const piece=here[0],{key,index}=piece;
   if(key==='gate')inspectGate(container,piece);
@@ -1787,6 +1798,15 @@ function startTest(){const mode=$('test-mode').value;const source=testSource(mod
  const result=createCommunitySession(source,options);if(!result.ok){announce(result.issues[0].message,true);render();return false;}testSession=result.runtime;testConfig={source,options,missionIndex:mode==='phase'?doc.missionIndex:0,selectedPhase:phaseId,revision:doc.revision};proofGeneration++;$('test-proof').value='';$('test-proof-status').textContent='Concluir desde a base permite gerar um registro local. Publicação bloqueada.';$('test-save').textContent='Seu progresso será salvo automaticamente.';renderTest('Jogue seu desafio. Use as setas; A e D giram o robô.');return true;}
 function openTest(){
  $('test-mode').querySelector('[value=phase]').disabled=phaseId===BASE_SELECTION;if(phaseId===BASE_SELECTION)$('test-mode').value='campaign';const mode=$('test-mode').value,isolatedId=(phase()??doc.editorSource.phases[0]).id;
+ if(mode==='campaign'&&isV100(doc.source)){
+  const outside=basePieces(doc.source).find(piece=>!insideBase(piece.at));
+  if(outside){
+   if($('test-dialog').open)closeTest();
+   selectPhase(BASE_SELECTION);selectedCell=outside.at;render();
+   announce('Antes de testar, mova '+outside.label+' para dentro da Base (B2 a E11).',true);
+   return;
+  }
+ }
  const validation=validate(testSource(mode));if(!validation.ok){const message='Antes de testar: '+issueMessage(validation.issues[0]);focusIssue(validation.issues[0]);announce(message,true);if($('test-dialog').open){$('test-mode').value=testConfig?.options.mode==='phase-sequence'?'phase':'campaign';$('test-mode-help').textContent=message;}return;}
  const needsStart=!testSession||testConfig?.missionIndex!==(mode==='phase'?doc.missionIndex:0)||testConfig?.revision!==doc.revision||testConfig.options.mode!==(mode==='campaign'?'campaign':'phase-sequence')||(mode==='phase'&&testConfig.selectedPhase!==isolatedId);
  if(needsStart){if(testSession){pauseCommunitySession(testSession,true);persistTest();}if(!startTest())return;try{const saved=loadCommunityProgress(managerStorage(),testConfig.source,testConfig.options);if(saved.ok){testSession=saved.runtime;pauseCommunitySession(testSession,false);proofGeneration++;renderTest('Teste retomado. Continue de onde parou.');$('test-save').textContent='✓ Progresso salvo automaticamente';}}catch{}}

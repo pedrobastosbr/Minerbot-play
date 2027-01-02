@@ -68,16 +68,48 @@ export function drawPhasePortal(ctx,art,x,y,tile,up,opening,side,column,time){
   ctx.restore();
 }
 
+// The Home artwork is shared by all previews. Cache only the static housing,
+// never the animated lights or the upright stencil.
+const housings=new Map();
+function homeHousing(art,color){
+  if(!color||color==='red'||!Object.hasOwn(gatePaint,color))return art;
+  const cached=housings.get(color);
+  if(cached)return cached;
+  const canvas=art.ownerDocument.createElement('canvas');
+  canvas.width=512;canvas.height=412;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(art,0,0,512,412);
+  const pixels=ctx.getImageData(0,0,512,412),data=pixels.data;
+  const paint=gatePaint[color].slice(1).match(/../g).map(hex=>parseInt(hex,16));
+  // Four corner plates and the two ends of the LED housing. Inside these
+  // bounds replace the red pigment only, keeping neutral wear and highlights.
+  for(const [x0,y0,x1,y1] of [[12,14,125,110],[277,14,376,110],
+      [12,295,125,400],[277,295,383,400],[476,75,512,188],[465,264,512,325]]){
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+      const i=(y*512+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+      const red=r-Math.max(g,b);
+      if(red<=12)continue;
+      const mask=Math.min(1,(red-12)/32);
+      const shade=red/180;
+      const highlight=Math.max(0,(g+b)/2-32*shade);
+      for(let c=0;c<3;c++)data[i+c]+=mask*(paint[c]*shade+highlight-data[i+c]);
+    }
+  }
+  ctx.putImageData(pixels,0,0);
+  housings.set(color,canvas);
+  return canvas;
+}
+
 // Home checkpoints use the same footprint as the yellow phase portal.
 // Only the housing rotates. The H stays upright even on a west-facing pad.
-export function drawHomePortal(ctx,art,stencil,x,y,tile,side,active,time,landscape=false){
+export function drawHomePortal(ctx,art,stencil,x,y,tile,side,active,time,landscape=false,color){
   if(!art.naturalWidth)return;
   ctx.save();
   ctx.translate(x+tile/2,y+tile/2);
   ctx.save();
   ctx.rotate(angles[side]??0);
   ctx.scale(tile/390,tile/390);
-  ctx.drawImage(art,-200,-204,512,412);
+  ctx.drawImage(homeHousing(art,color),-200,-204,512,412);
   if(active)drawPhasePortalLed(ctx,time,1);
   ctx.restore();
   if(landscape)ctx.rotate(-Math.PI/2);

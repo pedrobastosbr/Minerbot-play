@@ -232,7 +232,7 @@ function migrateWorkshopTools(s){
 }
 function freeToolCell(s,level,p,ignore,allowRobot=false){
  return p.x>=0&&p.x<COLS&&p.y>=0&&p.y<ROWS
-  &&![...level.walls,...level.crates,...level.hazards,...(level.internalPortals??[]).filter(p=>!p.burnt),level.wreck,...(level.extraWrecks??[]),...(level.extraChargers??[]),level.shop,level.up,level.down,level.exit,...(level.portals??[]),level.charger,level.collector,...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
+  &&![...level.walls,...level.crates,...level.hazards,...(level.internalPortals??[]).filter(p=>!p.burnt),level.wreck,...(level.extraWrecks??[]),...(level.extraChargers??[]),level.shop,level.up,level.down,level.exit,...(level.portals??[]),level.charger,level.collector,...(level.extraCollectors??[]),...(level.looseOre??[]),...((level.tools??[]).filter(t=>t!==ignore))].some(q=>sameCell(q,p))
   &&!(level===s.floors[0]&&s.hub?.some(g=>sameCell(g,p)))
   &&!(level===current(s)&&sameCell(s,p)&&!allowRobot)
    &&!sameCell(DOCK_FLOORS.includes(s.floors.indexOf(level))&&dockPosition(s.floors.indexOf(level)),p);
@@ -596,7 +596,7 @@ function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home,framedBase){
   if(home&&homeTarget(s,portal)===0){
    if(!dockActive(s))return {error:'Ative o H com o robô antes de enviar caixas.'};
    if(cargo.size!==1)return {error:'Separe as caixas antes de teletransportar.'};
-   const landing=freightLane.find(p=>!s.hub?.some(g=>sameCell(g,p))&&!blocked({...s,floor:0},p.x,p.y));
+   const landing=freightLane.find(p=>!s.hub?.some(g=>sameCell(g,p))&&!sameCell(s.floors[0].shop,p)&&!blocked({...s,floor:0},p.x,p.y));
    if(!landing)return {error:'Faixa de carga cheia na Base.'};
    return {cart,origin:{x:cart.x,y:cart.y},portal,destination:0,landing,freight:true};
   }
@@ -609,7 +609,7 @@ function planCargoTransfer(s,cargo,dx,dy,legacyLanding,home,framedBase){
   const targetState={...s,floor:destination};
   if(!receiver||blocked(targetState,receiver.x,receiver.y))return {error:'Portal de chegada ocupado.'};
   if(internal&&sameCell(receiver,{x:s.x+dx,y:s.y+dy}))return {error:'Portal de chegada ocupado.'};
-  const reserved=[...(arrival.internalPortals??[]).filter(p=>!p.burnt),arrival.up,arrival.down,arrival.exit,...(arrival.portals??[]),arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,
+  const reserved=[...(arrival.internalPortals??[]).filter(p=>!p.burnt),arrival.up,arrival.down,arrival.exit,...(arrival.portals??[]),arrival.shop,arrival.charger,...(arrival.extraChargers??[]),arrival.collector,...(arrival.extraCollectors??[]),
     DOCK_FLOORS.includes(destination)&&dockPosition(destination),...arrival.hazards,...(arrival.looseOre??[])];
   if(destination===0&&(home||s.hub))reserved.push(...(s.hub??HOME_PADS));
   if(!legacyLanding)reserved.push(...(arrival.gravel??[]));
@@ -686,11 +686,16 @@ export function rotate(s,direction=1,{onToolBreak,crateBusy,legacyMagnet=false}=
  const magnetic=attachMagnet(s,crateBusy,legacyMagnet);
  return s.over?'Último LED apagado.':magnetic?'Ímã acoplado. −1 LED.':'Robô girado. −1 LED.';
 }
+function onCollector(level,point){
+ return sameCell(level.collector,point)||level.extraCollectors?.some(p=>sameCell(p,point));
+}
 function processStations(s,cargo,onToolBreak){
  let message='';
  const level=current(s);
- const cart=level.crates.find(c=>!c.empty&&!c.energy&&sameCell(c,level.collector));
- if(cart&&(!level.requiresMagneticDelivery||(cargo?.size>=2&&cargo.has(cart)))){
+ let received=0;
+ for(const cart of level.crates){
+  if(cart.empty||cart.energy||!onCollector(level,cart))continue;
+  if(level.requiresMagneticDelivery&&!(cargo?.size>=2&&cargo.has(cart)))continue;
   cart.empty=true;
   for(const member of connectedCrates(level,cart))releaseCart(s,member,onToolBreak);
   const deliveryId=cart.deliveryId??cart.id;
@@ -704,7 +709,8 @@ function processStations(s,cargo,onToolBreak){
     s.creditDebt-=withheld;
     if(!s.creditDebt)delete s.creditDebt;
    }
-   message=`+${cart.value-withheld} CR.`;
+   received+=cart.value-withheld;
+   message=`+${received} CR.`;
   }
   delete cart.deliveryId;
   for(let floor=0;floor<s.floors.length-1;floor++)if(floorCleared(s,floor))s.unlocked=Math.max(s.unlocked,floor+1);
@@ -762,7 +768,7 @@ export function restartFloor(s,{onToolBreak}={}){
  const protectedIds=new Set(transferred.flatMap(cart=>cart.protectedDeliveryIds??[cart.id]));
  fresh.crates=fresh.crates.filter(cart=>!transferredIds.has(cart.id));
  const start=(s.mine===1&&s.floor>0?fresh.up:fresh.charger)??fresh.charger;
- const reserved=[...(fresh.internalPortals??[]),start,fresh.up,fresh.down,fresh.exit,...(fresh.portals??[]),fresh.shop,fresh.charger,...(fresh.extraChargers??[]),fresh.collector,
+ const reserved=[...(fresh.internalPortals??[]),start,fresh.up,fresh.down,fresh.exit,...(fresh.portals??[]),fresh.shop,fresh.charger,...(fresh.extraChargers??[]),fresh.collector,...(fresh.extraCollectors??[]),
    DOCK_FLOORS.includes(s.floor)&&dockPosition(s.floor),...fresh.hazards];
  for(const entry of previous.tools??[]){
   const candidates=Array.from({length:COLS*ROWS},(_,i)=>({x:i%COLS,y:Math.floor(i/COLS)}));
@@ -1031,7 +1037,7 @@ export function step(s,dx,dy,{legacyWear=false,legacyShapes=false,legacyMagnet=f
  settleBattery(s);
  if(s.over)return 'Último LED apagado.';
  if(atExit)return crossMineExit(s,onToolBreak);
- const waste=discardRadioactive&&cargo&&level.crates.find(c=>c.ore==='R'&&!c.empty&&cargo.has(c)&&sameCell(c,level.collector));
+ const waste=discardRadioactive&&cargo&&level.crates.find(c=>c.ore==='R'&&!c.empty&&cargo.has(c)&&onCollector(level,c));
  if(waste)for(const member of connectedCrates(level,waste))releaseCart(s,member,onToolBreak);
  const disposal=waste?discardEnergy(waste,level):'';
  const message=processStations(s,cargo,onToolBreak)+disposal;

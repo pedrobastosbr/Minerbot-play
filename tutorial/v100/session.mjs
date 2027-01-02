@@ -43,7 +43,7 @@ export function createV100Session(source,{[legacyRun]:legacy=false,contentVersio
  const c={source:clone(source),contentVersion,mode,isolatedPortal,classic,commands:[],checkpoints:new Map(),state:compiled.state,blueprints:clone(compiled.state.floors),paused:false,eligible:mode==='campaign'};
  // Already shared maps with a machine or gate in the frame must stay playable.
  const base=c.blueprints[0];
- c.framedBase=!classic&&[c.state,base.shop,base.collector,base.charger,...(base.extraChargers??[]),
+ c.framedBase=!classic&&[c.state,base.shop,base.collector,...(base.extraCollectors??[]),base.charger,...(base.extraChargers??[]),
   ...(c.state.hub??[base.down,base.dock])].every(p=>!p||world.insideBase(p));
  c.legacyShapes=c.blueprints.some(level=>level.crates.some(crate=>crate.sockets?.some(legacyShape)));
  // The isolated mode uses the same machines; its completion cannot be shared.

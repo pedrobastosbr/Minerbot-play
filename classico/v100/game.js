@@ -1254,11 +1254,12 @@ function drawEnvironment(time,rockAt){
     drawHatch(level.down,false,progress,zeroBased?state.floor+1:undefined);
   }
   if(level.shop){
-    if(state.mine===1&&state.floor===0&&!zeroBased)drawReserveBerths();
+    if(state.mine===1&&state.floor===0&&!zeroBased&&!state.hub)drawReserveBerths();
     drawWorkshop(level.shop);
   }
-  if(level.collector&&!level.walls.some(w=>sameCell(w,level.collector))){
-    const pad=level.collector,hit=fractures.get(pad);
+  for(const pad of [level.collector,...(level.extraCollectors??[])]){
+    if(!pad||level.walls.some(w=>sameCell(w,pad)))continue;
+    const hit=fractures.get(pad);
     drawStation(pad,1,'#e9ba61');
     if(hit&&time-hit.started<CRUSH){
       ctx.save();

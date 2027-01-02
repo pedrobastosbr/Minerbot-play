@@ -1,6 +1,6 @@
-import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=403dd21f341c';
+import {hasDraftSlot,capacityMessage} from './capacity.mjs?build=577ca8e66984';
 import {pipeTypes,bestRotation,pipePowerModes,pipeIntervals} from '../desafios/v100/pipes.mjs';
-import {unlockProblem,missionSource,validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
+import {baseLayout,baseGates,insideBase,unlockProblem,missionSource,validBaseLayout,baseStations,officialBase,workshopOffer,openBaseId,phaseLimit,freeLetter,chargerSessionLimit,V100_PROFILE,V100_TYPES,PHASE_THEMES,VEGETATION_TYPES,isPlantPosition,minerals,terrain,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_TOOLS,defaultV100Props} from '../desafios/v100/authoring.mjs';
 // Private authoring model. Validator is injected so the module has no DOM,
 // browser storage, runtime state or dependency on a particular serving path.
 const clone = v => structuredClone(v);
@@ -292,13 +292,42 @@ export function createStudioDocument(input,{validate,revision=0,allowInvalid=fal
    const sequences=items=>items?.filter(g=>g.phases).map(g=>g.phases)??[];
    if(!same(sequences(next.base.gates),sequences(gates)))return fail('Não é possível remover um portal com fases.');
    next.base.gates=gates;
+  }else if(cmd.type==='base-machine'){
+   const {key,index,at}=cmd;
+   if(next.profile!==V100_PROFILE||!['shop','chargers','collectors'].includes(key))return fail('Componente inválido.');
+   const layout=baseLayout(next);
+   const chargers=baseStations(officialBase(next)).map(p=>p.charges);
+   const points=key==='chargers'?layout.chargers:key==='shop'?[layout.shop].filter(Boolean):[layout.collector,...(layout.extraCollectors??[])].filter(Boolean);
+   if(index!==undefined&&(!Number.isInteger(index)||!points[index]))return fail('Componente inexistente.');
+   if(at===null){
+    if(index===undefined)return fail('Selecione uma peça para remover.');
+    points.splice(index,1);
+    if(key==='chargers')chargers.splice(index,1);
+   }else{
+    if(!at||!insideBase(at))return fail('Use uma célula entre B2 e E11.');
+    if(index===undefined){
+     if(key==='shop'&&points.length)return fail('A Base já tem uma loja.');
+     points.push(clone(at));
+     if(key==='chargers')chargers.push(4);
+    }else points[index]=clone(at);
+   }
+   if(key==='shop')layout.shop=points[0]??null;
+   if(key==='collectors'){
+    layout.collector=points[0]??null;
+    if(points.length>1)layout.extraCollectors=points.slice(1);
+    else delete layout.extraCollectors;
+   }
+   next.base.gates??=baseGates(next);
+   if(!validBaseLayout({...next.base,layout}))return fail('Escolha uma célula livre da Base.');
+   next.base.layout=layout;
+   if(key==='chargers')next.base.chargerSessions=chargers;
   }else if(cmd.type==='base-layout'){
-   if(!cmd.layout)return fail('Mapa da Base inválido.');
+   if(!cmd.layout||cmd.layout.chargers?.length!==(next.base.layout?.chargers.length??4))return fail('Mapa da Base inválido.');
    if(next.base.gates)next.base.gates[0].at=clone(cmd.layout.dock);
    if(next.profile!==V100_PROFILE||!validBaseLayout({...next.base,layout:cmd.layout}))return fail('Escolha uma célula livre da Base.');
    next.base.layout=clone(cmd.layout);
   }else if(cmd.type==='base-charger'){
-   if(next.profile!==V100_PROFILE||!Number.isInteger(cmd.index)||cmd.index<0||cmd.index>3||!Number.isInteger(cmd.sessions)||cmd.sessions<0||cmd.sessions>5)return fail('Recarga inválida.');
+   if(next.profile!==V100_PROFILE||!Number.isInteger(cmd.index)||cmd.index<0||cmd.index>=(next.base.layout?.chargers.length??4)||!Number.isInteger(cmd.sessions)||cmd.sessions<0||cmd.sessions>5)return fail('Recarga inválida.');
    const base=officialBase(next);
    next.base.chargerSessions??=baseStations(base).map(p=>p.charges);
    next.base.chargerSessions[cmd.index]=cmd.sessions;

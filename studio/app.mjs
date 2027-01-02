@@ -2,31 +2,31 @@ import {gatePaint,gateInk} from '../desafios/v1/phase-portal.mjs?v=5';
 import {slatePainter} from '../slate.mjs';
 import {drawInternal} from '../internal-art.mjs';
 import {FINISHES} from '../mc07.mjs?v=1';
-import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=403dd21f341c';
+import {activeDrafts,editableLimit,capacityMessage} from './capacity.mjs?build=577ca8e66984';
 import {drawPipes,pipeTypes,fit,orientations,outlets,directionNames} from '../desafios/v100/pipes.mjs';
-import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=403dd21f341c';
-import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=403dd21f341c';
+import {publishCommunity,ownPublications,withdrawPublication,readAuthor} from './community-publish.mjs?build=577ca8e66984';
+import {nativePreview,restoreV100Session} from './runtime-router.mjs?build=577ca8e66984';
 import {createRobotPresenter,chargeControl,soundMuted,toggleSound} from '../desafios/v1/robot-motion.mjs';
-import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=403dd21f341c';
+import {createV100ComponentPreview} from '../desafios/v1/v100-presentation.mjs?build=577ca8e66984';
 import {encodeChallengeLink} from '../desafios/v1/link-codec.mjs';
-import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=403dd21f341c';
-import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=403dd21f341c';
-import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=403dd21f341c';
-import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=403dd21f341c';
+import {prepareChallengeShare,openChallengeFile} from './simple-flow.mjs?build=577ca8e66984';
+import {configureCrate,portalSettings,createBlankCampaign,createStudioDocument,saveStudioDocument,saveStudioEdit,readStudioDocuments,isStudioDocumentTrashed,trashStudioDocument,restoreTrashedStudioDocument} from './model.mjs?build=577ca8e66984';
+import {readCard,updateCard,BASE_SELECTION,CAMPAIGN_STATES,inspectCampaign,completedTestFor,filterCampaigns,saveVerifiedRecord,readVerifiedRecord,saveEditorView,readEditorView,duplicateCampaignDocument} from './catalog.mjs?build=577ca8e66984';
+import {validatePilotCampaign,isV100,createCommunitySession,commandCommunitySession,pauseCommunitySession,saveCommunityProgress,loadCommunityProgress,createCompletionProof,verifyCompletionProof,hashProofData,canonicalProofJSON} from './runtime-router.mjs?build=577ca8e66984';
 import {squareCoupling,insideBase,gateAvailable,GATE_COLORS,baseGates,baseLayout,baseStations,workshopOffer,classicBaseId,openBaseId,phaseLimit,usesBaseZero,defaultV100Props,freeLetter,chargerSessionLimit,PHASE_THEMES,VEGETATION_TYPES,receiverAt,ROCK_TYPES,WRECK_MODELS,V100_LABELS,V100_TYPES,V100_TOOLS,V100_TOOL_LABELS,officialBase,upgradeToV100} from '../desafios/v100/authoring.mjs';
-import {createV100Embed} from './v100-embed.mjs?build=403dd21f341c';
+import {createV100Embed} from './v100-embed.mjs?build=577ca8e66984';
 import {standardBasePhase} from '../engine/standard-base.mjs?v=1';
 import {mineExitOpen} from '../world.mjs';
-import {verifyWithLocalService} from './service-client.mjs?build=403dd21f341c';
-import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=403dd21f341c';
-import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=403dd21f341c';
-import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=403dd21f341c';
-import {createServicePreviewController} from './service-preview.mjs?build=403dd21f341c';
-import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=403dd21f341c';
-import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=403dd21f341c';
-import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=403dd21f341c';
-import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=403dd21f341c';
-import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=403dd21f341c';
+import {verifyWithLocalService} from './service-client.mjs?build=577ca8e66984';
+import {SERVICE_STATES,loadServiceStates,filterServiceCampaigns} from './service-status.mjs?build=577ca8e66984';
+import {readServiceLibrary,recoverServiceCampaign} from './service-library.mjs?build=577ca8e66984';
+import {readServiceRecord,readServiceRecordHistory} from './service-record.mjs?build=577ca8e66984';
+import {createServicePreviewController} from './service-preview.mjs?build=577ca8e66984';
+import {createServiceReplayController,describeReplayCommand} from './service-replay.mjs?build=577ca8e66984';
+import {comparePackageOrigin,isPackageComparisonCurrent,differenceEditorTarget,resolvePackageDifferenceTarget,createOriginNavigationContext,describeOriginReturn,resolveServiceDifferenceTarget} from './package-comparison.mjs?build=577ca8e66984';
+import {createPackagePreviewController,createPackageReplayController} from './package-playback.mjs?build=577ca8e66984';
+import {MAX_PACKAGE_BYTES,createCampaignPackage,readCampaignPackage,importCampaignPackage,hasPackageOrigin,readPackageOrigin} from './campaign-package.mjs?build=577ca8e66984';
+import {compareWithService,resolveServiceConflict,readServiceRevision,presentCampaignDifference} from './conflicts.mjs?build=577ca8e66984';
 
 const $=id=>document.getElementById(id),validate=validatePilotCampaign,labels={...V100_LABELS,crate:'Caixa',charger:'Carregador'};
 const toolPaletteLabels={bar:'Encaixe quadrado',light:'Lanterna',magnet:'Ímã',drill:'Perfurador (broca)'};
@@ -327,8 +327,24 @@ function renderGates(source,hub){
  $('current-mission').textContent=missionName(current);
  $('current-mission').title=gateLabel(current.color);
  if(!hub)return;
- const chosen=gates.find(g=>samePosition(selectedCell,g.at))??first;
- const count=chosen===first?source.phases.length:chosen.phases?.length??0;
+ const chosen=gates.find(g=>samePosition(selectedCell,g.at));
+ $('base-card').setAttribute('aria-pressed',String(!chosen||!!baseAction));
+ $('enter-mission').hidden=!chosen||!!baseAction;
+ $('base-tools').hidden=!!selectedCell&&!baseAction;
+ const layout=baseLayout(source);
+ const machines=$('base-machines');
+ machines.replaceChildren();
+ for(const [key,label,count] of [['shop','Loja',Number(!!layout.shop)],['chargers','Carregador',layout.chargers.length],['collectors','Coletor',layout.collector?1+(layout.extraCollectors?.length??0):0]]){
+  const locate=key==='shop'&&count;
+  const control=button('',()=>{
+   if(locate){
+    selectedCell=layout.shop;baseAction=null;render();$('properties').scrollTop=0;
+   }else startBaseAction({key,label});
+  },{'data-machine':key,'aria-label':(locate?'Selecionar ':'Adicionar ')+label.toLowerCase(),'aria-pressed':String(baseAction?.key===key)});
+  control.append(element('span',{},label),element('small',{},String(count)),element('span',{'aria-hidden':'true'},locate?'→':'+'));
+  machines.append(control);
+ }
+ const count=chosen===first?source.phases.length:chosen?.phases?.length??0;
  $('enter-mission').textContent=count?'Editar missão':'Criar fase 01';
  $('gate-picker').replaceChildren();
  $('gate-list').replaceChildren();
@@ -366,7 +382,7 @@ function renderGates(source,hub){
 function unlockSettings(container,gates,gate){
  const panel=element('fieldset',{class:'unlock-rules'});
  panel.append(element('legend',{},'Ao concluir esta missão, liberar'));
- if(gates.length===1){
+ if(!gates.some(g=>g!==gate&&(g.color!=='yellow'||!g.open))){
   panel.append(element('p',{},'Adicione outro portal à Base para criar uma regra.'));
  }else{
   for(const target of gates){
@@ -375,6 +391,7 @@ function unlockSettings(container,gates,gate){
    paintGate(label,target.color);
    const box=element('input',{type:'checkbox','data-unlock':target.color,'aria-label':'Liberar '+gateLabel(target.color).toLowerCase()});
    box.checked=target.requires?.includes(gate.color)??false;
+   if(target.color==='yellow'&&target.open)continue;
    box.onchange=()=>{
     const scroll=$('properties').scrollTop;
     const result=edit({type:'base-unlock',from:gate.color,to:target.color,enabled:box.checked});
@@ -406,17 +423,18 @@ function inspectGate(container,piece){
   Object.assign(gate,patch);
   edit({type:'base-gates',gates});
  };
- const options=GATE_COLORS.map(color=>{
+ const options=GATE_COLORS.filter(color=>color!=='yellow'||gate.color==='yellow').map(color=>{
   const used=color!==gate.color&&gates.some(g=>g.color===color);
   return [color,used?'Trocar com '+gateLabel(color).toLowerCase():gateLabel(color)];
  });
- field(container,'Cor',select(gate.color,options,color=>{
+ if(gate.color!=='yellow')field(container,'Cor',select(gate.color,options,color=>{
   const other=gates.find(g=>g.color===color);
   if(other)other.color=gate.color;
   update({color});
  }));
  field(container,'Nome da missão',input(gate.name,value=>update({name:value.trim()}),{maxlength:60,placeholder:missionName({...gate,name:''})}));
- field(container,'Estado inicial',select(String(gate.open),[['true','Aberto'],['false','Bloqueado']],v=>update({open:v==='true'})));
+ if(gate.color==='yellow'&&gate.open)container.append(element('p',{class:'gate-note'},'Missão inicial obrigatória · Portal aberto'));
+ else field(container,'Estado inicial',select(String(gate.open),[['true','Aberto'],['false','Bloqueado']],v=>update({open:v==='true'})));
  if(gate.requires){
   const names=gate.requires.map(color=>missionName(gates.find(g=>g.color===color)));
   container.append(element('p',{class:'gate-note'},'Abre ao concluir '+names.join(' ou ')+'. Abrir desde o início remove essa condição.'));
@@ -430,14 +448,16 @@ function inspectGate(container,piece){
  }
  container.append(button(count?'Editar missão':'Criar fase 01',()=>enterMission(piece.index),{class:'primary'}));
  unlockSettings(container,gates,gate);
- if(!count)container.append(button('Remover portal',()=>changeBase(piece,null)));
+ if(!count&&gate.color!=='yellow')container.append(button('Remover portal',()=>changeBase(piece,null)));
 }
 // Topmost first. Picking, inspection and rendering share this stacking order.
 function basePieces(source){
  const layout=baseLayout(source);
  const pieces=[
-  ['spawn','Robô'],['shop','Oficina'],['collector','Coletor'],['down','Saída para a primeira fase'],
+  ['spawn','Robô'],['down','Saída para a primeira fase'],
  ].map(([key,label])=>({key,label,at:layout[key]}));
+ if(layout.shop)pieces.push({key:'shop',label:'Loja',at:layout.shop,index:0});
+ if(layout.collector)[layout.collector,...(layout.extraCollectors??[])].forEach((at,index)=>pieces.push({key:'collectors',label:'Coletor '+(index+1),at,index}));
  for(const [key,name] of [['chargers','Carregador'],['walls','Parede'],['plants','Samambaia']]){
   layout[key].forEach((at,index)=>pieces.push({key,index,at,label:key==='chargers'?name+' '+(index+1):name}));
  }
@@ -447,7 +467,7 @@ function basePieces(source){
 function samePosition(a,b){return a?.x===b?.x&&a?.y===b?.y;}
 let baseAction=null;
 function startBaseAction(piece){
- baseAction=piece;
+ baseAction=piece;selectedCell=null;
  document.body.classList.remove('components-open');
  render();
  announce(piece?'Escolha o destino no mapa da Base.':'Seleção cancelada.');
@@ -456,7 +476,9 @@ function changeBase(piece,at){
  if(at&&!insideBase(at)){announce('A moldura é fixa. Use uma célula entre B2 e E11.',true);return;}
  const layout=baseLayout(doc.editorSource);
  let result;
- if(piece.key==='gate'&&piece.index!==0){
+ if(['shop','collectors','chargers'].includes(piece.key)){
+  result=doc.execute({type:'base-machine',key:piece.key,index:piece.index,at});
+ }else if(piece.key==='gate'&&piece.index!==0){
   const gates=baseGates(doc.source);
   if(!at)gates.splice(piece.index,1);
   else if(piece.index===undefined)gates.push({color:piece.color,at,name:'',open:true,module:'auto'});
@@ -504,7 +526,9 @@ function drawBaseCell(cell,coordinate,at,pieces,base,stations){
    putArt(cell,'dock',null,{module:module==='auto'?undefined:module,gateColor:color,open});
    cell.dataset.color=color;
    labels.push(open?'Aberto':'Bloqueado');
-  }else if(key==='chargers')putArt(cell,'charger',null,{sessions:stations[index].charges});
+  }else if(key==='collectors')putArt(cell,'collector');
+  else if(key==='shop')putArt(cell,'shop',null,{facing:base.shop.facing??'west'});
+  else if(key==='chargers')putArt(cell,'charger',null,{sessions:stations[index].charges});
   else if(key==='down')putArt(cell,'exit',null,{activation:base.required.length?'objectives':'always'});
   else putArt(cell,({walls:'wall',plants:'fern'})[key]??key);
  }
@@ -521,7 +545,7 @@ function drawBaseCell(cell,coordinate,at,pieces,base,stations){
 function inspectBase(container){
  const base=officialBase(doc.editorSource);
  const here=basePieces(doc.source).filter(piece=>samePosition(piece.at,selectedCell));
- $('inspector-title').textContent=baseAction?(baseAction.color?gateLabel(baseAction.color):'Escolha o destino'):here[0]?.label||'Base';
+ $('inspector-title').textContent=baseAction?(baseAction.color?gateLabel(baseAction.color):baseAction.label):here[0]?.label||'Base';
  if(baseAction){
   container.append(element('p',{class:'help-card'},'Selecione uma célula livre entre B2 e E11.'),button('Cancelar',()=>startBaseAction(null)));
   return;
@@ -533,6 +557,10 @@ function inspectBase(container){
   const piece=here[0],{key,index}=piece;
   if(key==='gate')inspectGate(container,piece);
   if(key==='walls'||key==='plants')container.append(button('Remover',()=>changeBase(piece,null)));
+  if(key==='shop'||key==='collectors'||key==='chargers'){
+   const name={shop:'loja',collectors:'coletor',chargers:'carregador'}[key];
+   container.append(button('Remover '+name,()=>changeBase(piece,null),{class:'remove-machine'}));
+  }
   if(key==='shop')shopPanel(container,doc.editorSource.base);
   if(key==='chargers')field(container,'Sessões disponíveis',select(String(baseStations(base)[index].charges),Array.from({length:6},(_,n)=>[String(n),String(n)]),value=>edit({type:'base-charger',index,sessions:Number(value)})));
  }
@@ -576,7 +604,7 @@ function render(){$('test-phase').disabled=phaseId===BASE_SELECTION;
  $('mission-path').setAttribute('aria-current',hub?'false':'page');
  $('sequence-title').textContent=hub?'BASE':modern?'FASES DA MISSÃO':'FASES DO DESAFIO';
  $('back-to-base').hidden=!modern||hub;
- $('gate-list').hidden=$('base-tools').hidden=$('enter-mission').hidden=!hub;
+ $('base-card').hidden=$('gate-list').hidden=$('base-tools').hidden=$('enter-mission').hidden=!hub;
  if(modern)renderGates(source,hub);
 
  $('rail-phase').textContent=index<0?'B':String(index+offset).padStart(2,'0');
@@ -1882,6 +1910,12 @@ for(const choice of componentPalette){
   if(grouped&&!active)$('properties').querySelector('[data-variant]')?.focus({preventScroll:true});
  },{'data-type':choice.key,'data-component-type':choice.type,'aria-label':group?label:'Colocar '+label.toLowerCase(),title:label});b.append(artwork(choice.type,choice.model?{model:choice.model}:choice.toolType?{tool:choice.toolType}:choice.type==='exit'?{final:true,open:true}:{}),element('span',{},label));$('library').append(b);paletteResize.observe(b);}
 for(let x=0;x<6;x++)$('column-labels').append(element('span',{},String.fromCharCode(65+x)));for(let y=0;y<11;y++)$('row-labels').append(element('span',{},String(y+1).padStart(2,'0')));
+$('base-card').onclick=()=>{
+ baseAction=null;selectedCell=null;
+ $('close-phases').click();
+ if(mobileEditor.matches)document.body.classList.add('components-open');
+ render();$('properties').scrollTop=0;
+};
 $('back-to-base').onclick=$('base-link').onclick=()=>{document.body.classList.remove('components-open');selectPhase(BASE_SELECTION);focusEditor();};
 $('enter-mission').onclick=()=>enterMission();
 $('undo').onclick=()=>applyEdit(doc.undo());$('redo').onclick=()=>applyEdit(doc.redo());$('base').onclick=()=>selectPhase(BASE_SELECTION);$('phase-add').onclick=$('rail-add').onclick=()=>{const result=edit({type:'add-phase'});if(result.ok)selectPhase(doc.editorSource.phases.at(-1).id);};

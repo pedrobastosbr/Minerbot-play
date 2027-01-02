@@ -34,6 +34,7 @@ export const phaseOffset=source=>source.profile===V100_PROFILE&&!usesBaseZero(so
 export const phaseLimit=()=>50;
 const reservePads=[{x:2,y:8},{x:2,y:9},{x:1,y:9}];
 export function baseStations(base){
+ if(!base.charger)return [];
  return [{...base.charger,charges:base.charges},...(base.extraChargers??reservePads.map(p=>({...p,charges:0})))];
 }
 export function officialBase(source){
@@ -42,17 +43,23 @@ export function officialBase(source){
   extraChargers:reservePads.map(p=>({...p,charges:4}))});
  if(source?.base?.offers)base.shop.offers=structuredClone(source.base.offers);
  const sessions=source?.base?.chargerSessions;
- if(sessions){
-  base.charges=sessions[0];
-  base.extraChargers=reservePads.map((pad,i)=>({...pad,charges:sessions[i+1]}));
- }
  const layout=source?.base?.layout;
  if(layout){
-  for(const key of ['shop','collector','down','dock'])Object.assign(base[key],layout[key]);
-  base.charger={...layout.chargers[0]};
-  base.extraChargers=baseStations(base).slice(1).map((pad,i)=>({...pad,...layout.chargers[i+1]}));
+  for(const key of ['shop','collector','down','dock']){
+   if(layout[key]===null)delete base[key];
+   else Object.assign(base[key],layout[key]);
+  }
+  if(base.shop?.x===1&&source.base.gates)base.shop.facing='east';
+  if(layout.extraCollectors?.length)base.extraCollectors=structuredClone(layout.extraCollectors);
+  const defaults=baseStations(base);
+  base.charger=layout.chargers[0]?{...layout.chargers[0]}:null;
+  base.charges=base.charger?(sessions?.[0]??base.charges):0;
+  base.extraChargers=layout.chargers.slice(1).map((at,i)=>({...at,charges:sessions?.[i+1]??defaults[i+1]?.charges??4}));
   base.walls=structuredClone(layout.walls);
   base.plants=layout.plants.map(at=>({...at,sprite:0}));
+ }else if(sessions){
+  base.charges=sessions[0];
+  base.extraChargers=reservePads.map((pad,i)=>({...pad,charges:sessions[i+1]}));
  }
  return base;
 }
@@ -90,7 +97,10 @@ export function unlockProblem(gates){
 export function validBaseLayout(base){
  if(base.layout===undefined&&base.gates!==undefined)base={...base,layout:baseLayout({base})};
  const layout=base.layout;
- if(!plain(layout)||Object.keys(layout).length!==8||!Array.isArray(layout.chargers)||layout.chargers.length!==4||
+ if(!plain(layout)||Object.keys(layout).length!==8+Number(Object.hasOwn(layout,'extraCollectors'))||
+    !Array.isArray(layout.chargers)||layout.chargers.length>40||
+    (!base.gates&&(layout.chargers.length!==4||!layout.shop||!layout.collector||layout.extraCollectors!==undefined))||
+    (layout.extraCollectors!==undefined&&(!layout.collector||!Array.isArray(layout.extraCollectors)||layout.extraCollectors.length>39))||
     !Array.isArray(layout.walls)||!Array.isArray(layout.plants)||layout.walls.length+layout.plants.length>66)return false;
  const valid=p=>plain(p)&&Object.keys(p).length===2&&Number.isInteger(p.x)&&p.x>=0&&p.x<6&&Number.isInteger(p.y)&&p.y>=0&&p.y<11;
  const key=p=>p.x+','+p.y;
@@ -113,7 +123,7 @@ export function validBaseLayout(base){
   }
   if(key(gates[0].at)!==key(dock)||!gates.some(g=>g.open)||unlockProblem(gates))return false;
  }
- for(const p of [shop,collector,...(base.gates?[]:[down]),dock,...chargers,...walls,...plants]){
+ for(const p of [...(shop===null?[]:[shop]),...(collector===null?[]:[collector]),...(layout.extraCollectors??[]),...(base.gates?[]:[down]),dock,...chargers,...walls,...plants]){
   if(!valid(p)||occupied.has(key(p)))return false;
   occupied.add(key(p));
  }
@@ -165,7 +175,7 @@ export function validateV100Campaign(source){
  validateOffers(source.base?.offers,'/base/offers');
  const sessions=source.base?.chargerSessions;
  if(sessions!==undefined){
-  if(!Array.isArray(sessions)||sessions.length!==4)add('ARRAY_LIMIT','/base/chargerSessions','Configure as quatro placas da Base.');
+  if(!Array.isArray(sessions)||sessions.length!==(source.base.layout?.chargers?.length??4))add('ARRAY_LIMIT','/base/chargerSessions','Configure uma reserva por carregador da Base.');
   else sessions.forEach((n,i)=>integer(n,0,5,'/base/chargerSessions/'+i));
  }
  const ids=new Set(['official-base-v100','base-ore']),id=(v,path,extra={})=>{if(typeof v!=='string'||!ID.test(v)){add('ID_INVALID',path,'Identificador inválido.',extra);return;}if(ids.has(v))add('ID_DUPLICATE',path,'Identificador repetido ou reservado.',extra);ids.add(v);};id(source.campaignId,'/campaignId');
